@@ -2,11 +2,13 @@
 
 Web para dirigir y jugar partidas con el **Sistema Dinámico 2d6**, un juego de rol narrativo, táctico y rápido: se tira `2d6 + Atributo` y el resultado cae en **10+** (éxito limpio), **7–9** (éxito con coste) o **6−** (fallo o giro duro).
 
+🎲 **Jugar ahora:** [malbot042.github.io/sistema-2d6](https://malbot042.github.io/sistema-2d6/)
+
 📖 **Reglas, manual y aventuras completas:** [HOWTO.md](HOWTO.md)
 
 ## Cómo usarla
 
-No hace falta instalar nada: abre `index.html` en el navegador (doble clic o arrastrándolo a una pestaña). Funciona sin servidor y sin conexión; solo las tipografías se cargan de Google Fonts.
+Entra en **https://malbot042.github.io/sistema-2d6/** o, sin conexión, abre `index.html` en el navegador (doble clic o arrastrándolo a una pestaña). Funciona sin servidor y sin conexión; solo las tipografías se cargan de Google Fonts.
 
 La partida se guarda sola en el navegador de quien la abre. Para pasarla a otro equipo, o hacer copia de seguridad, usa **⋯ → Exportar / Importar** (archivo JSON).
 
