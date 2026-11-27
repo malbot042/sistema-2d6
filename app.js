@@ -823,12 +823,14 @@ function doRoll() {
   };
   if (!state.ui.dice) { state.ui.dice = true; renderChrome(); }
   renderResult();
+  showResult();
   const faces = $$('#result .die');
   const spin = setInterval(() => faces.forEach(f => (f.innerHTML = pipsHTML(1 + Math.floor(Math.random() * 6)))), 70);
   setTimeout(() => {
     clearInterval(spin);
     current.rolling = false;
     renderResult();
+    showResult();
   }, 650);
 }
 
@@ -837,6 +839,16 @@ function pipsHTML(v) {
   let h = '';
   for (let i = 1; i <= 9; i++) h += `<i class="${map[v].includes(i) ? 'p' : ''}"></i>`;
   return h;
+}
+
+/* Lleva el resultado a la vista dentro del panel de dados (en pantallas bajas queda por debajo). */
+function showResult() {
+  requestAnimationFrame(() => {
+    const res = $('#result'), panel = $('#dice-panel');
+    if (!res || !panel) return;
+    const r = res.getBoundingClientRect(), p = panel.getBoundingClientRect();
+    if (r.top < p.top || r.top > p.top + p.height * 0.35) panel.scrollTo({ top: panel.scrollTop + r.top - p.top - 8, behavior: 'smooth' });
+  });
 }
 
 function renderResult() {
