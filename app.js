@@ -1716,72 +1716,154 @@ function openManual(id) {
   window.scrollTo(0, 0);
 }
 
+/* Hoja rápida: el orden en que ocurren las cosas en la mesa, resumido de HOWTO.md. */
 function quickRefHTML() {
   const mods = [-2, -1, 0, 1, 2, 3, 4, 5, 6];
   const max = Math.max(...Object.values(SUMS));
+  const more = (id, label = 'Leer más en el manual') => `<button class="linklike qr-more" data-man="${id}">${label} →</button>`;
   return `
-    <p class="muted">Lo esencial en una pantalla. El texto completo, con el manual y las aventuras, está en <button class="linklike" data-rules="manual">📚 Manual y aventuras</button>.</p>
-    <div class="ref">
+    <section class="qr-hero card">
+      <div class="sec-title">La regla en una línea</div>
+      <div class="qr-formula">
+        <span class="qr-tok dice">🎲🎲 <b>2d6</b></span><i>+</i>
+        <span class="qr-tok">Atributo <small>−1 a +3</small></span><i>+</i>
+        <span class="qr-tok good">Aspecto <small>+1, máx. 1</small></span><i>−</i>
+        <span class="qr-tok bad">Estados <small>−1 cada uno</small></span>
+      </div>
+      <div class="qr-bands">
+        <div class="qr-band l"><b class="n">10+</b><span>Éxito limpio</span><small>Lo consigues sin complicaciones.</small></div>
+        <div class="qr-band c"><b class="n">7–9</b><span>Éxito con coste</span><small>Lo consigues, pero pagas un precio.</small></div>
+        <div class="qr-band f"><b class="n">6−</b><span>Giro duro</span><small>Sale mal y la escena empeora. Ganas <b>+1 Impulso</b>.</small></div>
+      </div>
+      <p class="qr-note">Siempre tira quien actúa: <b>la amenaza nunca tira dados</b>. Si no hay riesgo, no se tira; simplemente ocurre.</p>
+    </section>
+
+    <div class="section-head"><h2>Un turno, paso a paso</h2>${more('modulo-1')}</div>
+    <ol class="qr-steps">
+      <li><b>La DJ describe</b> dónde estáis, qué veis y qué presión hay.</li>
+      <li><b>Dices qué quieres y cómo lo haces.</b> Si es seguro, ocurre sin tirar.</li>
+      <li><b>Eliges el Atributo</b> que encaja con <i>cómo</i> lo haces.</li>
+      <li><b>Tiras</b> 2d6 + Atributo. +1 si un Aspecto ayuda; −1 por cada Estado que estorbe.</li>
+      <li><b>¿Gastas Impulso?</b> Tras ver los dados y antes de fijar: +2 o activar una Maniobra.</li>
+      <li><b>Se aplica el resultado</b> y la escena cambia: se abre un camino, llega un coste o avanza un Reloj.</li>
+    </ol>
+
+    <div class="qr-attrs">${ATTRS.map(a => `<div class="card"><b>${a.full}</b><small>${a.hint}.</small></div>`).join('')}</div>
+
+    <div class="section-head"><h2>Tus recursos</h2>${more('modulo-2')}</div>
+    <div class="qr-grid">
       <div class="card">
-        <h3>Tirada base</h3>
-        <p><b>2d6 + Atributo</b> + máx. 1 Aspecto favorable (+1) si encaja claro en la ficción. Siempre tira quien actúa; la amenaza no tira.</p>
+        <h3>✨ Impulso</h3>
+        <p class="muted">Tu reserva táctica. Máximo <b>3</b> (4 en tono heroico); empiezas cada escena o sesión con <b>1</b>.</p>
+        <div class="qr-2col">
+          <div><div class="sec-title">Lo ganas</div><ul><li>Al sacar <b>6−</b>.</li><li>Cuando un Aspecto te <b>complica</b>.</li></ul></div>
+          <div><div class="sec-title">Lo gastas (1)</div><ul><li><b>+2</b> a la tirada: 7–9 → 10+, 6− → 7–9.</li><li>Activar una <b>Maniobra</b>.</li></ul></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>🎭 Aspectos</h3>
+        <p class="muted">Dos frases de doble filo sobre quién eres.</p>
         <ul>
-          <li><span class="band-pill l">10+</span> <b>Éxito limpio.</b> Sin complicaciones extra.</li>
-          <li><span class="band-pill c">7–9</span> <b>Éxito con coste.</b> Complicación, Estado (−1), Herida, pérdida de tiempo/recurso o +1 a un Reloj.</li>
-          <li><span class="band-pill f">6−</span> <b>Fallo / giro duro.</b> Empeora la ficción, amenaza (+2 a un Reloj si aplica) y +1 Impulso.</li>
+          <li><b>A favor:</b> +1 a la tirada si encaja claro. Solo uno por tirada.</li>
+          <li><b>En contra:</b> si te meten en un lío, ganas +1 Impulso.</li>
+        </ul>
+        <p class="qr-eg">«Reflejos eléctricos bajo lluvia de plomo»: ayuda a esquivar, estorba cuando toca ir con calma.</p>
+      </div>
+      <div class="card">
+        <h3>🌀 Estados <small>−1 cuando chocan con lo que haces</small></h3>
+        <dl class="qr-states">${ESTADOS.map(e => `<dt>${esc(estadoName(e.key))}</dt><dd>${esc(e.hint.replace(/^−1 /, ''))}</dd>`).join('')}</dl>
+        <p class="muted">Se quitan respirando en una escena segura o dedicando una acción a recuperarte.</p>
+      </div>
+      <div class="card">
+        <h3>🩸 Heridas <span class="qr-boxes">□□□</span></h3>
+        <ul>
+          <li>Cada Herida marca <b>1 casilla</b>, a menudo con un Estado.</li>
+          <li><b>3 casillas</b> (4 en perfiles resistentes). Llenas: <b>fuera de combate o en peligro crítico</b>.</li>
+          <li>Se curan con atención médica o mágica, o con descanso largo.</li>
         </ul>
       </div>
       <div class="card">
-        <h3>Curva 2d6 sin modificadores</h3>
-        <div class="hist">${Object.entries(SUMS).map(([s, n]) => {
-          const b = bandOf(+s);
-          return `<div><span style="height:${(n / max) * 70}px;background:var(--${b === 'limpio' ? 'ok' : b === 'coste' ? 'cost' : 'fail'})"></span>${s}</div>`;
-        }).join('')}</div>
-        <small>El 7 es el más probable (16,7 %).</small>
+        <h3>⚔️ Maniobras</h3>
+        <ul>
+          <li>Acciones especiales: tácticas, defensivas, de apoyo o de poder.</li>
+          <li>Empiezas con <b>1</b>; se activan gastando 1 Impulso.</li>
+          <li>No suman +2 salvo que lo digan.</li>
+        </ul>
       </div>
       <div class="card">
-        <h3>Probabilidad según modificador</h3>
+        <h3>📈 Al cerrar una aventura</h3>
+        <p class="muted">Elige <b>una</b> opción:</p>
+        <ul>
+          <li>Ajustar un Atributo: +1 a uno y −1 a otro (máx. +3).</li>
+          <li>Cambiar o afinar un Aspecto.</li>
+          <li>Ganar 1 Maniobra.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="section-head"><h2>Para la Dirección de Juego</h2>${more('modulo-4')}</div>
+    <div class="qr-grid">
+      <div class="card">
+        <h3>🎯 Cuándo pedir tirada</h3>
+        <ul>
+          <li><b>Sí:</b> hay riesgo, oposición, prisa o algo que puede torcerse.</li>
+          <li><b>No:</b> es seguro o evidente. Deja que el personaje brille.</li>
+          <li>Nombra el Atributo y el Aspecto <i>antes</i> de tirar.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>💸 Qué cobrar en un 7–9</h3>
+        <p class="muted">Elige uno que duela o cambie el terreno:</p>
+        <div class="chips qr-costs"><span class="chip">Complicación</span><span class="chip">Estado</span><span class="chip">Herida</span><span class="chip">Tiempo o recurso</span><span class="chip">+1 a un Reloj</span></div>
+        <p class="muted">En un <b>6−</b>: la amenaza actúa, entra un problema nuevo o +2 a un Reloj.</p>
+      </div>
+      <div class="card">
+        <h3>⏱️ Relojes</h3>
+        <ul>
+          <li><b>4 segmentos:</b> cuenta atrás rápida. <b>6:</b> amenaza de varias escenas.</li>
+          <li>Avanzan <b>+1</b> en 7–9 y <b>+2</b> en 6− si la escena lo pide.</li>
+          <li>Lleno: la consecuencia ocurre <b>ya</b> (llegan refuerzos, se cierra la salida, aparece la pista).</li>
+        </ul>
+        ${more('modulo-3')}
+      </div>
+      <div class="card">
+        <h3>🏃 Persecuciones y frentes divididos</h3>
+        <ul>
+          <li>Rondas cortas: 1 tirada por grupo en un escenario, luego en el otro.</li>
+          <li>Dos Relojes: <b>Ruta/Huida</b> (vosotros) contra <b>Cerco/Acoso</b> (ellos).</li>
+          <li>Agilidad para saltar, Fuerza para aguantar, Intelecto para atajar, Presencia para coordinar.</li>
+          <li>Un grupo adelantado puede abrir atajos o ayudar al otro.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>💀 Amenazas sin ficha</h3>
+        <ul>
+          <li>Un rasgo, un Reloj (4 o 6) y 2–3 consecuencias para 7–9, 6− y Reloj lleno.</li>
+          <li>Para hacerla más dura: Relojes más rápidos y Estados peores, no más números.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>🔍 Investigación sin atascos</h3>
+        <ul>
+          <li>Una pista clave nunca se pierde por una mala tirada.</li>
+          <li>En 7–9 la consiguen dejando rastro; en 6− la consiguen y algo sale mal.</li>
+          <li>Combina un Reloj de <b>Alerta (4)</b> con otro de <b>Pista (4–6)</b>.</li>
+        </ul>
+      </div>
+    </div>
+
+    <details class="card qr-odds">
+      <summary><b>📊 Probabilidades</b> <small class="muted">— el 7 es el resultado más probable (16,7 %)</small></summary>
+      <div class="qr-2col">
+        <div class="hist">${Object.entries(SUMS).map(([n, c]) => {
+          const b = bandOf(+n);
+          return `<div><span style="height:${(c / max) * 70}px;background:var(--${b === 'limpio' ? 'ok' : b === 'coste' ? 'cost' : 'fail'})"></span>${n}</div>`;
+        }).join('')}</div>
         <table><thead><tr><th>Mod.</th><th>6−</th><th>7–9</th><th>10+</th></tr></thead><tbody>
           ${mods.map(m => { const o = odds(m); return `<tr><td>${sign(m)}</td><td class="f">${pct(o.fallo)}</td><td class="c">${pct(o.coste)}</td><td class="l">${pct(o.limpio)}</td></tr>`; }).join('')}
         </tbody></table>
       </div>
-      <div class="card">
-        <h3>Atributos</h3>
-        <ul>${ATTRS.map(a => `<li><b>${a.full}:</b> ${a.hint.toLowerCase()}.</li>`).join('')}</ul>
-        <p><small>Reparto inicial +2, +2, +1, +1 o +3, +2, +1, +0. Máximo +3.</small></p>
-      </div>
-      <div class="card">
-        <h3>Aspectos e Impulso</h3>
-        <ul>
-          <li><b>2 Aspectos</b> de doble filo: ayudan +1; complican → +1 Impulso.</li>
-          <li><b>Impulso</b> máx. 3 (4 heroico). Empiezas cada escena/sesión con 1.</li>
-          <li>Ganas +1 en 6− o por Aspecto adverso.</li>
-          <li>Gastar 1 <b>tras ver los dados y antes de fijar</b>: +2 (7–9 → 10+, 6− → 7–9) o activar una Maniobra.</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3>Estados y Heridas</h3>
-        <ul>${ESTADOS.map(e => `<li><b>${esc(estadoName(e.key))}:</b> ${e.hint}.</li>`).join('')}</ul>
-        <p><small>Se limpian respirando en escena segura o actuando para quitártelos. Heridas: 3 casillas (4 resistentes); llenas = fuera de combate o peligro crítico. Se curan con atención o descanso prolongado.</small></p>
-      </div>
-      <div class="card">
-        <h3>Relojes y persecuciones</h3>
-        <ul>
-          <li>4 segmentos: cuentas atrás rápidas. 6: amenazas de varias escenas.</li>
-          <li>+1 en 7–9, +2 en 6− si la escena lo exige. Lleno = consecuencia inmediata.</li>
-          <li>Frentes divididos: 1 tirada por grupo y escenario, alternando. Relojes de Ruta/Huida y Cerco/Acoso.</li>
-          <li>Un grupo adelantado puede abrir atajos o apoyar al otro frente.</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3>Cierre de aventura (~2 sesiones)</h3>
-        <ul>
-          <li>Ajusta un Atributo (+1 a uno, −1 a otro, máx. +3), o</li>
-          <li>cambia/afina un Aspecto, o</li>
-          <li>gana +1 Maniobra.</li>
-        </ul>
-      </div>
-    </div>`;
+    </details>`;
 }
 
 /* =========================================================
