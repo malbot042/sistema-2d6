@@ -900,3 +900,17 @@ td.l { color: var(--ok); } td.c { color: var(--cost); } td.f { color: var(--fail
   .qr-band .n { grid-row: span 2; }
   .qr-formula { font-size: 1em; }
 }
+
+/* ---------- Mesa nueva (tablero vacío) ---------- */
+.empty-board { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 1em; pointer-events: none; }
+.empty-board .card { pointer-events: auto; max-width: 420px; text-align: center; display: grid; gap: .5em; box-shadow: var(--shadow); border-color: var(--accent); }
+.empty-board h3 { margin: 0; }
+.empty-board p { margin: 0; }
+.empty-actions { display: grid; gap: .45em; margin-top: .3em; }
+.empty-actions .btn { justify-content: center; }
+
+@media (max-width: 1100px) {
+  /* El pellizco lo gestiona la app; el desplazamiento con un dedo sigue funcionando */
+  .board-wrap, .board { touch-action: pan-x pan-y; }
+}
+@media (max-width: 1100px) { body.dice-open #toasts { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); } }

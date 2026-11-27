@@ -17,6 +17,8 @@ const sign = n => (n >= 0 ? '+' : '−') + Math.abs(n);
 const bandOf = total => (total >= 10 ? 'limpio' : total >= 7 ? 'coste' : 'fallo');
 
 const STORAGE_KEY = 'sd2d6-state-v2';
+// Versión de los archivos (index.html la pone en cada <script>) para que la caché no mezcle versiones
+const ASSET_V = new URL(document.currentScript.src).searchParams.get('v') || '';
 const OLD_STORAGE_KEY = 'sd2d6-state-v1';
 const CELL = 48;
 
@@ -31,7 +33,7 @@ function defaultState() {
     version: 2,
     tono: 'noir',
     skin: 'expediente',
-    tab: 'inicio',
+    tab: 'mesa',
     zoom: 1,
     ui: { dice: true, drawer: 'fichas' },
     characters: [],
@@ -50,6 +52,7 @@ function normalize(s) {
   s = { ...d, ...s, ui: { ...d.ui, ...(s.ui || {}) }, roller: { ...d.roller, ...(s.roller || {}) } };
   if (!SKINS.some(k => k.id === s.skin)) s.skin = TONOS[s.tono]?.skin || 'expediente';
   if (s.tab === 'referencia') s.tab = 'reglas';
+  if (s.tab === 'inicio') s.tab = 'aventuras';
   s.characters.forEach(c => { if (!c.portrait) c.portrait = randomPortrait(s.tono); });
   s.boards.forEach(b => { b.map ??= ''; b.bg ??= ''; b.terrain ??= ''; b.seed ??= 1; });
   if (!s.boards.length) s.boards = d.boards;
@@ -67,10 +70,11 @@ function load() {
 }
 
 let state = load();
+state.tab = 'mesa';         // siempre se abre en la mesa: tablero limpio o la partida en curso
 let current = null;         // tirada en curso (no se persiste)
 let selectedToken = null;   // ficha seleccionada en el tablero
 let draft = null;           // personaje en edición
-let pendingFit = false;     // ajustar el zoom en el próximo render de la mesa
+let pendingFit = true;      // ajustar el zoom en el próximo render de la mesa (también al abrir la web)
 let diceOpen = false;       // panel de dados desplegado en móvil/tableta
 
 /* En pantallas estrechas el panel de dados se abre por encima en lugar de ocupar columna. */
@@ -78,6 +82,11 @@ const isCompact = () => matchMedia('(max-width: 1100px)').matches;
 function setDiceOpen(v) {
   diceOpen = v;
   renderChrome();
+  // Red de seguridad: si el panel no ha quedado a la vista (p. ej. una hoja de estilos vieja en caché), se lleva a la vista
+  if (v) requestAnimationFrame(() => {
+    const r = $('#dice-panel').getBoundingClientRect();
+    if (r.top > innerHeight - 40 || r.bottom < 40 || r.left >= innerWidth - 20) $('#dice-panel').scrollIntoView({ behavior: 'smooth' });
+  });
 }
 
 let saveTimer = null;
@@ -602,8 +611,8 @@ function onSceneDialog(e) {
 
 function render() {
   renderChrome();
-  const views = { inicio: renderInicio, mesa: renderMesa, personajes: renderPersonajes, relojes: renderRelojes, amenazas: renderAmenazas, reglas: renderReglas };
-  (views[state.tab] || renderInicio)();
+  const views = { aventuras: renderAventuras, mesa: renderMesa, personajes: renderPersonajes, relojes: renderRelojes, amenazas: renderAmenazas, reglas: renderReglas };
+  (views[state.tab] || renderMesa)();
   renderRoller();
   renderResult();
   renderLog();
@@ -612,7 +621,7 @@ function render() {
 function renderChrome() {
   document.body.dataset.tono = state.tono;
   document.body.dataset.skin = state.skin;
-  const href = `themes/${state.skin}.css`;
+  const href = `themes/${state.skin}.css${ASSET_V ? `?v=${ASSET_V}` : ''}`;
   if ($('#skin-css').getAttribute('href') !== href) $('#skin-css').setAttribute('href', href);
   $('#btn-skin .lbl').textContent = skinById(state.skin).name;
   $('#brand-sub').textContent = `${TONOS[state.tono].label} · ${skinById(state.skin).name}`;
@@ -643,29 +652,20 @@ function renderSkinPop() {
 
 /* ---------- Inicio ---------- */
 
-function renderInicio() {
+function renderAventuras() {
   const tonoFirst = arr => [...arr].sort((a, b) => (b.tono === state.tono) - (a.tono === state.tono));
-  const heroFaces = PREGENS.filter(p => p.tono === state.tono).map(p => `<img class="face" src="${portraitURL(p.portrait)}" alt="${esc(p.name)}" title="${esc(p.name)}">`).join('');
   const nBoards = state.boards.filter(b => !isBlankBoard(b)).length;
 
-  $('#tab-inicio').innerHTML = `
-    <section class="hero">
-      <div>
-        <span class="badge">Rol narrativo · 2d6 + Atributo</span>
-        <h1>Prepara la mesa en un minuto</h1>
-        <p>Elige una aventura con personajes, mapas y relojes listos, o monta tu propia escena. Tiradas, Impulso, Estados, Heridas y Relojes a un clic.</p>
-        <div class="hero-actions">
-          <button class="btn" data-scroll="aventuras">▶ Elegir aventura</button>
-          <button class="btn ghost" data-goto="personajes">👥 Crear personajes</button>
-          <button class="btn ghost" data-goto="reglas">📖 Reglas en 1 página</button>
-          <button class="btn ghost" data-manual="">📚 Manual y aventuras</button>
-        </div>
-        ${hasGame() ? `<div class="card continue">
-          <span class="grow">Partida en curso: <b>${state.characters.length}</b> personajes · <b>${nBoards}</b> escenarios · <b>${state.clocks.length}</b> relojes</span>
-          <button class="btn" data-goto="mesa">Continuar →</button></div>` : ''}
-      </div>
-      <div class="hero-faces">${heroFaces}</div>
-    </section>
+  $('#tab-aventuras').innerHTML = `
+    <div class="toolbar">
+      <h2>Aventuras y escenas</h2>
+      <button class="btn ghost" data-new-scene="">🎬 Crear escena</button>
+      <button class="btn ghost" data-manual="">📚 Manual</button>
+    </div>
+    <p class="muted">Carga una aventura completa (personajes, mapas, relojes y amenazas) o añade escenas y mapas a tu partida.</p>
+    ${hasGame() ? `<div class="card continue">
+      <span class="grow">Partida en curso: <b>${state.characters.length}</b> personajes · <b>${nBoards}</b> escenarios · <b>${state.clocks.length}</b> relojes</span>
+      <button class="btn" data-goto="mesa">Volver a la mesa →</button></div>` : ''}
 
     <div class="section-head" id="aventuras"><h2>Aventuras listas para jugar</h2><small>Personajes pregenerados, mapas, relojes y amenazas</small></div>
     <div class="adv-grid">
@@ -702,14 +702,6 @@ function renderInicio() {
           <div class="adv-body"><h3>${esc(sc.title)}</h3><p>${esc(sc.desc)}</p>
             <div class="adv-foot"><small>${sc.clocks.length} relojes</small><button class="btn ghost" data-scene="${sc.id}">Añadir escena</button></div></div>
         </article>`).join('')}
-    </div>
-
-    <div class="section-head"><h2>Cómo se juega</h2></div>
-    <div class="steps">
-      <div class="card step"><h3>Prepara</h3><p>Carga una aventura o crea personajes: 4 Atributos, 2 Aspectos de doble filo y 1 Maniobra.</p></div>
-      <div class="card step"><h3>Sitúa la escena</h3><p>En la Mesa eliges mapa, colocas las fichas y dejas los Relojes a la vista.</p></div>
-      <div class="card step"><h3>Tira 2d6 + Atributo</h3><p>En el panel de dados pulsa un rostro, un Atributo y las ayudas. Tecla <b>R</b> para tirar.</p></div>
-      <div class="card step"><h3>Decide y aplica</h3><p>Gasta Impulso antes de fijar. En 7–9 y 6− aplica el coste: Estado, Herida o Reloj.</p></div>
     </div>
 
     <div class="section-head"><h2>Galería de mapas</h2><small>Pulsa uno para abrirlo como escenario nuevo</small></div>
@@ -945,6 +937,7 @@ function renderMesa() {
     <div class="mesa-grid">
       <div class="board-area">
         ${selBarHTML(b)}
+        ${isBlankBoard(b) && state.boards.length === 1 ? emptyBoardHTML() : ''}
         <div class="board-wrap" id="board-wrap">
           <div class="board ${state.ui.names ? 'names' : ''}" id="board" style="width:${b.cols * cell}px;height:${b.rows * cell}px;${bg ? `background-image:url('${bg}');` : ''}">
             ${b.showGrid ? `<div class="grid" style="background-size:${cell}px ${cell}px"></div>` : ''}
@@ -972,6 +965,20 @@ function renderMesa() {
     save();
     renderMesa();
   }
+}
+
+/* Guía sobre el tablero vacío del principio: qué hacer para empezar. */
+function emptyBoardHTML() {
+  return `<div class="empty-board"><div class="card">
+    <h3>Mesa nueva</h3>
+    <p class="muted">Empieza como prefieras:</p>
+    <div class="empty-actions">
+      <button class="btn" data-new-scene="">🎬 Crear escena</button>
+      <button class="btn ghost" data-goto="aventuras">🧭 Cargar una aventura</button>
+      <button class="btn ghost" data-goto="personajes">👥 Añadir personajes</button>
+      <button class="btn ghost" data-drawer="escenario">🗺️ Elegir mapa</button>
+    </div>
+  </div></div>`;
 }
 
 /* Barra flotante con lo esencial de la ficha seleccionada, visible sin bajar al panel. */
@@ -1120,6 +1127,39 @@ function drawerRelojes() {
     </div>`;
 }
 
+/* Pellizco con dos dedos sobre el tablero para ampliar o reducir */
+const pinch = { pts: new Map(), d0: 0, k: 1 };
+function onPinchDown(e) {
+  if (e.pointerType !== 'touch' || !e.target.closest('#board-wrap')) return;
+  pinch.pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch.pts.size === 2) {
+    const [a, b] = [...pinch.pts.values()];
+    pinch.d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    pinch.k = 1;
+    if (drag) { drag.el.classList.remove('dragging'); drag = null; }
+  }
+}
+function onPinchMove(e) {
+  if (!pinch.pts.has(e.pointerId)) return;
+  pinch.pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch.pts.size !== 2 || !pinch.d0) return;
+  const [a, b] = [...pinch.pts.values()];
+  const z = clamp(state.zoom * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d0, 0.3, 2.5);
+  pinch.k = z / state.zoom;
+  const board = $('#board');
+  board.style.transformOrigin = '0 0';
+  board.style.transform = `scale(${pinch.k})`;
+}
+function onPinchUp(e) {
+  if (!pinch.pts.delete(e.pointerId)) return;
+  if (pinch.pts.size < 2 && pinch.d0) {
+    state.zoom = clamp(Math.round(state.zoom * pinch.k * 20) / 20, 0.3, 2.5);
+    pinch.d0 = 0;
+    save();
+    renderMesa();
+  }
+}
+
 /* Arrastre de fichas con pointer events */
 let drag = null;
 function onBoardPointerDown(e) {
@@ -1169,10 +1209,12 @@ function fitZoom() {
   const zW = (wrap.clientWidth - 4) / (b.cols * CELL);
   let z;
   if (isCompact()) {
-    // El marco se adapta a la altura del tablero: se ajusta al ancho sin pasar del 70 % de la pantalla
-    // y, en el móvil, sin bajar de un tamaño de ficha que se pueda tocar (el tablero se desplaza).
-    const zH = (innerHeight * 0.7) / (b.rows * CELL);
-    z = Math.min(zH, Math.max(zW, matchMedia('(max-width: 760px)').matches ? 0.6 : 0));
+    // El tablero entero cabe en lo que queda de pantalla (sin la barra inferior); con dos dedos se amplía.
+    const top = wrap.getBoundingClientRect().top + scrollY;
+    const nav = $('#tabs').getBoundingClientRect();
+    const bottom = getComputedStyle($('#tabs')).position === 'fixed' ? nav.height : 0;
+    const avail = Math.max(200, innerHeight - top - bottom - 16);
+    z = Math.min(zW, (avail - 4) / (b.rows * CELL));
   } else z = Math.min(zW, (wrap.clientHeight - 4) / (b.rows * CELL));
   state.zoom = clamp(Math.floor(z * 20) / 20, 0.3, 2.5);
 }
@@ -1609,7 +1651,7 @@ function renderRelojes() {
 
 function renderAmenazas() {
   $('#tab-amenazas').innerHTML = `
-    <div class="toolbar"><h2>Amenazas y PNJ</h2><button class="btn ghost" data-goto="inicio">Aventuras preparadas →</button></div>
+    <div class="toolbar"><h2>Amenazas y PNJ</h2><button class="btn ghost" data-goto="aventuras">Aventuras preparadas →</button></div>
     <div class="card stack" style="margin-bottom:1em">
       <small>Los PNJ no tiran dados ni necesitan hoja: concepto, un Reloj y 2–3 consecuencias. Escala con Relojes más rápidos o Estados más duros, no con números.</small>
       <div class="row"><input id="th-name" placeholder="Nombre" class="grow"><input id="th-trait" placeholder="Qué es, qué quiere, por qué es peligroso" class="grow"></div>
@@ -2028,6 +2070,10 @@ function bind() {
 
   /* Mesa */
   const mesa = $('#tab-mesa');
+  mesa.addEventListener('pointerdown', onPinchDown);
+  mesa.addEventListener('pointermove', onPinchMove);
+  mesa.addEventListener('pointerup', onPinchUp);
+  mesa.addEventListener('pointercancel', onPinchUp);
   mesa.addEventListener('pointerdown', onBoardPointerDown);
   mesa.addEventListener('pointermove', onBoardPointerMove);
   mesa.addEventListener('pointerup', onBoardPointerUp);

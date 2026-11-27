@@ -14,7 +14,8 @@ La partida se guarda sola en el navegador de quien la abre. Para pasarla a otro 
 
 ## Qué incluye
 
-- **Aventuras listas para jugar**: *El último tren de Cota Cero* (urbano-noir), *La última lanzadera del Sector Cero* (ciencia ficción) y *El eco de las catacumbas* (fantasía), cada una con 4 personajes pregenerados, mapas, Relojes y amenazas.
+- **Mesa limpia al abrir** (o tu partida en curso), con una guía para empezar: crear escena, cargar aventura, añadir personajes o elegir mapa.
+- **Aventuras listas para jugar** (pestaña Aventuras): *El último tren de Cota Cero* (urbano-noir), *La última lanzadera del Sector Cero* (ciencia ficción) y *El eco de las catacumbas* (fantasía), cada una con 4 personajes pregenerados, mapas, Relojes y amenazas.
 - **Escenas a medida**: eliges ambiente (fantasía, batalla espacial, batalla naval o calles noir), terreno y tamaño del tablero N×M, y cuántos elfos, orcos, enanos, naves, barcos o coches pone cada bando.
 - **Tablero virtual**: fichas con rostro o piezas vistas desde arriba que se arrastran por la rejilla, se giran y se pasan de un escenario a otro; zoom, varios frentes a la vez y mapas propios.
 - **Tirador de dados guiado**: quién actúa, con qué Atributo, Aspecto favorable y Estados; probabilidades en vivo, gasto de Impulso antes de fijar el resultado y aplicación del coste (Estado, Herida o Reloj).
@@ -40,3 +41,5 @@ Atajos: **R** tira los dados, **Ctrl + rueda** hace zoom en el tablero y **Esc**
 | `style.css`, `themes/` | Estilo base y los seis temas |
 
 Si editas `HOWTO.md`, vuelve a generar `manual.js` con el comando de la tabla para que la web muestre los cambios.
+
+Al publicar cambios, sube el número `?v=` de los `<link>` y `<script>` de `index.html` para que los navegadores (sobre todo en el móvil) no mezclen archivos nuevos con otros viejos guardados en caché.

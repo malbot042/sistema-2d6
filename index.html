@@ -6,12 +6,12 @@
   <title>Mesa 2d6</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@500;700&family=EB+Garamond:wght@400;600&family=Exo+2:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&family=Orbitron:wght@500;700&family=Share+Tech+Mono&family=Special+Elite&family=VT323&display=swap">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="themes/expediente.css" id="skin-css">
+  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="themes/expediente.css?v=10" id="skin-css">
 </head>
 <body>
   <header class="topbar">
-    <button class="brand" data-goto="inicio" title="Ir al inicio">
+    <button class="brand" data-goto="mesa" title="Ir a la mesa">
       <span class="brand-dice">⚅⚄</span>
       <span>
         <strong>Sistema Dinámico 2d6</strong>
@@ -19,8 +19,8 @@
       </span>
     </button>
     <nav class="tabs" id="tabs">
-      <button data-tab="inicio" title="Inicio"><span class="ico">🏠</span><span class="lbl">Inicio</span></button>
       <button data-tab="mesa" title="Mesa"><span class="ico">🗺️</span><span class="lbl">Mesa</span></button>
+      <button data-tab="aventuras" title="Aventuras"><span class="ico">🧭</span><span class="lbl">Aventuras</span></button>
       <button data-tab="personajes" title="Personajes"><span class="ico">👥</span><span class="lbl">Personajes</span></button>
       <button data-tab="relojes" title="Relojes"><span class="ico">⏱️</span><span class="lbl">Relojes</span></button>
       <button data-tab="amenazas" title="Amenazas"><span class="ico">💀</span><span class="lbl">Amenazas</span></button>
@@ -45,8 +45,8 @@
 
   <main class="layout" id="layout">
     <section class="view">
-      <div class="tab-panel" id="tab-inicio"></div>
       <div class="tab-panel" id="tab-mesa"></div>
+      <div class="tab-panel" id="tab-aventuras"></div>
       <div class="tab-panel" id="tab-personajes"></div>
       <div class="tab-panel" id="tab-relojes"></div>
       <div class="tab-panel" id="tab-amenazas"></div>
@@ -77,11 +77,11 @@
   <button class="fab-dice" id="fab-dice" title="Abrir el panel de dados (R)">🎲 <span>Tirar</span></button>
   <div id="toasts"></div>
 
-  <script src="data.js"></script>
-  <script src="portraits.js"></script>
-  <script src="maps.js"></script>
-  <script src="pieces.js"></script>
-  <script src="manual.js"></script>
-  <script src="app.js"></script>
+  <script src="data.js?v=10"></script>
+  <script src="portraits.js?v=10"></script>
+  <script src="maps.js?v=10"></script>
+  <script src="pieces.js?v=10"></script>
+  <script src="manual.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
