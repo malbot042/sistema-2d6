@@ -27,6 +27,7 @@
   --die-bg: var(--ink);
   --die-pip: var(--bg);
   --topbar-h: 60px;
+  --nav-h: 0px;
 }
 
 * { box-sizing: border-box; }
@@ -698,7 +699,6 @@ td.l { color: var(--ok); } td.c { color: var(--cost); } td.f { color: var(--fail
 .sel-bar img.piece-ico { border: 0; }
 .sel-bar b { display: block; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sel-bar small { color: var(--muted); font-size: .75em; }
-.board-area:has(.sel-bar) .board-wrap { padding-top: 58px; }
 
 @media (max-width: 1100px) {
   .layout, .layout.no-dice { grid-template-columns: minmax(0, 1fr); }
@@ -723,12 +723,10 @@ td.l { color: var(--ok); } td.c { color: var(--cost); } td.f { color: var(--fail
   body.dice-open .fab-dice { display: none; }
 
   /* Escenas y grupo en una sola fila deslizable */
-  .party-bar, .scene-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
   .party-bar > *, .scene-bar > * { flex: none; }
   .scene-tab { white-space: nowrap; }
 
   .mesa-grid { grid-template-columns: 1fr; }
-  .board-wrap { height: min(68vh, calc(100vh - 230px)); }
   .board { touch-action: manipulation; }
   .zoom-ctl { bottom: 8px; right: 8px; }
 }
@@ -750,7 +748,7 @@ td.l { color: var(--ok); } td.c { color: var(--cost); } td.f { color: var(--fail
   .tabs button .lbl { display: block; }
   .tabs button .ico { font-size: 1.6em; }
   .brand > span:last-child { display: block; }
-  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  body { padding-bottom: var(--nav-h); }
   .fab-dice { bottom: calc(86px + env(safe-area-inset-bottom)); }
   #toasts { bottom: calc(150px + env(safe-area-inset-bottom)); }
 }
@@ -770,12 +768,11 @@ td.l { color: var(--ok); } td.c { color: var(--cost); } td.f { color: var(--fail
   .tabs button { flex-direction: column; gap: .15em; padding: .4em 0; font-size: .68em; letter-spacing: 0; justify-content: center; }
   .tabs button .lbl { display: block; }
   .tabs button .ico { font-size: 1.75em; }
-  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  body { padding-bottom: var(--nav-h); }
   .fab-dice { bottom: calc(76px + env(safe-area-inset-bottom)); right: 12px; }
   #toasts { bottom: calc(140px + env(safe-area-inset-bottom)); }
   .dice-panel, .layout.no-dice .dice-panel { width: 100vw; }
   .view { padding: .8em; }
-  .board-wrap { height: 58vh; min-height: 280px; }
   .pc-chip { padding-right: .55em; }
   .pc-chip img { width: 32px; height: 32px; }
   .sel-bar .btn.ghost { display: none; }
@@ -792,12 +789,9 @@ td.l { color: var(--ok); } td.c { color: var(--cost); } td.f { color: var(--fail
   .seg button { padding: .7em .3em; }
 }
 @media (max-width: 1100px) {
-  .board-wrap { height: auto; min-height: 0; max-height: 72vh; }
-  .board-area:has(.zoom-ctl) .board-wrap { padding-bottom: 52px; }
-  .view { padding-bottom: 90px; }
+  body:not([data-tab="mesa"]) .view { padding-bottom: 90px; }
 }
 @media (max-width: 760px) {
-  .board-wrap { height: auto; min-height: 0; max-height: 72vh; }
   #toasts { top: 62px; bottom: auto; }
 }
 
@@ -901,16 +895,79 @@ td.l { color: var(--ok); } td.c { color: var(--cost); } td.f { color: var(--fail
   .qr-formula { font-size: 1em; }
 }
 
-/* ---------- Mesa nueva (tablero vacío) ---------- */
-.empty-board { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 1em; pointer-events: none; }
-.empty-board .card { pointer-events: auto; max-width: 420px; text-align: center; display: grid; gap: .5em; box-shadow: var(--shadow); border-color: var(--accent); }
-.empty-board h3 { margin: 0; }
-.empty-board p { margin: 0; }
-.empty-actions { display: grid; gap: .45em; margin-top: .3em; }
-.empty-actions .btn { justify-content: center; }
-
 @media (max-width: 1100px) {
   /* El pellizco lo gestiona la app; el desplazamiento con un dedo sigue funcionando */
   .board-wrap, .board { touch-action: pan-x pan-y; }
 }
 @media (max-width: 1100px) { body.dice-open #toasts { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); } }
+
+/* =========================================================
+   Barras de desplazamiento con los colores del estilo
+   ========================================================= */
+html, * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 60%, transparent) transparent; }
+html { scrollbar-color: color-mix(in srgb, var(--accent) 60%, transparent) var(--bg); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 60%, transparent); border: 2px solid transparent; border-radius: var(--radius); background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--accent); }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* =========================================================
+   Mesa sin scroll de página: el tablero ocupa la pantalla
+   ========================================================= */
+body[data-tab="mesa"] .view { padding: .8em; }
+body[data-tab="mesa"] { overflow: hidden; }
+#tab-mesa.active {
+  display: flex; flex-direction: column;
+  height: calc(100dvh - var(--topbar-h) - var(--nav-h) - 1.6em); min-height: 360px;
+}
+#tab-mesa .party-bar, #tab-mesa .scene-bar { flex: none; }
+#tab-mesa .mesa-grid { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) 260px; }
+#tab-mesa .board-area { display: flex; flex-direction: column; min-height: 0; }
+#tab-mesa .board-wrap { flex: 1; height: auto; min-height: 0; max-height: none; }
+#tab-mesa .drawer { min-height: 0; overflow-y: auto; padding-right: 4px; }
+#b-switch, .mesa-dock, .sheet-close { display: none; }
+.drawer-head { display: flex; gap: .4em; align-items: center; }
+.drawer-head .seg { flex: 1; }
+
+@media (max-width: 1100px) {
+  #tab-mesa .mesa-grid { display: flex; flex-direction: column; gap: .5em; }
+  #tab-mesa .board-area { flex: 1; }
+
+  /* Escenarios en un desplegable en lugar de pestañas */
+  #tab-mesa .scene-tab { display: none; }
+  #b-switch { display: block; flex: 1; min-width: 0; }
+  #tab-mesa .scene-bar { flex-wrap: nowrap; align-items: center; gap: .4em; border-bottom: 0; padding-bottom: .1em; }
+  #tab-mesa .scene-bar .btn { margin: 0; }
+  #tab-mesa .party-bar { flex-wrap: wrap; overflow: visible; margin-bottom: .5em; }
+
+  /* Barra bajo el tablero que abre el panel como hoja */
+  .mesa-dock { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4em; flex: none; }
+  .mesa-dock .btn { justify-content: center; padding: .55em .3em; font-size: .9em; }
+  .mesa-dock .dock-dice { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  body[data-tab="mesa"] .fab-dice { display: none; }
+
+  #tab-mesa .drawer {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 78; max-height: 72dvh; overflow-y: auto;
+    background: var(--bg); padding: 0 .8em calc(.8em + env(safe-area-inset-bottom));
+    border-top: 2px solid var(--accent); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 24px rgba(0,0,0,.45);
+    transform: translateY(105%); visibility: hidden; transition: transform .22s ease-out;
+  }
+  body.sheet-open #tab-mesa .drawer { transform: none; visibility: visible; }
+  body.sheet-open .dice-backdrop { display: block; }
+  .drawer-head { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: .7em 0 .5em; }
+  .sheet-close { display: inline-grid; }
+}
+@media (max-width: 760px) {
+  /* Grupo: solo rostros, sin desplazamiento lateral */
+  #tab-mesa .pc-chip { padding: 2px; border-radius: 50%; }
+  #tab-mesa .pc-chip > span { display: none; }
+  #tab-mesa .party-bar .lbl, #tab-mesa .scene-bar .lbl { display: none; }
+  .mesa-dock .btn { font-size: .78em; }
+}
+
+/* Nombres de reloj: la caja crece con el texto en vez de mostrar scroll */
+#tab-relojes textarea { overflow: hidden; resize: none; min-height: 0; }
+
+/* El alto mínimo descuenta la barra inferior fija para no crear scroll de sobra */
+.layout { min-height: calc(100dvh - var(--topbar-h) - var(--nav-h)); }

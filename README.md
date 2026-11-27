@@ -14,7 +14,7 @@ La partida se guarda sola en el navegador de quien la abre. Para pasarla a otro 
 
 ## Qué incluye
 
-- **Mesa limpia al abrir** (o tu partida en curso), con una guía para empezar: crear escena, cargar aventura, añadir personajes o elegir mapa.
+- **Mesa limpia al abrir** (o tu partida en curso).
 - **Aventuras listas para jugar** (pestaña Aventuras): *El último tren de Cota Cero* (urbano-noir), *La última lanzadera del Sector Cero* (ciencia ficción) y *El eco de las catacumbas* (fantasía), cada una con 4 personajes pregenerados, mapas, Relojes y amenazas.
 - **Escenas a medida**: eliges ambiente (fantasía, batalla espacial, batalla naval o calles noir), terreno y tamaño del tablero N×M, y cuántos elfos, orcos, enanos, naves, barcos o coches pone cada bando.
 - **Tablero virtual**: fichas con rostro o piezas vistas desde arriba que se arrastran por la rejilla, se giran y se pasan de un escenario a otro; zoom, varios frentes a la vez y mapas propios.

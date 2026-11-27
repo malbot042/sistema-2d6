@@ -76,11 +76,28 @@ let selectedToken = null;   // ficha seleccionada en el tablero
 let draft = null;           // personaje en edición
 let pendingFit = true;      // ajustar el zoom en el próximo render de la mesa (también al abrir la web)
 let diceOpen = false;       // panel de dados desplegado en móvil/tableta
+let sheetOpen = false;      // panel de la mesa (Fichas/Escenario/Relojes) desplegado en móvil/tableta
 
 /* En pantallas estrechas el panel de dados se abre por encima en lugar de ocupar columna. */
 const isCompact = () => matchMedia('(max-width: 1100px)').matches;
+function setSheet(v, tab) {
+  sheetOpen = v;
+  if (tab) state.ui.drawer = tab;
+  if (v) diceOpen = false;
+  if (tab) commit(); else renderChrome();
+}
+
+/* Alturas reales de la barra superior y de la inferior, para que las vistas encajen sin scroll. */
+function setChromeVars() {
+  const root = document.documentElement.style;
+  root.setProperty('--topbar-h', $('.topbar').offsetHeight + 'px');
+  const nav = $('#tabs');
+  root.setProperty('--nav-h', getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight + 'px' : '0px');
+}
+
 function setDiceOpen(v) {
   diceOpen = v;
+  if (v) sheetOpen = false;
   renderChrome();
   // Red de seguridad: si el panel no ha quedado a la vista (p. ej. una hoja de estilos vieja en caché), se lleva a la vista
   if (v) requestAnimationFrame(() => {
@@ -621,6 +638,7 @@ function render() {
 function renderChrome() {
   document.body.dataset.tono = state.tono;
   document.body.dataset.skin = state.skin;
+  document.body.dataset.tab = state.tab;
   const href = `themes/${state.skin}.css${ASSET_V ? `?v=${ASSET_V}` : ''}`;
   if ($('#skin-css').getAttribute('href') !== href) $('#skin-css').setAttribute('href', href);
   $('#btn-skin .lbl').textContent = skinById(state.skin).name;
@@ -630,6 +648,8 @@ function renderChrome() {
   $('#layout').classList.toggle('no-dice', !state.ui.dice);
   const compact = isCompact();
   document.body.classList.toggle('dice-open', compact && diceOpen);
+  document.body.classList.toggle('sheet-open', compact && sheetOpen && state.tab === 'mesa');
+  setChromeVars();
   $('#btn-dice').classList.toggle('active', compact ? diceOpen : state.ui.dice);
   const actor = charById(state.roller.charId);
   $('#fab-dice span').textContent = actor ? `Tirar · ${actor.name.split(' ')[0]}` : 'Tirar';
@@ -913,6 +933,7 @@ function renderLog() {
 /* ---------- Mesa ---------- */
 
 const cellSize = () => Math.round(CELL * state.zoom);
+const DRAWER_TABS = [['fichas', '♟ Fichas'], ['escenario', '🗺 Escenario'], ['relojes', '⏱ Relojes']];
 const miniPips = (n, max, on, off) => on.repeat(n) + off.repeat(Math.max(0, max - n));
 
 function renderMesa() {
@@ -926,18 +947,18 @@ function renderMesa() {
         <img class="face" src="${faceOf(c)}" alt="">
         <span><b>${esc(c.name)}</b><span class="mini"><span class="i">${miniPips(c.impulso, c.impulsoMax, '◆', '◇')}</span> <span class="h">${miniPips(c.heridas, c.heridasMax, '■', '□')}</span>${c.estados.length ? ` · ${c.estados.map(estadoName).join(', ')}` : ''}</span></span>
       </button>`).join('') || '<small class="muted">Sin personajes todavía.</small>'}
-      <button class="btn ghost tiny" data-goto="personajes">${state.characters.length ? 'Gestionar personajes' : '+ Añadir personajes'}</button>
+      <button class="btn ghost tiny" data-goto="personajes" title="Gestionar personajes">${state.characters.length ? '👥 <span class="lbl">Gestionar</span>' : '+ Añadir personajes'}</button>
     </div>
     <div class="scene-bar">
       ${state.boards.map(x => `<button class="scene-tab ${x.id === b.id ? 'active' : ''}" data-board="${x.id}" title="${x.tokens.length} fichas">
         ${boardBG(x) ? `<img src="${boardBG(x)}" alt="">` : ''}${esc(x.name)}</button>`).join('')}
+      <select id="b-switch" aria-label="Escenario">${state.boards.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>🗺 ${esc(x.name)}</option>`).join('')}</select>
       <button class="btn ghost tiny" id="b-new" title="Crear una escena con terreno, tamaño y fichas">+ Escena</button>
-      <button class="btn ghost tiny" id="b-blank" title="Añadir un tablero vacío">+ Tablero vacío</button>
+      <button class="btn ghost tiny" id="b-blank" title="Añadir un tablero vacío">+ <span class="lbl">Tablero </span>vacío</button>
     </div>
     <div class="mesa-grid">
       <div class="board-area">
         ${selBarHTML(b)}
-        ${isBlankBoard(b) && state.boards.length === 1 ? emptyBoardHTML() : ''}
         <div class="board-wrap" id="board-wrap">
           <div class="board ${state.ui.names ? 'names' : ''}" id="board" style="width:${b.cols * cell}px;height:${b.rows * cell}px;${bg ? `background-image:url('${bg}');` : ''}">
             ${b.showGrid ? `<div class="grid" style="background-size:${cell}px ${cell}px"></div>` : ''}
@@ -952,9 +973,16 @@ function renderMesa() {
           <button class="icon-btn ${state.ui.names ? 'active' : ''}" data-names title="Mostrar siempre los nombres">Aa</button>
         </div>
       </div>
-      <aside class="drawer">
-        <div class="seg">
-          ${[['fichas', '♟ Fichas'], ['escenario', '🗺 Escenario'], ['relojes', '⏱ Relojes']].map(([k, l]) => `<button class="${state.ui.drawer === k ? 'active' : ''}" data-drawer="${k}">${l}</button>`).join('')}
+      <div class="mesa-dock">
+        ${DRAWER_TABS.map(([k, l]) => `<button class="btn ghost" data-sheet="${k}">${l}</button>`).join('')}
+        <button class="btn dock-dice" data-dice-open>🎲 Tirar</button>
+      </div>
+      <aside class="drawer" id="drawer">
+        <div class="drawer-head">
+          <div class="seg">
+            ${DRAWER_TABS.map(([k, l]) => `<button class="${state.ui.drawer === k ? 'active' : ''}" data-drawer="${k}">${l}</button>`).join('')}
+          </div>
+          <button class="icon-btn sheet-close" data-sheet-close title="Cerrar el panel">×</button>
         </div>
         ${state.ui.drawer === 'escenario' ? drawerEscenario(b) : state.ui.drawer === 'relojes' ? drawerRelojes() : drawerFichas(b)}
       </aside>
@@ -965,20 +993,6 @@ function renderMesa() {
     save();
     renderMesa();
   }
-}
-
-/* Guía sobre el tablero vacío del principio: qué hacer para empezar. */
-function emptyBoardHTML() {
-  return `<div class="empty-board"><div class="card">
-    <h3>Mesa nueva</h3>
-    <p class="muted">Empieza como prefieras:</p>
-    <div class="empty-actions">
-      <button class="btn" data-new-scene="">🎬 Crear escena</button>
-      <button class="btn ghost" data-goto="aventuras">🧭 Cargar una aventura</button>
-      <button class="btn ghost" data-goto="personajes">👥 Añadir personajes</button>
-      <button class="btn ghost" data-drawer="escenario">🗺️ Elegir mapa</button>
-    </div>
-  </div></div>`;
 }
 
 /* Barra flotante con lo esencial de la ficha seleccionada, visible sin bajar al panel. */
@@ -1206,16 +1220,8 @@ function onBoardPointerUp() {
 function fitZoom() {
   const wrap = $('#board-wrap'), b = activeBoard();
   if (!wrap) return;
-  const zW = (wrap.clientWidth - 4) / (b.cols * CELL);
-  let z;
-  if (isCompact()) {
-    // El tablero entero cabe en lo que queda de pantalla (sin la barra inferior); con dos dedos se amplía.
-    const top = wrap.getBoundingClientRect().top + scrollY;
-    const nav = $('#tabs').getBoundingClientRect();
-    const bottom = getComputedStyle($('#tabs')).position === 'fixed' ? nav.height : 0;
-    const avail = Math.max(200, innerHeight - top - bottom - 16);
-    z = Math.min(zW, (avail - 4) / (b.rows * CELL));
-  } else z = Math.min(zW, (wrap.clientHeight - 4) / (b.rows * CELL));
+  // El marco ocupa el resto de la pantalla; el tablero entero cabe dentro (con dos dedos se amplía)
+  const z = Math.min((wrap.clientWidth - 4) / (b.cols * CELL), (wrap.clientHeight - 4) / (b.rows * CELL));
   state.zoom = clamp(Math.floor(z * 20) / 20, 0.3, 2.5);
 }
 
@@ -1616,6 +1622,12 @@ function onAdvanceSubmit(e) {
 
 /* ---------- Relojes ---------- */
 
+/* Ajusta la altura de un textarea a su contenido (sin barra de scroll). */
+function autoSize(el) {
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 2 + 'px';
+}
+
 function renderRelojes() {
   $('#tab-relojes').innerHTML = `
     <div class="toolbar"><h2>Relojes</h2>
@@ -1645,6 +1657,7 @@ function renderRelojes() {
         <div class="row"><button class="btn ghost tiny" data-clock-reset="${c.id}">Vaciar</button><button class="btn ghost danger tiny" data-clock-del="${c.id}">Borrar</button></div>
       </div>`;
     }).join('')}</div>` : `<div class="empty">No hay Relojes. Usa 4 segmentos para cuentas atrás rápidas y 6 para amenazas de varias escenas.</div>`}`;
+  $$('#tab-relojes textarea').forEach(autoSize);
 }
 
 /* ---------- Amenazas ---------- */
@@ -1960,6 +1973,7 @@ function bind() {
     const b = e.target.closest('button[data-tab]');
     if (!b) return;
     state.tab = b.dataset.tab;
+    sheetOpen = false;
     commit();
     window.scrollTo(0, 0);
   });
@@ -1992,7 +2006,7 @@ function bind() {
   });
   $('#fab-dice').addEventListener('click', () => setDiceOpen(true));
   $('#dice-close').addEventListener('click', () => setDiceOpen(false));
-  $('#dice-backdrop').addEventListener('click', () => setDiceOpen(false));
+  $('#dice-backdrop').addEventListener('click', () => { sheetOpen = false; setDiceOpen(false); });
 
   /* Al girar o redimensionar la pantalla, el tablero vuelve a encajar */
   let lastW = innerWidth, resizeTimer = null;
@@ -2092,7 +2106,10 @@ function bind() {
       const pt = b.tokens.find(x => x.charId === d.pc);
       selectedToken = pt ? pt.id : null;
       if (pt) state.ui.drawer = 'fichas';
-    } else if (d.drawer) state.ui.drawer = d.drawer;
+    } else if (d.drawer) { state.ui.drawer = d.drawer; if (isCompact()) sheetOpen = true; }
+    else if (d.sheet) return setSheet(true, d.sheet);
+    else if (d.diceOpen !== undefined) return setDiceOpen(true);
+    else if (d.sheetClose !== undefined) return setSheet(false);
     else if (d.names !== undefined) state.ui.names = !state.ui.names;
     else if (d.zoom) {
       if (d.zoom === 'fit') fitZoom();
@@ -2132,6 +2149,7 @@ function bind() {
       b.tokens.push({ ...tok, ...freeCell(b, null, tok.size) });
       selectedToken = tok.id;
     } else if (d.selMore !== undefined) {
+      if (isCompact()) return setSheet(true, 'fichas');
       state.ui.drawer = 'fichas';
       renderMesa();
       return $('#tab-mesa .drawer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2156,7 +2174,8 @@ function bind() {
     const b = activeBoard();
     const t = e.target;
     const tok = b.tokens.find(x => x.id === selectedToken);
-    if (t.id === 'b-name') b.name = t.value.trim() || b.name;
+    if (t.id === 'b-switch') { state.activeBoard = t.value; selectedToken = null; pendingFit = true; }
+    else if (t.id === 'b-name') b.name = t.value.trim() || b.name;
     else if (t.id === 'b-cols') b.cols = clamp(Number(t.value) || 20, 4, 80);
     else if (t.id === 'b-rows') b.rows = clamp(Number(t.value) || 14, 4, 80);
     else if (t.id === 'b-grid') b.showGrid = t.checked;
@@ -2183,6 +2202,7 @@ function bind() {
     } else return;
     commit();
   });
+  document.addEventListener('input', e => { if (e.target.matches('#tab-relojes textarea')) autoSize(e.target); });
   /* Rueda + Ctrl para hacer zoom en el tablero */
   mesa.addEventListener('wheel', e => {
     if (!e.ctrlKey || !e.target.closest('#board-wrap')) return;
@@ -2341,7 +2361,7 @@ function bind() {
 
   /* Atajo: «R» para tirar (si no se está escribiendo) */
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { closePopovers(); if (diceOpen) setDiceOpen(false); }
+    if (e.key === 'Escape') { closePopovers(); if (diceOpen) setDiceOpen(false); if (sheetOpen) setSheet(false); }
     if (e.target.closest('input, textarea, select, dialog') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'r' || e.key === 'R') { e.preventDefault(); doRoll(); }
   });
