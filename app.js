@@ -142,6 +142,8 @@ function toast(msg, bad = false) {
   el.className = 'toast' + (bad ? ' bad' : '');
   el.textContent = msg;
   $('#toasts').append(el);
+  // Como mucho tres avisos a la vez: los más antiguos se retiran
+  [...$('#toasts').children].slice(0, -3).forEach(x => x.remove());
   setTimeout(() => el.remove(), 4200);
 }
 
@@ -945,7 +947,7 @@ function renderLog() {
 /* ---------- Mesa ---------- */
 
 const cellSize = () => Math.round(CELL * state.zoom);
-const DRAWER_TABS = [['fichas', '♟ Fichas'], ['escenario', '🗺 Escenario'], ['relojes', '⏱ Relojes']];
+const DRAWER_TABS = [['fichas', '♟ Fichas'], ['anadir', '➕ Añadir'], ['escenario', '🗺 Mapa'], ['relojes', '⏱ Relojes']];
 const miniPips = (n, max, on, off) => on.repeat(n) + off.repeat(Math.max(0, max - n));
 
 function renderMesa() {
@@ -972,17 +974,13 @@ function renderMesa() {
       <div class="board-area">
         ${selBarHTML(b)}
         <div class="board-wrap" id="board-wrap">
-          <div class="board ${state.ui.names ? 'names' : ''}" id="board" style="width:${b.cols * cell}px;height:${b.rows * cell}px;${bg ? `background-image:url('${bg}');` : ''}">
+          <div class="board ${state.ui.names ? 'names' : ''} ${bg ? '' : 'neutral'}" id="board" style="width:${b.cols * cell}px;height:${b.rows * cell}px;${bg ? `background-image:url('${bg}');` : ''}">
             ${b.showGrid ? `<div class="grid" style="background-size:${cell}px ${cell}px"></div>` : ''}
             ${b.tokens.map(t => tokenHTML(t, cell)).join('')}
           </div>
         </div>
         <div class="zoom-ctl">
-          <button class="icon-btn" data-zoom="-" title="Alejar">−</button>
-          <span>${Math.round(state.zoom * 100)} %</span>
-          <button class="icon-btn" data-zoom="+" title="Acercar">+</button>
-          <button class="icon-btn" data-zoom="fit" title="Ajustar a la ventana">⤢</button>
-          <button class="icon-btn ${state.ui.names ? 'active' : ''}" data-names title="Mostrar siempre los nombres">Aa</button>
+          <button class="icon-btn ${state.ui.names ? 'active' : ''}" data-names title="Mostrar siempre los nombres" aria-pressed="${!!state.ui.names}">Aa</button>
         </div>
       </div>
       <div class="mesa-dock">
@@ -996,15 +994,14 @@ function renderMesa() {
           </div>
           <button class="icon-btn sheet-close" data-sheet-close title="Cerrar el panel">×</button>
         </div>
-        ${state.ui.drawer === 'escenario' ? drawerEscenario(b) : state.ui.drawer === 'relojes' ? drawerRelojes() : drawerFichas(b)}
+        ${state.ui.drawer === 'escenario' ? drawerEscenario(b) : state.ui.drawer === 'relojes' ? drawerRelojes() : state.ui.drawer === 'anadir' ? drawerAnadir() : drawerFichas(b)}
       </aside>
     </div>`;
-  if (pendingFit) {
-    pendingFit = false;
-    fitZoom();
-    save();
-    renderMesa();
-  }
+  // El mapa se muestra siempre completo: si el marco cambia de tamaño, se vuelve a encajar
+  pendingFit = false;
+  const z = state.zoom;
+  fitZoom();
+  if (Math.abs(state.zoom - z) > 0.001) { save(); renderMesa(); }
 }
 
 /* Barra flotante con lo esencial de la ficha seleccionada, visible sin bajar al panel. */
@@ -1051,23 +1048,88 @@ function drawerFichas(b) {
       ${elsewhere.length ? `<button class="btn ghost tiny" id="tk-bring">⇢ Traer al grupo a «${esc(b.name)}»</button>` : ''}
     </div>
     <div class="card stack">
-      <h3>PNJ y amenazas</h3>
-      ${state.threats.length ? `<div class="face-add">${state.threats.map(th => `<button data-add-threat="${th.id}" title="Colocar: ${esc(th.name)}" style="border-radius:22%">${th.portrait ? `<img class="face" style="border-radius:22%" src="${portraitURL(th.portrait)}" alt="">` : `<span class="dot" style="display:grid;place-items:center;width:40px;height:40px">💀</span>`}</button>`).join('')}</div>` : ''}
-      <input id="tk-label" placeholder="Nombre: guardia, dron, cofre…">
-      <div class="row">
-        <select id="tk-kind" class="grow"><option value="npc">PNJ / enemigo</option><option value="ally">Aliado</option><option value="marker">Objeto / marcador</option></select>
-        <input type="color" id="tk-color" value="#e57373" title="Color">
-        <label class="icon-btn" title="Poner un rostro aleatorio"><input type="checkbox" id="tk-face" checked style="margin:0"></label>
-      </div>
-      <button class="btn tiny" id="tk-add">+ Añadir ficha</button>
+      <h3>Amenazas</h3>
+      ${state.threats.length ? `<div class="face-add">${state.threats.map(th => `<button data-add-threat="${th.id}" title="Colocar: ${esc(th.name)}" aria-label="Colocar: ${esc(th.name)}" style="border-radius:22%">${th.portrait ? `<img class="face" style="border-radius:22%" src="${portraitURL(th.portrait)}" alt="">` : `<span class="dot" style="display:grid;place-items:center;width:40px;height:40px">💀</span>`}</button>`).join('')}</div>` : '<small>Las amenazas de la partida aparecen aquí.</small>'}
+      <button class="btn ghost tiny" data-drawer="anadir">➕ Añadir elementos al tablero</button>
     </div>
-    ${piecesCard()}
     ${b.tokens.length ? `<div class="card stack"><h3>En este escenario (${b.tokens.length})</h3><div class="token-list">
       ${b.tokens.map(t => {
         const c = t.charId ? charById(t.charId) : null;
         const face = c ? faceOf(c) : tokenFace(t);
         return `<button data-select-token="${t.id}">${face ? `<img src="${face}" alt="">` : `<span class="dot" style="background:${esc(t.color)}"></span>`}${esc(c ? c.name : t.label)}</button>`;
       }).join('')}</div></div>` : ''}`;
+}
+
+let libQuery = '';          // búsqueda en la biblioteca (no se persiste)
+const SIDES = { a: ['Aliado', '#4f8fe0'], b: ['Enemigo', '#e05a4f'], n: ['Neutral', '#8d8a80'] };
+const libGenre = () => (GENRES.some(([g]) => g === state.ui.libGenre) || state.ui.libGenre === '' ? state.ui.libGenre
+  : { noir: 'contemporaneo', scifi: 'futurista', fantasia: 'fantasia' }[state.tono]);
+
+const _elementFaces = new Map();
+/* Icono fijo para cada elemento de la biblioteca (los rostros se generan una vez). */
+function elementIcon(e, side) {
+  if (e.piece) return pieceURL(e.piece, elementHasSide(e) ? SIDES[side][1] : '#8d8a80');
+  if (!_elementFaces.has(e.id)) _elementFaces.set(e.id, portraitURL(unitPortrait({ tono: GENRE_TONO[e.g[0]] || state.tono }, e)));
+  return _elementFaces.get(e.id);
+}
+
+function elementToken(e, side) {
+  const withSide = elementHasSide(e);
+  const tok = {
+    id: uid(), label: e.name, size: e.size || 1, rot: 0,
+    kind: !withSide ? 'marker' : side === 'a' ? 'ally' : 'npc',
+    color: withSide ? SIDES[side][1] : '#8d8a80',
+  };
+  if (e.piece) tok.piece = e.piece; else tok.portrait = unitPortrait({ tono: GENRE_TONO[e.g[0]] || state.tono }, e);
+  return tok;
+}
+
+/* Casilla libre lo más cerca posible del centro del tablero. */
+function freeCellCenter(b, s = 1) {
+  const cx = Math.floor((b.cols - s) / 2), cy = Math.floor((b.rows - s) / 2);
+  for (let r = 0; r <= Math.max(b.cols, b.rows); r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++)
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === r && fits(b, cx + dx, cy + dy, s)) return { x: cx + dx, y: cy + dy };
+  return freeCell(b, null, s);
+}
+
+function drawerAnadir() {
+  const g = libGenre(), side = SIDES[state.ui.side] ? state.ui.side : 'b';
+  const q = libQuery.trim().toLowerCase();
+  // Al buscar se mira en todos los géneros, para no perder nada por el filtro
+  const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const items = q ? ELEMENTS.filter(e => norm(e.name).includes(norm(q))) : ELEMENTS.filter(e => elementInGenre(e, g));
+  return `<div class="card stack lib">
+    <div class="lib-genres" role="group" aria-label="Género">
+      <button class="chip ${g === '' ? 'on good' : ''}" data-lib-genre="" aria-pressed="${g === ''}">Todos</button>
+      ${GENRES.map(([id, ico, name]) => `<button class="chip ${g === id ? 'on good' : ''}" data-lib-genre="${id}" aria-pressed="${g === id}">${ico} ${name}</button>`).join('')}
+    </div>
+    ${q ? '<small class="muted">Buscando en todos los géneros.</small>' : ''}
+    <input type="search" id="lib-q" placeholder="🔍 Buscar: puerta, orco, terminal…" value="${esc(libQuery)}" aria-label="Buscar elemento">
+    <div class="lib-side" role="group" aria-label="Bando de personajes y vehículos">
+      <span class="muted">Bando:</span>
+      ${Object.entries(SIDES).map(([k, [name, c]]) => `<button class="chip ${side === k ? 'on good' : ''}" data-lib-side="${k}" aria-pressed="${side === k}"><span class="dot" style="background:${c}"></span>${name}</button>`).join('')}
+    </div>
+    ${ELEMENT_CATS.map(([cat, catName]) => {
+      const list = items.filter(e => e.cat === cat);
+      return list.length ? `<section class="lib-cat" aria-label="${catName}">
+        <div class="sec-title">${catName} <small>${list.length}</small></div>
+        <div class="lib-grid">${list.map(e => `<button class="lib-item" data-el="${e.id}" title="Añadir ${esc(e.name)}${(e.size || 1) > 1 ? ` (${e.size}×${e.size})` : ''}">
+          <img class="${e.piece ? 'piece-ico' : 'face'}" src="${elementIcon(e, side)}" alt=""><span>${esc(e.name)}</span></button>`).join('')}</div>
+      </section>` : '';
+    }).join('') || '<p class="muted">Nada coincide con la búsqueda.</p>'}
+  </div>
+  <details class="card stack">
+    <summary><b>✏️ Ficha personalizada</b></summary>
+    <input id="tk-label" placeholder="Nombre: guardia, dron, cofre…" aria-label="Nombre de la ficha">
+    <div class="row">
+      <select id="tk-kind" class="grow" aria-label="Tipo"><option value="npc">PNJ / enemigo</option><option value="ally">Aliado</option><option value="marker">Objeto / marcador</option></select>
+      <input type="color" id="tk-color" value="#e57373" title="Color" aria-label="Color">
+      <label class="icon-btn" title="Poner un rostro aleatorio"><input type="checkbox" id="tk-face" checked style="margin:0" aria-label="Rostro aleatorio"></label>
+    </div>
+    <button class="btn tiny" id="tk-add">+ Añadir ficha</button>
+  </details>`;
 }
 
 function piecesCard() {
@@ -1153,39 +1215,6 @@ function drawerRelojes() {
     </div>`;
 }
 
-/* Pellizco con dos dedos sobre el tablero para ampliar o reducir */
-const pinch = { pts: new Map(), d0: 0, k: 1 };
-function onPinchDown(e) {
-  if (e.pointerType !== 'touch' || !e.target.closest('#board-wrap')) return;
-  pinch.pts.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pinch.pts.size === 2) {
-    const [a, b] = [...pinch.pts.values()];
-    pinch.d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    pinch.k = 1;
-    if (drag) { drag.el.classList.remove('dragging'); drag = null; }
-  }
-}
-function onPinchMove(e) {
-  if (!pinch.pts.has(e.pointerId)) return;
-  pinch.pts.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pinch.pts.size !== 2 || !pinch.d0) return;
-  const [a, b] = [...pinch.pts.values()];
-  const z = clamp(state.zoom * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d0, 0.3, 2.5);
-  pinch.k = z / state.zoom;
-  const board = $('#board');
-  board.style.transformOrigin = '0 0';
-  board.style.transform = `scale(${pinch.k})`;
-}
-function onPinchUp(e) {
-  if (!pinch.pts.delete(e.pointerId)) return;
-  if (pinch.pts.size < 2 && pinch.d0) {
-    state.zoom = clamp(Math.round(state.zoom * pinch.k * 20) / 20, 0.3, 2.5);
-    pinch.d0 = 0;
-    save();
-    renderMesa();
-  }
-}
-
 /* Arrastre de fichas con pointer events */
 let drag = null;
 function onBoardPointerDown(e) {
@@ -1234,7 +1263,7 @@ function fitZoom() {
   if (!wrap) return;
   // El marco ocupa el resto de la pantalla; el tablero entero cabe dentro (con dos dedos se amplía)
   const z = Math.min((wrap.clientWidth - 4) / (b.cols * CELL), (wrap.clientHeight - 4) / (b.rows * CELL));
-  state.zoom = clamp(Math.floor(z * 20) / 20, 0.3, 2.5);
+  state.zoom = clamp(Math.floor(z * 100) / 100, 0.1, 3);
 }
 
 /* ---------- Personajes ---------- */
@@ -2096,10 +2125,12 @@ function bind() {
 
   /* Mesa */
   const mesa = $('#tab-mesa');
-  mesa.addEventListener('pointerdown', onPinchDown);
-  mesa.addEventListener('pointermove', onPinchMove);
-  mesa.addEventListener('pointerup', onPinchUp);
-  mesa.addEventListener('pointercancel', onPinchUp);
+  // Reencaja el mapa cuando cambia el espacio disponible (panel, giro, barra de selección…)
+  let fitTimer = null;
+  new ResizeObserver(() => {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(() => { if (state.tab === 'mesa') renderMesa(); }, 120);
+  }).observe(mesa);
   mesa.addEventListener('pointerdown', onBoardPointerDown);
   mesa.addEventListener('pointermove', onBoardPointerMove);
   mesa.addEventListener('pointerup', onBoardPointerUp);
@@ -2123,10 +2154,7 @@ function bind() {
     else if (d.diceOpen !== undefined) return setDiceOpen(true);
     else if (d.sheetClose !== undefined) return setSheet(false);
     else if (d.names !== undefined) state.ui.names = !state.ui.names;
-    else if (d.zoom) {
-      if (d.zoom === 'fit') fitZoom();
-      else state.zoom = clamp(Math.round((state.zoom + (d.zoom === '+' ? 0.1 : -0.1)) * 10) / 10, 0.3, 2.5);
-    } else if (t.id === 'b-new') return openSceneDialog();
+ else if (t.id === 'b-new') return openSceneDialog();
     else if (t.id === 'b-blank') {
       const nb = newBoard(`Escenario ${state.boards.length + 1}`);
       state.boards.push(nb); state.activeBoard = nb.id; state.ui.drawer = 'escenario'; pendingFit = true;
@@ -2153,8 +2181,16 @@ function bind() {
       const kind = $('#tk-kind').value;
       const label = $('#tk-label').value.trim() || (kind === 'marker' ? 'Objeto' : kind === 'ally' ? 'Aliado' : 'PNJ');
       const portrait = kind !== 'marker' && $('#tk-face').checked ? randomPortrait(state.tono) : null;
-      b.tokens.push({ id: uid(), label, kind, color: $('#tk-color').value, portrait, size: 1, ...freeCell(b) });
-    } else if (d.addUnit || d.addProp) {
+      b.tokens.push({ id: uid(), label, kind, color: $('#tk-color').value, portrait, size: 1, ...freeCellCenter(b) });
+    } else if (d.el) {
+      const e = ELEMENTS.find(x => x.id === d.el);
+      const tok = elementToken(e, SIDES[state.ui.side] ? state.ui.side : 'b');
+      b.tokens.push({ ...tok, ...freeCellCenter(b, tok.size) });
+      selectedToken = tok.id;
+      if (isCompact()) { sheetOpen = false; toast(`Añadido al tablero: ${e.name}.`); }
+    } else if (d.libGenre !== undefined) state.ui.libGenre = d.libGenre;
+    else if (d.libSide) state.ui.side = d.libSide;
+    else if (d.addUnit || d.addProp) {
       const kit = KITS[state.ui.kit] || KITS[kitForTono(state.tono)];
       const side = state.ui.side === 'a' ? 'a' : 'b';
       const tok = d.addUnit ? unitToken(kit, kit.units.find(u => u.id === d.addUnit), side) : propToken(kit.props.find(p => p.id === d.addProp));
@@ -2215,13 +2251,20 @@ function bind() {
     commit();
   });
   document.addEventListener('input', e => { if (e.target.matches('#tab-relojes textarea')) autoSize(e.target); });
+  let libTimer = null;
+  mesa.addEventListener('input', e => {
+    if (e.target.id !== 'lib-q') return;
+    libQuery = e.target.value;
+    clearTimeout(libTimer);
+    libTimer = setTimeout(() => {
+      const pos = e.target.selectionStart;
+      renderMesa();
+      const input = $('#lib-q');
+      input.focus();
+      input.setSelectionRange(pos, pos);
+    }, 200);
+  });
   /* Rueda + Ctrl para hacer zoom en el tablero */
-  mesa.addEventListener('wheel', e => {
-    if (!e.ctrlKey || !e.target.closest('#board-wrap')) return;
-    e.preventDefault();
-    state.zoom = clamp(Math.round((state.zoom - Math.sign(e.deltaY) * 0.1) * 10) / 10, 0.3, 2.5);
-    commit();
-  }, { passive: false });
   $('#tab-mesa').addEventListener('click', e => {
     if (e.target.id !== 'dr-clock-add') return;
     const name = $('#dr-clock-name').value.trim();

@@ -17,7 +17,8 @@ La partida se guarda sola en el navegador de quien la abre. Para pasarla a otro 
 - **Mesa limpia al abrir** (o tu partida en curso).
 - **Aventuras listas para jugar** (pestaña Aventuras): *El último tren de Cota Cero* (urbano-noir), *La última lanzadera del Sector Cero* (ciencia ficción) y *El eco de las catacumbas* (fantasía), cada una con 4 personajes pregenerados, mapas, Relojes y amenazas.
 - **Escenas a medida**: eliges ambiente (fantasía, batalla espacial, batalla naval o calles noir), terreno y tamaño del tablero N×M, y cuántos elfos, orcos, enanos, naves, barcos o coches pone cada bando.
-- **Tablero virtual**: fichas con rostro o piezas vistas desde arriba que se arrastran por la rejilla, se giran y se pasan de un escenario a otro; zoom, varios frentes a la vez y mapas propios.
+- **Tablero virtual**: el mapa se ve siempre completo (sin mapa, sobre un tapete neutro). Fichas con rostro o piezas vistas desde arriba que se arrastran, se giran y se pasan de un escenario a otro; varios frentes a la vez y mapas propios.
+- **Biblioteca de elementos** (panel ➕ Añadir): 85 personajes, criaturas, vehículos, estructuras, mobiliario, naturaleza, tecnología, magia, ciberespacio y marcadores, filtrables por género (fantasía, magia, futurista, contemporáneo, ciberespacio) y con buscador.
 - **Tirador de dados guiado**: quién actúa, con qué Atributo, Aspecto favorable y Estados; probabilidades en vivo, gasto de Impulso antes de fijar el resultado y aplicación del coste (Estado, Herida o Reloj).
 - **Personajes**: creación con comprobación del reparto de Atributos, Aspectos, Maniobras, Impulso, Heridas y avance al cerrar la aventura; editor de rostro (especie, pelo, ropa, rasgos) o foto propia.
 - **Relojes y amenazas** de 4, 6 u 8 segmentos.

@@ -68,11 +68,69 @@ const PIECE_ART = {
   barricada: () => `<rect x="4" y="38" width="92" height="24" rx="3" fill="#f0f0f0" stroke="#222" stroke-width="2.5"/>` + [0, 1, 2, 3, 4].map(i => `<path d="M${10 + i * 18},38 L${22 + i * 18},62 L${30 + i * 18},62 L${18 + i * 18},38 Z" fill="#e05a2a"/>`).join(''),
 };
 
+/* ---------- Piezas para la biblioteca de elementos ---------- */
+Object.assign(PIECE_ART, {
+  /* Estructuras */
+  puerta: () => `<rect x="2" y="42" width="22" height="16" fill="#6e6a62"/><rect x="76" y="42" width="22" height="16" fill="#6e6a62"/><rect x="24" y="46" width="50" height="8" rx="2" fill="#8a5a2b" stroke="#3a2412" stroke-width="2" transform="rotate(-35 26 50)"/><path d="M26,50 A50,50 0 0 1 72,26" fill="none" stroke="#3a2412" stroke-width="1.5" stroke-dasharray="4 3"/><circle cx="62" cy="31" r="2.4" fill="#d4af37"/>`,
+  ventana: () => `<rect x="2" y="42" width="96" height="16" fill="#6e6a62"/><rect x="22" y="45" width="56" height="10" fill="#9fd3ef" stroke="#e8f6ff" stroke-width="2"/><path d="M50,45 L50,55" stroke="#e8f6ff" stroke-width="2"/>`,
+  escalera: () => `<rect x="18" y="8" width="64" height="84" fill="#8b8478" stroke="#4a463f" stroke-width="3"/>` + [20, 32, 44, 56, 68, 80].map(y => `<path d="M18,${y} L82,${y}" stroke="#4a463f" stroke-width="3"/>`).join('') + `<path d="M50,74 L50,26 M40,36 L50,24 L60,36" fill="none" stroke="#f0f0f0" stroke-width="5" stroke-linecap="round"/>`,
+  columna: () => `<circle cx="53" cy="53" r="34" fill="rgba(0,0,0,.3)"/><circle cx="50" cy="50" r="34" fill="#b5ae9f" stroke="#6b665c" stroke-width="4"/><circle cx="50" cy="50" r="24" fill="none" stroke="#8f897c" stroke-width="3"/><circle cx="50" cy="50" r="10" fill="#cfc8b8"/>`,
+  /* Mobiliario */
+  mesa: () => `<rect x="10" y="22" width="80" height="56" rx="5" fill="#9a6a3a" stroke="#4a2e14" stroke-width="3"/><path d="M14,36 L86,36 M14,50 L86,50 M14,64 L86,64" stroke="#80562c" stroke-width="2"/>`,
+  silla: () => `<rect x="24" y="30" width="52" height="48" rx="6" fill="#9a6a3a" stroke="#4a2e14" stroke-width="3"/><rect x="22" y="16" width="56" height="14" rx="4" fill="#6b4220" stroke="#4a2e14" stroke-width="3"/>`,
+  cama: () => `<rect x="18" y="6" width="64" height="88" rx="6" fill="#6b4220" stroke="#3a2412" stroke-width="3"/><rect x="24" y="12" width="52" height="18" rx="6" fill="#efe6d0"/><rect x="22" y="36" width="56" height="54" rx="4" fill="#3d5a80"/><path d="M22,48 L78,48" stroke="#2c3e50" stroke-width="3"/>`,
+  estanteria: () => `<rect x="4" y="34" width="92" height="32" fill="#6b4220" stroke="#3a2412" stroke-width="3"/>` + ['#a3362a', '#3d5a80', '#c9a15b', '#3f5a2e', '#7a2a2a', '#56606b', '#a3362a', '#2f4f7f', '#c96f2d', '#3f5a2e', '#7a2a2a'].map((c, i) => `<rect x="${8 + i * 8}" y="38" width="6" height="24" fill="${c}"/>`).join(''),
+  sofa: c => `<rect x="8" y="24" width="84" height="56" rx="10" fill="${c}" stroke="rgba(0,0,0,.5)" stroke-width="3"/><rect x="8" y="24" width="84" height="16" rx="8" fill="${shade(c, -0.25)}"/><rect x="8" y="24" width="14" height="56" rx="7" fill="${shade(c, -0.25)}"/><rect x="78" y="24" width="14" height="56" rx="7" fill="${shade(c, -0.25)}"/><path d="M50,42 L50,78" stroke="${shade(c, -0.35)}" stroke-width="2"/>`,
+  /* Naturaleza */
+  arbusto: () => [[36, 40, 18], [60, 38, 16], [50, 60, 20], [30, 62, 14], [70, 62, 13]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#4f7a3a"/><circle cx="${x - 3}" cy="${y - 3}" r="${r * 0.5}" fill="#6b9a4c"/>`).join(''),
+  agua: () => `<path d="M14,50 C10,22 40,10 60,16 C86,22 94,48 84,68 C74,90 40,92 24,80 C14,72 16,62 14,50 Z" fill="#3d7fb0" stroke="#a8d4f0" stroke-width="3"/><path d="M30,44 q8,-6 16,0 t16,0 M36,62 q8,-6 16,0 t16,0" fill="none" stroke="#a8d4f0" stroke-width="3" stroke-linecap="round"/>`,
+  /* Tecnología */
+  terminal: () => `<rect x="10" y="30" width="80" height="48" rx="4" fill="#3d454e" stroke="#1d2126" stroke-width="3"/><rect x="18" y="18" width="64" height="30" rx="3" fill="#0e2a33" stroke="#5cc8ff" stroke-width="3"/><path d="M24,28 L46,28 M24,36 L60,36" stroke="#5cc8ff" stroke-width="3"/><rect x="22" y="56" width="56" height="14" rx="2" fill="#56606b"/>`,
+  servidor: () => `<rect x="22" y="6" width="56" height="88" rx="4" fill="#2f353c" stroke="#111" stroke-width="3"/>` + [16, 30, 44, 58, 72].map(y => `<rect x="28" y="${y}" width="44" height="9" fill="#3d454e"/><circle cx="64" cy="${y + 4.5}" r="2.4" fill="${y % 28 ? '#39ff7a' : '#ff3b3b'}"/>`).join(''),
+  torreta: c => `<circle cx="50" cy="56" r="30" fill="#56606b" stroke="#2f353c" stroke-width="4"/><rect x="44" y="6" width="12" height="44" rx="3" fill="#3d454e" stroke="#1d2126" stroke-width="2"/><circle cx="50" cy="56" r="16" fill="${c}" stroke="#1d2126" stroke-width="3"/><circle cx="50" cy="56" r="5" fill="#ff3b3b"/>`,
+  camara: () => `<path d="M50,50 L14,8 L86,8 Z" fill="rgba(255,235,120,.3)"/><rect x="38" y="46" width="24" height="34" rx="5" fill="#2f353c" stroke="#111" stroke-width="2"/><circle cx="50" cy="52" r="5" fill="#ff3b3b"/>`,
+  holograma: () => `<circle cx="50" cy="50" r="40" fill="rgba(92,200,255,.15)" stroke="#5cc8ff" stroke-width="2" stroke-dasharray="6 4"/><circle cx="50" cy="50" r="26" fill="none" stroke="#7df9ff" stroke-width="2"/><circle cx="50" cy="50" r="12" fill="#2f353c" stroke="#7df9ff" stroke-width="3"/><circle cx="50" cy="50" r="4" fill="#ffffff"/>`,
+  mech: c => `<rect x="14" y="58" width="22" height="34" rx="5" fill="#56606b" stroke="#1d2126" stroke-width="3"/><rect x="64" y="58" width="22" height="34" rx="5" fill="#56606b" stroke="#1d2126" stroke-width="3"/><rect x="22" y="22" width="56" height="44" rx="10" fill="${c}" stroke="#1d2126" stroke-width="3"/><rect x="36" y="30" width="28" height="10" rx="3" fill="#5cc8ff"/><rect x="4" y="30" width="18" height="10" rx="3" fill="#3d454e"/><rect x="78" y="30" width="18" height="10" rx="3" fill="#3d454e"/><rect x="6" y="8" width="6" height="24" fill="#2f353c"/><rect x="88" y="8" width="6" height="24" fill="#2f353c"/>`,
+  moto: c => `<rect x="42" y="8" width="16" height="84" rx="8" fill="#1d1d1d"/><rect x="38" y="28" width="24" height="44" rx="10" fill="${c}" stroke="rgba(0,0,0,.6)" stroke-width="3"/><path d="M26,30 L74,30" stroke="#8b939c" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="12" r="5" fill="#fff3b0"/>`,
+  /* Magia */
+  circulo: () => `<circle cx="50" cy="50" r="44" fill="rgba(150,90,255,.12)" stroke="#b98cff" stroke-width="3"/><circle cx="50" cy="50" r="34" fill="none" stroke="#b98cff" stroke-width="1.5" stroke-dasharray="3 5"/><path d="M50,14 L81,68 L19,68 Z M50,86 L19,32 L81,32 Z" fill="none" stroke="#d9c2ff" stroke-width="2.5"/>`,
+  runa: () => `<path d="M30,12 L72,16 L84,52 L66,88 L26,84 L16,46 Z" fill="#6b665c" stroke="#3a3732" stroke-width="3"/><path d="M42,30 L58,30 L46,50 L60,70 M50,50 L40,70" fill="none" stroke="#7df9ff" stroke-width="5" stroke-linecap="round"/>`,
+  portal: () => `<ellipse cx="50" cy="50" rx="34" ry="44" fill="#2a1450" stroke="#b98cff" stroke-width="5"/><path d="M50,22 C70,30 66,62 50,64 C38,64 36,48 48,46 C56,46 56,54 50,54" fill="none" stroke="#e7d4ff" stroke-width="4" stroke-linecap="round"/>`,
+  cristal: () => `<path d="M50,8 L64,30 L58,78 L42,78 L36,30 Z" fill="#7df9ff" stroke="#2a8aa0" stroke-width="3"/><path d="M26,40 L36,52 L34,82 L22,80 L18,52 Z M74,40 L82,52 L78,80 L66,82 L64,52 Z" fill="#5cc8ff" stroke="#2a8aa0" stroke-width="3"/><path d="M50,8 L50,78" stroke="#e8fbff" stroke-width="2"/>`,
+  altar: () => `<rect x="14" y="30" width="72" height="40" rx="4" fill="#8b8478" stroke="#4a463f" stroke-width="3"/><rect x="22" y="38" width="56" height="24" fill="#a39d90"/>` + [22, 78].map(x => `<circle cx="${x}" cy="26" r="6" fill="#efe6d0"/><circle cx="${x}" cy="20" r="4" fill="#ffb347"/>`).join('') + `<circle cx="50" cy="50" r="7" fill="#a3281b"/>`,
+  pocion: () => `<circle cx="50" cy="60" r="28" fill="#4ad97b" stroke="#1d5a33" stroke-width="3"/><rect x="42" y="14" width="16" height="22" fill="#cfe9ff" stroke="#5b7b8c" stroke-width="3"/><rect x="40" y="8" width="20" height="8" rx="2" fill="#8a5a2b"/><circle cx="40" cy="52" r="6" fill="#b5f5c8"/>`,
+  libro: () => `<path d="M50,24 C38,16 20,16 10,22 L10,80 C20,74 38,74 50,82 C62,74 80,74 90,80 L90,22 C80,16 62,16 50,24 Z" fill="#efe6d0" stroke="#5a3a1c" stroke-width="3"/><path d="M50,24 L50,82" stroke="#5a3a1c" stroke-width="2"/><path d="M18,34 L42,34 M18,44 L42,44 M58,34 L82,34 M58,44 L82,44 M58,54 L76,54" stroke="#8c7a5a" stroke-width="2"/><circle cx="30" cy="60" r="7" fill="none" stroke="#a3281b" stroke-width="2"/>`,
+  caldero: () => `<circle cx="50" cy="54" r="38" fill="#1d1d1d" stroke="#000" stroke-width="3"/><circle cx="50" cy="54" r="28" fill="#4ad97b"/>` + [[40, 48, 6], [58, 58, 5], [52, 42, 4], [44, 64, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#b5f5c8"/>`).join(''),
+  /* Ciberespacio */
+  nodo: () => `<path d="M50,8 L86,29 L86,71 L50,92 L14,71 L14,29 Z" fill="#052b12" stroke="#39ff7a" stroke-width="3"/><path d="M50,8 L50,92 M14,29 L86,71 M86,29 L14,71" stroke="#39ff7a" stroke-width="1" opacity=".5"/><circle cx="50" cy="50" r="12" fill="#39ff7a"/>`,
+  firewall: () => `<rect x="4" y="30" width="92" height="40" fill="rgba(255,59,59,.18)" stroke="#ff3b3b" stroke-width="3"/>` + [16, 30, 44, 58, 72, 86].map(x => `<path d="M${x},30 L${x},70" stroke="#ff3b3b" stroke-width="2"/>`).join('') + `<path d="M4,50 L96,50" stroke="#ff3b3b" stroke-width="2"/>`,
+  programa: c => `<path d="M50,8 L88,50 L50,92 L12,50 Z" fill="${shade(c, -0.6)}" stroke="${c}" stroke-width="4"/><path d="M50,24 L72,50 L50,76 L28,50 Z" fill="none" stroke="${c}" stroke-width="2"/><circle cx="50" cy="50" r="7" fill="${c}"/>`,
+  salida: () => `<circle cx="50" cy="50" r="40" fill="#052b12" stroke="#39ff7a" stroke-width="4"/><path d="M32,36 C32,30 38,28 42,32 L46,40 C48,44 44,46 42,48 C46,56 52,60 58,62 C60,58 62,56 66,58 L72,62 C76,66 72,72 66,72 C46,72 32,56 32,36 Z" fill="#39ff7a"/>`,
+  codigo: () => `<rect x="6" y="6" width="88" height="88" rx="4" fill="#020a04" stroke="#39ff7a" stroke-width="2"/>` + [16, 30, 44, 58, 72, 86].map((x, i) => `<path d="M${x},${10 + (i * 13) % 30} L${x},${50 + (i * 17) % 40}" stroke="#39ff7a" stroke-width="5" stroke-dasharray="4 4" opacity="${0.5 + (i % 3) * 0.2}"/>`).join(''),
+  glitch: () => `<rect x="18" y="22" width="40" height="22" fill="#ff3fa4" opacity=".85"/><rect x="34" y="40" width="48" height="20" fill="#3ff0ff" opacity=".85"/><rect x="12" y="58" width="36" height="18" fill="#39ff7a" opacity=".85"/><rect x="52" y="66" width="30" height="10" fill="#ffffff" opacity=".8"/>`,
+  /* Marcadores */
+  objetivo: () => `<circle cx="50" cy="50" r="40" fill="none" stroke="#e05a4f" stroke-width="7"/><circle cx="50" cy="50" r="24" fill="none" stroke="#e05a4f" stroke-width="7"/><circle cx="50" cy="50" r="8" fill="#e05a4f"/>`,
+  peligro: () => `<path d="M50,10 L92,86 L8,86 Z" fill="#ffd23f" stroke="#1d1d1d" stroke-width="5" stroke-linejoin="round"/><path d="M50,36 L50,62" stroke="#1d1d1d" stroke-width="9" stroke-linecap="round"/><circle cx="50" cy="75" r="5" fill="#1d1d1d"/>`,
+  pista: () => `<circle cx="42" cy="42" r="26" fill="rgba(160,210,255,.35)" stroke="#2f353c" stroke-width="7"/><path d="M60,60 L88,88" stroke="#6b4220" stroke-width="11" stroke-linecap="round"/>`,
+  trampa: () => `<circle cx="50" cy="50" r="38" fill="#56606b" stroke="#2f353c" stroke-width="4"/>` + [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M50,16 L55,34 L45,34 Z" fill="#d8dde2" transform="rotate(${a} 50 50)"/>`).join('') + `<circle cx="50" cy="50" r="8" fill="#2f353c"/>`,
+  niebla: () => [[34, 44, 24], [62, 40, 22], [50, 62, 26], [26, 64, 16], [76, 62, 16]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#cfd5db" opacity=".55"/>`).join(''),
+  fuego: () => `<path d="M50,6 C62,26 80,34 76,62 C74,82 60,94 50,94 C36,94 22,82 24,62 C26,46 38,40 40,24 C46,34 48,40 50,6 Z" fill="#ff7a1f"/><path d="M50,40 C58,52 66,58 62,74 C60,84 56,88 50,88 C42,88 36,82 38,72 C40,62 48,58 50,40 Z" fill="#ffd23f"/>`,
+  llave: () => `<circle cx="30" cy="50" r="18" fill="none" stroke="#d4af37" stroke-width="9"/><path d="M48,50 L92,50 M78,50 L78,64 M88,50 L88,60" stroke="#d4af37" stroke-width="9" stroke-linecap="round"/>`,
+  tesoro: () => [[34, 60], [52, 64], [68, 58], [44, 46], [60, 44], [52, 30]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="13" fill="#e8c14a" stroke="#9a7a1a" stroke-width="3"/><circle cx="${x}" cy="${y}" r="6" fill="none" stroke="#9a7a1a" stroke-width="2"/>`).join(''),
+});
+
 const PIECE_NAMES = {
   galeon: 'Galeón', bergantin: 'Bergantín', bote: 'Bote', kraken: 'Kraken', isla: 'Isla', arrecife: 'Arrecife', barril: 'Barril',
   caza: 'Caza estelar', fragata: 'Fragata', crucero: 'Crucero', estacion: 'Estación', asteroide: 'Asteroide', mina: 'Mina espacial', dron: 'Dron',
   dragon: 'Dragón', arbol: 'Árbol', roca: 'Roca', cofre: 'Cofre', hoguera: 'Hoguera', muro: 'Muro',
   coche: 'Coche', farola: 'Farola', caja: 'Caja', barricada: 'Barricada',
+  puerta: 'Puerta', ventana: 'Ventana', escalera: 'Escalera', columna: 'Columna',
+  mesa: 'Mesa', silla: 'Silla', cama: 'Cama', estanteria: 'Estantería', sofa: 'Sofá',
+  arbusto: 'Arbusto', agua: 'Agua', terminal: 'Terminal', servidor: 'Servidor', torreta: 'Torreta', camara: 'Cámara', holograma: 'Holograma',
+  mech: 'Mecha', moto: 'Moto', circulo: 'Círculo mágico', runa: 'Runa', portal: 'Portal', cristal: 'Cristal', altar: 'Altar', pocion: 'Poción',
+  libro: 'Grimorio', caldero: 'Caldero', nodo: 'Nodo de datos', firewall: 'Cortafuegos', programa: 'Programa', salida: 'Salida',
+  codigo: 'Lluvia de código', glitch: 'Fallo (glitch)', objetivo: 'Objetivo', peligro: 'Peligro', pista: 'Pista', trampa: 'Trampa',
+  niebla: 'Niebla', fuego: 'Fuego', llave: 'Llave', tesoro: 'Tesoro',
 };
 
 const _pieceCache = new Map();
@@ -149,7 +207,127 @@ function unitPortrait(kit, u) {
   const p = randomPortrait(kit.tono, u.species);
   const r = a => a[Math.floor(Math.random() * a.length)];
   const L = u.look || {};
-  ['skin', 'hair', 'outfit', 'eyes'].forEach(k => { if (L[k]) p[k] = r(L[k]); });
+  ['skin', 'hair', 'hairColor', 'outfit', 'outfitColor', 'eyes', 'mood'].forEach(k => { if (L[k]) p[k] = r(L[k]); });
   if (L.acc) p.acc = [r(L.acc)];
   return p;
 }
+
+/* =========================================================
+   Biblioteca de elementos: todo lo que se puede poner en la
+   mesa, ordenado por categoría y filtrable por género.
+   «g» lista los géneros ('*' = todos).
+   ========================================================= */
+
+const GENRES = [
+  ['fantasia', '🧝', 'Fantasía'], ['magia', '✨', 'Magia'], ['futurista', '🚀', 'Futurista'],
+  ['contemporaneo', '🏙️', 'Contemporáneo'], ['ciber', '💾', 'Ciberespacio'],
+];
+const GENRE_TONO = { fantasia: 'fantasia', magia: 'fantasia', futurista: 'scifi', contemporaneo: 'noir', ciber: 'scifi' };
+
+const ELEMENT_CATS = [
+  ['personajes', 'Personajes'], ['criaturas', 'Criaturas'], ['vehiculos', 'Vehículos'], ['estructuras', 'Estructuras'],
+  ['mobiliario', 'Mobiliario'], ['naturaleza', 'Naturaleza'], ['tecnologia', 'Tecnología'], ['magia', 'Magia'],
+  ['ciber', 'Ciberespacio'], ['marcadores', 'Marcadores'],
+];
+
+const ELEMENTS = [
+  /* Personajes (rostro generado) */
+  { id: 'elfo', cat: 'personajes', g: ['fantasia', 'magia'], name: 'Elfo', species: 'elfo' },
+  { id: 'enano', cat: 'personajes', g: ['fantasia'], name: 'Enano', species: 'enano' },
+  { id: 'caballero', cat: 'personajes', g: ['fantasia'], name: 'Caballero', species: 'humano', look: { hair: ['casco'], outfit: ['armadura'] } },
+  { id: 'orco', cat: 'personajes', g: ['fantasia'], name: 'Orco', species: 'orco' },
+  { id: 'goblin', cat: 'personajes', g: ['fantasia'], name: 'Goblin', species: 'goblin' },
+  { id: 'troll', cat: 'personajes', g: ['fantasia'], name: 'Troll', species: 'orco', size: 2, look: { skin: ['#6e8a8c', '#7b8c74'], hair: ['rapado'] } },
+  { id: 'mago', cat: 'personajes', g: ['fantasia', 'magia'], name: 'Mago', species: 'humano', look: { hair: ['capucha', 'largo'], outfit: ['túnica'], acc: ['barba', 'diadema'] } },
+  { id: 'hechicera', cat: 'personajes', g: ['magia'], name: 'Hechicera', species: 'humano', look: { hair: ['largo', 'trenzas'], outfit: ['túnica'], acc: ['diadema', 'venas de energía'], eyes: ['#7df9ff'] } },
+  { id: 'nigromante', cat: 'personajes', g: ['magia'], name: 'Nigromante', species: 'humano', look: { hair: ['capucha'], outfit: ['túnica'], outfitColor: ['#26262b', '#2a2238'], acc: ['venas de energía', 'cicatriz'], eyes: ['#ff3b3b'], skin: ['#d8dde2', '#ddd5c2'] } },
+  { id: 'piloto', cat: 'personajes', g: ['futurista'], name: 'Piloto', species: 'humano', look: { hair: ['casco', 'corto'], outfit: ['mono'], acc: ['visor'] } },
+  { id: 'soldado', cat: 'personajes', g: ['futurista'], name: 'Soldado', species: 'humano', look: { hair: ['casco'], outfit: ['armadura'], acc: ['visor', 'cicatriz'] } },
+  { id: 'androide', cat: 'personajes', g: ['futurista', 'ciber'], name: 'Androide', species: 'androide' },
+  { id: 'alien', cat: 'personajes', g: ['futurista'], name: 'Alienígena', species: 'alien' },
+  { id: 'policia', cat: 'personajes', g: ['contemporaneo'], name: 'Policía', species: 'humano', look: { hair: ['corto', 'rapado'], outfit: ['chaqueta'], outfitColor: ['#2c3e50', '#22304a'] } },
+  { id: 'civil', cat: 'personajes', g: ['contemporaneo'], name: 'Civil', species: 'humano', look: { outfit: ['sudadera', 'chaqueta'] } },
+  { id: 'mafioso', cat: 'personajes', g: ['contemporaneo'], name: 'Mafioso', species: 'humano', look: { outfit: ['traje'], acc: ['cicatriz', 'perilla', 'gafas'] } },
+  { id: 'detective', cat: 'personajes', g: ['contemporaneo'], name: 'Detective', species: 'humano', look: { outfit: ['gabardina'], acc: ['barba', 'perilla', 'cicatriz'] } },
+  { id: 'mutante', cat: 'personajes', g: ['contemporaneo'], name: 'Mutante', species: 'humano', look: { acc: ['venas de energía'], eyes: ['#7df9ff', '#ff3b3b'] } },
+  { id: 'hacker', cat: 'personajes', g: ['ciber', 'futurista'], name: 'Hacker', species: 'humano', look: { hair: ['rapado', 'cresta'], outfit: ['sudadera'], acc: ['gafas', 'ojo cibernético'] } },
+  { id: 'agente', cat: 'personajes', g: ['ciber'], name: 'Agente', species: 'humano', look: { hair: ['corto'], outfit: ['traje'], outfitColor: ['#26262b'], acc: ['gafas'], mood: ['serio'] } },
+  { id: 'rebelde', cat: 'personajes', g: ['ciber'], name: 'Rebelde', species: 'humano', look: { hair: ['rapado', 'corto'], outfit: ['gabardina'], outfitColor: ['#26262b', '#2f3237'], acc: ['gafas'] } },
+  /* Criaturas */
+  { id: 'dragon', cat: 'criaturas', g: ['fantasia', 'magia'], piece: 'dragon', size: 3 },
+  { id: 'kraken', cat: 'criaturas', g: ['fantasia'], piece: 'kraken', size: 3 },
+  /* Vehículos */
+  { id: 'coche', cat: 'vehiculos', g: ['contemporaneo', 'futurista'], piece: 'coche', size: 2 },
+  { id: 'moto', cat: 'vehiculos', g: ['contemporaneo', 'futurista'], piece: 'moto' },
+  { id: 'mech', cat: 'vehiculos', g: ['futurista'], piece: 'mech', size: 2 },
+  { id: 'dron', cat: 'vehiculos', g: ['futurista', 'ciber'], piece: 'dron' },
+  { id: 'caza', cat: 'vehiculos', g: ['futurista'], piece: 'caza' },
+  { id: 'fragata', cat: 'vehiculos', g: ['futurista'], piece: 'fragata', size: 2 },
+  { id: 'crucero', cat: 'vehiculos', g: ['futurista'], piece: 'crucero', size: 3 },
+  { id: 'bote', cat: 'vehiculos', g: ['fantasia', 'contemporaneo'], piece: 'bote' },
+  { id: 'bergantin', cat: 'vehiculos', g: ['fantasia'], piece: 'bergantin', size: 2 },
+  { id: 'galeon', cat: 'vehiculos', g: ['fantasia'], piece: 'galeon', size: 3 },
+  /* Estructuras */
+  { id: 'muro', cat: 'estructuras', g: '*', piece: 'muro' },
+  { id: 'puerta', cat: 'estructuras', g: '*', piece: 'puerta' },
+  { id: 'ventana', cat: 'estructuras', g: '*', piece: 'ventana' },
+  { id: 'escalera', cat: 'estructuras', g: '*', piece: 'escalera' },
+  { id: 'columna', cat: 'estructuras', g: ['fantasia', 'magia', 'contemporaneo'], piece: 'columna' },
+  { id: 'barricada', cat: 'estructuras', g: ['contemporaneo', 'futurista'], piece: 'barricada' },
+  { id: 'estacion', cat: 'estructuras', g: ['futurista'], piece: 'estacion', size: 3 },
+  /* Mobiliario */
+  { id: 'mesa', cat: 'mobiliario', g: '*', piece: 'mesa' },
+  { id: 'silla', cat: 'mobiliario', g: '*', piece: 'silla' },
+  { id: 'cama', cat: 'mobiliario', g: '*', piece: 'cama' },
+  { id: 'estanteria', cat: 'mobiliario', g: '*', piece: 'estanteria' },
+  { id: 'sofa', cat: 'mobiliario', g: ['contemporaneo', 'futurista', 'ciber'], piece: 'sofa' },
+  { id: 'cofre', cat: 'mobiliario', g: ['fantasia', 'magia'], piece: 'cofre' },
+  { id: 'caja', cat: 'mobiliario', g: '*', piece: 'caja' },
+  { id: 'barril', cat: 'mobiliario', g: ['fantasia', 'contemporaneo'], piece: 'barril' },
+  { id: 'farola', cat: 'mobiliario', g: ['contemporaneo'], piece: 'farola' },
+  /* Naturaleza */
+  { id: 'arbol', cat: 'naturaleza', g: '*', piece: 'arbol' },
+  { id: 'arbusto', cat: 'naturaleza', g: '*', piece: 'arbusto' },
+  { id: 'roca', cat: 'naturaleza', g: '*', piece: 'roca' },
+  { id: 'agua', cat: 'naturaleza', g: '*', piece: 'agua' },
+  { id: 'hoguera', cat: 'naturaleza', g: ['fantasia', 'magia', 'contemporaneo'], piece: 'hoguera' },
+  { id: 'asteroide', cat: 'naturaleza', g: ['futurista'], piece: 'asteroide' },
+  { id: 'isla', cat: 'naturaleza', g: ['fantasia'], piece: 'isla', size: 3 },
+  { id: 'arrecife', cat: 'naturaleza', g: ['fantasia'], piece: 'arrecife', size: 2 },
+  /* Tecnología */
+  { id: 'terminal', cat: 'tecnologia', g: ['futurista', 'contemporaneo', 'ciber'], piece: 'terminal' },
+  { id: 'servidor', cat: 'tecnologia', g: ['futurista', 'contemporaneo', 'ciber'], piece: 'servidor' },
+  { id: 'camara', cat: 'tecnologia', g: ['futurista', 'contemporaneo', 'ciber'], piece: 'camara' },
+  { id: 'torreta', cat: 'tecnologia', g: ['futurista'], piece: 'torreta' },
+  { id: 'holograma', cat: 'tecnologia', g: ['futurista', 'ciber'], piece: 'holograma' },
+  { id: 'mina', cat: 'tecnologia', g: ['futurista'], piece: 'mina' },
+  /* Magia */
+  { id: 'circulo', cat: 'magia', g: ['magia', 'fantasia'], piece: 'circulo', size: 2 },
+  { id: 'runa', cat: 'magia', g: ['magia', 'fantasia'], piece: 'runa' },
+  { id: 'portal', cat: 'magia', g: ['magia', 'fantasia', 'futurista'], piece: 'portal' },
+  { id: 'cristal', cat: 'magia', g: ['magia', 'fantasia'], piece: 'cristal' },
+  { id: 'altar', cat: 'magia', g: ['magia', 'fantasia'], piece: 'altar' },
+  { id: 'pocion', cat: 'magia', g: ['magia', 'fantasia'], piece: 'pocion' },
+  { id: 'libro', cat: 'magia', g: ['magia', 'fantasia'], piece: 'libro' },
+  { id: 'caldero', cat: 'magia', g: ['magia'], piece: 'caldero' },
+  /* Ciberespacio */
+  { id: 'nodo', cat: 'ciber', g: ['ciber'], piece: 'nodo' },
+  { id: 'firewall', cat: 'ciber', g: ['ciber'], piece: 'firewall' },
+  { id: 'programa', cat: 'ciber', g: ['ciber'], piece: 'programa' },
+  { id: 'salida', cat: 'ciber', g: ['ciber'], piece: 'salida' },
+  { id: 'codigo', cat: 'ciber', g: ['ciber'], piece: 'codigo' },
+  { id: 'glitch', cat: 'ciber', g: ['ciber'], piece: 'glitch' },
+  /* Marcadores */
+  { id: 'objetivo', cat: 'marcadores', g: '*', piece: 'objetivo' },
+  { id: 'peligro', cat: 'marcadores', g: '*', piece: 'peligro' },
+  { id: 'pista', cat: 'marcadores', g: '*', piece: 'pista' },
+  { id: 'trampa', cat: 'marcadores', g: '*', piece: 'trampa' },
+  { id: 'llave', cat: 'marcadores', g: '*', piece: 'llave' },
+  { id: 'tesoro', cat: 'marcadores', g: '*', piece: 'tesoro' },
+  { id: 'fuego', cat: 'marcadores', g: '*', piece: 'fuego' },
+  { id: 'niebla', cat: 'marcadores', g: '*', piece: 'niebla', size: 2 },
+].map(e => ({ ...e, name: e.name || PIECE_NAMES[e.piece] }));
+
+/* Personajes y criaturas tienen bando; el resto son objetos del escenario. */
+const elementHasSide = e => e.cat === 'personajes' || e.cat === 'criaturas' || e.cat === 'vehiculos' || ['torreta', 'mech', 'programa'].includes(e.id);
+const elementInGenre = (e, g) => !g || e.g === '*' || e.g.includes(g);

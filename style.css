@@ -982,3 +982,42 @@ body[data-tab="mesa"] { overflow: hidden; }
 @media (max-width: 1100px) {
   .dice-close { position: sticky; top: 0; align-self: flex-end; margin-bottom: -2.8em; z-index: 3; box-shadow: var(--shadow); }
 }
+
+/* =========================================================
+   Mapa siempre completo, centrado y sin scroll
+   ========================================================= */
+#tab-mesa .board-wrap { overflow: hidden; display: grid; place-items: center; }
+.board { flex: none; }
+
+/* Fondo neutro (tapete gris) cuando el tablero no tiene mapa: igual en todos los estilos */
+.board.neutral { background-color: #bcb8ae; background-image: radial-gradient(rgba(255,255,255,.18), rgba(0,0,0,.06)); }
+.board.neutral .grid {
+  background-image:
+    linear-gradient(to right, rgba(40,38,34,.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(40,38,34,.22) 1px, transparent 1px);
+}
+
+/* Panel con cuatro pestañas */
+.seg { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.drawer .seg button { white-space: nowrap; font-size: .8em; padding: .55em .2em; }
+.mesa-dock { grid-template-columns: repeat(5, 1fr) !important; }
+@media (max-width: 760px) {
+  .mesa-dock .btn { font-size: .7em; padding: .55em .1em; white-space: nowrap; }
+}
+
+/* ---------- Biblioteca de elementos ---------- */
+.lib { gap: .7em; }
+.lib-genres, .lib-side { display: flex; flex-wrap: wrap; gap: .3em; align-items: center; }
+.lib-side .dot { display: inline-block; width: .7em; height: .7em; border-radius: 50%; margin-right: .3em; vertical-align: -.05em; }
+.lib-cat { display: grid; gap: .35em; }
+.lib-cat .sec-title { margin: .3em 0 0; }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: .35em; }
+.lib-item {
+  display: grid; justify-items: center; gap: .2em; padding: .35em .2em; cursor: pointer;
+  font: inherit; font-size: .72em; line-height: 1.15; color: var(--ink); text-align: center;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.lib-item:hover, .lib-item:focus-visible { border-color: var(--accent); }
+.lib-item img { width: 40px; height: 40px; }
+.lib-item span { overflow-wrap: anywhere; }
+.drawer details summary { cursor: pointer; }
