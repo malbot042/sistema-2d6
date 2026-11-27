@@ -1,7 +1,7 @@
 # Sistema Dinámico 2d6 — Reglas, manual y aventuras
 
-> Conversión a Markdown del documento original *Resumen Sistema 2d6* (PDF, 41 páginas), una conversación de diseño con un asistente de IA.
-> Cada bloque **🗨️ Petición** es lo que se pidió y lo que sigue es la respuesta. Para jugar con estas reglas, abre la web de este repositorio: [README](README.md).
+> Conversión a Markdown del documento original *Resumen Sistema 2d6* (PDF, 41 páginas).
+> Para jugar con estas reglas, abre la web de este repositorio: [README](README.md).
 
 ## Contenido
 
@@ -44,10 +44,6 @@
 
 ---
 
-> **🗨️ Petición:** Revisa este resumen del Sistema Dinámico 2d6 y señala qué huecos, ambigüedades o puntos por concretar ves en las reglas actuales.
-
-**Respuesta:**
-
 El núcleo del sistema ya es reconocible y coherente: combina tiradas `2d6 + Atributo`, Aspectos de doble filo, gasto reactivo de Impulso y Relojes para empujar la tensión. Para que funcione sin fricciones en mesa —especialmente en aventuras de dos horas y persecuciones divididas—, conviene afinar varios puntos que hoy quedan abiertos.
 
 #### Ambigüedades en la mecánica y el combate
@@ -69,12 +65,6 @@ El núcleo del sistema ya es reconocible y coherente: combina tiradas `2d6 + Atr
 - **Coherencia entre géneros:** El sistema está pensado para funcionar en fantasía ancestral, ciencia ficción y urbano-noir/mutantes, pero los ejemplos de Estados (*Suprimido*, *Expuesto*) y elementos de la aventura base (*coche*, *archivo*, *túneles de metro*) son muy modernos/tácticos; conviene aclarar qué es regla universal y qué pertenece a la ambientación o tono.
 
 ---
-
-> **🗨️ Petición:** sí, mejóralo, pero sin complicarlo
-
-**Respuesta:**
-
-Aquí tienes una versión pulida y ligera para mantener el ritmo rápido en mesa sin añadir contabilidad extra.
 
 #### Estados, Heridas e Impulso
 
@@ -98,10 +88,6 @@ Aquí tienes una versión pulida y ligera para mantener el ritmo rápido en mesa
 - **Avance entre sesiones:** Al cerrar una aventura breve (como las ~2 sesiones de *La señal del canal trece*), cada jugador puede **ajustar un Atributo** (por ejemplo, subir `+1` y bajar otro `+1` hasta el máximo de `+3`), **afinar/cambiar un Aspecto** o **ganar 1 Maniobra adicional** sin inflar números.
 
 ---
-
-> **🗨️ Petición:** Integra estas reglas aclaradas en un resumen general actualizado y limpio del Sistema Dinámico 2d6.
-
-**Respuesta:**
 
 ### Enfoque del juego y regla de trabajo
 
@@ -141,10 +127,6 @@ Aquí tienes una versión pulida y ligera para mantener el ritmo rápido en mesa
   - **Visión de producto:** Exploración de monetización (manuales/aventuras, crowdfunding, suscripción para DJs, licencia comunitaria) y plataforma web/VTT (2d6, Relojes compartidos, fichas vivas y mapas).
 
 ---
-
-> **🗨️ Petición:** Redacta una hoja de referencia rápida de una página para jugadores y dirección de juego con este resumen actualizado del Sistema Dinámico 2d6.
-
-**Respuesta:**
 
 ## SISTEMA DINÁMICO 2d6 — HOJA DE REFERENCIA RÁPIDA
 
@@ -194,10 +176,6 @@ Aquí tienes una versión pulida y ligera para mantener el ritmo rápido en mesa
   - *Nota de producción:* No generar PDFs hasta pedirlo explícitamente.
 
 ---
-
-> **🗨️ Petición:** Propón un índice y estructura de módulos para el manual básico del Sistema Dinámico 2d6 a partir de este resumen actualizado.
-
-**Respuesta:**
 
 Para que el manual básico del **Sistema Dinámico 2d6** sea claro tanto para mesa física (con fichas A5 e ilustraciones) como para digital/VTT —y además sirva de tronco común para *Mutantes en la Sombra*, ciencia ficción y fantasía ancestral—, conviene organizarlo en **5 módulos autocontenidos** más apéndices de referencia.
 
@@ -253,10 +231,6 @@ Para mantener la coherencia visual y editorial en todo el libro, cada capítulo 
 4. **Nota de tono / VTT** *(pequeño recuadro opcional con variantes según género o consejo para pantalla)*.
 
 ---
-
-> **🗨️ Petición:** empieza por la introducción y módulo 1 y termina con los apéndices
-
-**Respuesta:**
 
 ## MANUAL BÁSICO — SISTEMA DINÁMICO 2d6
 
@@ -324,10 +298,6 @@ Su estructura separa el **motor mecánico universal** del **tono de cada ambient
 5. **Apéndices:** Hoja de referencia rápida de 1 página, plantillas A5 y guía VTT *(al cierre del manual)*.
 
 ---
-
-> **🗨️ Petición:** Redacta ahora el Módulo 2 completo (Creación y evolución de personajes) siguiendo el mismo estilo y formato del manual.
-
-**Respuesta:**
 
 #### Módulo 2: Creación y evolución de personajes
 
@@ -397,10 +367,6 @@ Su estructura separa el **motor mecánico universal** del **tono de cada ambient
 
 ---
 
-> **🗨️ Petición:** Redacta ahora el Módulo 3 completo (Escenas tácticas, Relojes y frentes divididos) siguiendo el mismo estilo y formato del manual.
-
-**Respuesta:**
-
 #### Módulo 3: Escenas tácticas, Relojes y frentes divididos
 
 **3.1. Combate rápido y amenazas**
@@ -461,10 +427,6 @@ con el grupo en los coches y luego **1 tirada o acción** con el grupo en los te
 
 ---
 
-> **🗨️ Petición:** Redacta ahora el Módulo 4 completo (Dirección de juego y diseño de aventuras) siguiendo el mismo estilo y formato del manual.
-
-**Respuesta:**
-
 #### Módulo 4: Dirección de juego y diseño de aventuras
 
 **4.1. Principios de dirección**
@@ -504,10 +466,6 @@ con el grupo en los coches y luego **1 tirada o acción** con el grupo en los te
 - **Ejemplo en mesa:** *En la segunda sesión de «La señal del canal trece», el grupo queda dividido entre un coche que esquiva bloqueos y un equipo que corre por los tejados hacia el acceso de los túneles de metro. La DJ coloca un Reloj de* **Ruta/Huida (6)** *y otro de* **Cerco/Acoso (6)** *en el centro: en rondas alternas, cada frente actúa con su Atributo (*`Intelecto` *al volante para atajar,* `Agilidad` *en los tejados para saltar y marcar el paso). Un* **7–9** *en los tejados avanza* **+1** *la Huida pero deja* **Cansado** *al saltador; un* **6-** *en el coche suma* **+2** *al Cerco y da* **+1 de Impulso** *al conductor antes de que ambos frentes converjan bajo tierra.*
 
 ---
-
-> **🗨️ Petición:** Redacta ahora el Módulo 5 completo (Marcos de género) y los Apéndices finales (Hoja de referencia rápida, fichas A5 y guía VTT) siguiendo el mismo estilo y formato del manual.
-
-**Respuesta:**
 
 #### Módulo 5: Marcos de género (Adaptación modular)
 
@@ -591,13 +549,7 @@ Estado en la ficha viva.
 
 - **Ritmo en frentes divididos online:** En persecuciones o escenas separadas, alterna el foco cada **1 o 2 tiradas por grupo** usando los Relojes de **Ruta/Huida** y **Cerco/Acoso** como referencia visual común para que los jugadores que esperan vean cómo afecta cada tirada al conjunto.
 
-*(Nota de producción: todo el borrador completo del manual queda entregado en texto estructurado, respetando la regla de no generar PDFs hasta que lo pidas explícitamente).*
-
 ---
-
-> **🗨️ Petición:** Redacta una aventura introductoria completa de 2 sesiones (~4 horas) lista para incluir en el manual básico del Sistema Dinámico 2d6.
-
-**Respuesta:**
 
 ## AVENTURA INTRODUCTORIA: «EL ÚLTIMO TREN DE COTA CERO»
 
@@ -676,12 +628,6 @@ Estado en la ficha viva.
 
 ---
 
-> **🗨️ Petición:** Adapta la aventura «El último tren de Cota Cero» a una campaña de Ciencia Ficción o Fantasía Ancestral manteniendo su estructura de 2 sesiones.
-
-**Respuesta:**
-
-Aquí tienes una adaptación completa a **Ciencia Ficción** (**«La última lanzadera del Sector Cero»**), manteniendo la estructura de **2 sesiones (~2 horas cada una)**, la mecánica `2d6 + Atributo`, los **Relojes**, las **rondas cortas en frentes divididos** y la **regla de no generar PDFs** hasta que se pida explícitamente.
-
 ## ADAPTACIÓN A CIENCIA FICCIÓN: «LA ÚLTIMA LANZADERA DEL SECTOR CERO»
 
 *Duración prevista: 2 sesiones de ~2 horas (4 horas totales) · Marco: Ciencia Ficción (estación orbital/colonial clausurada o sector de frontera)*
@@ -756,12 +702,6 @@ Aquí tienes una adaptación completa a **Ciencia Ficción** (**«La última lan
 - **Fallo de Sistemas / Interferencia del Sector (Inestabilidad: 4 segmentos):** Provoca cortes de energía, descargas o picos de presión. Al llegar a **4 segmentos**, altera el entorno o exige una tirada de `Intelecto` o `Presencia` para no quedar *Aturdido*.
 
 ---
-
-> **🗨️ Petición:** Adapta la aventura «El último tren de Cota Cero» a Fantasía Ancestral manteniendo la misma estructura de 2 sesiones y los Relojes.
-
-**Respuesta:**
-
-Aquí tienes la adaptación a **Fantasía Ancestral** (**«El último carruaje de Cota Cero»**), manteniendo las **2 sesiones (~2 horas cada una)**, el motor `2d6 + Atributo`, los **Relojes** de 4 y 6 segmentos, las **rondas cortas en frentes divididos** y la **regla de no generar PDFs** hasta que se pida explícitamente.
 
 ## ADAPTACIÓN A FANTASÍA ANCESTRAL: «EL ÚLTIMO CARRUAJE DE COTA CERO»
 
@@ -838,11 +778,7 @@ Aquí tienes la adaptación a **Fantasía Ancestral** (**«El último carruaje d
 
 ---
 
-> **🗨️ Petición:** Crea 4 personajes pregenerados de Fantasía Ancestral listos para jugar «El último carruaje de Cota Cero» con Atributos, 2 Aspectos y Maniobra inicial.
-
-**Respuesta:**
-
-Aquí tienes 4 personajes pregenerados de **Fantasía Ancestral** listos para jugar **«El último carruaje de Cota Cero»** (en mesa física con ficha A5 tipo pergamino o en VTT). Cada uno empieza con **1 de Impulso** (máximo **3**, o **4** en tono heroico), **3 casillas de Heridas** (o **4** si se indica), sus **4 Atributos**, **2 Aspectos** de doble filo y **1 Maniobra especial** inicial.
+Cuatro personajes pregenerados de **Fantasía Ancestral** listos para jugar **«El último carruaje de Cota Cero»** (en mesa física con ficha A5 tipo pergamino o en VTT). Cada uno empieza con **1 de Impulso** (máximo **3**, o **4** en tono heroico), **3 casillas de Heridas** (o **4** si se indica), sus **4 Atributos**, **2 Aspectos** de doble filo y **1 Maniobra especial** inicial.
 
 #### 1. Brenna de las Murallas (Exploradora de aleros y vías altas)
 
@@ -887,11 +823,7 @@ Aquí tienes 4 personajes pregenerados de **Fantasía Ancestral** listos para ju
 
 ---
 
-> **🗨️ Petición:** crear 4 personajes ambientados en blade runer y crear una aventura guiada
-
-**Respuesta:**
-
-Aquí tienes 4 personajes pregenerados y una aventura guiada ambientados en el universo de **Blade Runner** (lluvia ácida, neones sobre megaciudad, replicantes, registros corporativos y persecuciones entre sectores), listos para jugar con el **Sistema Dinámico 2d6** en mesa física (ficha A5 tipo *expediente*) o en VTT, sin generar PDFs hasta que se pida explícitamente.
+Cuatro personajes pregenerados y una aventura guiada ambientados en el universo de **Blade Runner** (lluvia ácida, neones sobre megaciudad, replicantes, registros corporativos y persecuciones entre sectores), listos para jugar con el **Sistema Dinámico 2d6** en mesa física (ficha A5 tipo *expediente*) o en VTT.
 
 ### 4 personajes pregenerados: Lluvia sobre el Sector 9
 
@@ -976,5 +908,3 @@ Cada personaje empieza con **1 de Impulso** (máximo **3**, o **4** en tono hero
 - **Cierre y avance:**
   - Resuelve el tramo final aplicando los efectos de los Relojes completados y animando a gastar el **Impulso** acumulado.
   - Al cerrar la aventura breve (~2 sesiones), cada jugador puede **ajustar un Atributo** (`+1` a uno y `-1` a otro, máx. `+3`), **cambiar/afinar un Aspecto** o **ganar +1 Maniobra especial**.
-
----
