@@ -1,0 +1,28 @@
+/* Puente holográfico — ciencia ficción: cristal, azul y datos */
+:root {
+  --bg: #07101c; --panel: rgba(16, 32, 54, .92); --panel-2: #0f2036; --ink: #d9ecff; --muted: #7d9cbf; --line: #1d3a5c;
+  --accent: #5cc8ff; --accent-ink: #04121f; --ok: #45e0a0; --cost: #f2c94c; --fail: #ff5c7a;
+  --board: #0a1626; --grid: rgba(92, 200, 255, .16);
+  --font-head: "Orbitron", sans-serif; --font-body: "Exo 2", system-ui, sans-serif;
+  --radius: 3px; --body-size: 15px; --head-transform: uppercase; --head-spacing: .08em;
+  --shadow: 0 0 0 1px rgba(92, 200, 255, .15), 0 10px 30px rgba(0, 0, 0, .5);
+  --die-bg: #d9ecff; --die-pip: #07101c;
+}
+body {
+  background-image:
+    linear-gradient(rgba(92, 200, 255, .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(92, 200, 255, .035) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% -10%, rgba(92, 200, 255, .16), transparent 60%);
+  background-size: 40px 40px, 40px 40px, 100% 100%;
+  background-attachment: fixed;
+}
+h1 { font-size: 1.7rem; }
+h2 { font-size: 1.1rem; } h3 { font-size: .95rem; }
+.card, .sheet, .result, .dialog, .popover {
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+.sheet { border-top-width: 2px; }
+.tabs button { font-size: .8em; }
+.btn.big { font-size: 1em; }
+.attr b { font-size: 1.25em; }
+.total { text-shadow: 0 0 14px currentColor; }

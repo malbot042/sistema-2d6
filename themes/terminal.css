@@ -1,0 +1,26 @@
+/* Terminal — ciencia ficción retro: fósforo verde y líneas de barrido */
+:root {
+  --bg: #030803; --panel: #071107; --panel-2: #0b1a0c; --ink: #b8ffcf; --muted: #4fa86a; --line: #1a4a24;
+  --accent: #39ff7a; --accent-ink: #021a08; --ok: #39ff7a; --cost: #f2e14c; --fail: #ff5c5c;
+  --board: #041004; --grid: rgba(57, 255, 122, .16);
+  --font-head: "VT323", monospace; --font-body: "Share Tech Mono", ui-monospace, monospace;
+  --radius: 0; --body-size: 15px; --head-transform: uppercase; --head-spacing: .06em;
+  --shadow: 0 0 18px rgba(57, 255, 122, .12);
+  --die-bg: #0b1a0c; --die-pip: #39ff7a;
+}
+body { text-shadow: 0 0 2px rgba(57, 255, 122, .35); }
+body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 200;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .22) 0 1px, transparent 1px 3px);
+  mix-blend-mode: multiply;
+}
+h1 { font-size: 2.6rem; } h2 { font-size: 1.6rem; } h3 { font-size: 1.3rem; }
+.brand strong { font-size: 1.5em; }
+.tabs button { font-size: 1.25em; padding: .25em .7em; }
+.card, .sheet, .result, .dialog, .popover { border-style: double; border-width: 3px; }
+.sheet { border-top: 3px double var(--c); }
+.btn.big { font-size: 1.5em; }
+.die { border: 1px solid var(--accent); }
+.band-label, .total, .attr b { text-shadow: 0 0 8px currentColor; }
+.face { filter: sepia(1) hue-rotate(70deg) saturate(2.2) brightness(.9); }
+.token > img { filter: sepia(1) hue-rotate(70deg) saturate(2) brightness(.95); }

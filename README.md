@@ -1,0 +1,35 @@
+# Mesa 2d6
+
+Web para dirigir y jugar partidas con el **Sistema Dinámico 2d6**, un juego de rol narrativo, táctico y rápido: se tira `2d6 + Atributo` y el resultado cae en **10+** (éxito limpio), **7–9** (éxito con coste) o **6−** (fallo o giro duro).
+
+📖 **Reglas, manual y aventuras completas:** [HOWTO.md](HOWTO.md)
+
+## Cómo usarla
+
+No hace falta instalar nada: abre `index.html` en el navegador (doble clic o arrastrándolo a una pestaña). Funciona sin servidor y sin conexión; solo las tipografías se cargan de Google Fonts.
+
+La partida se guarda sola en el navegador de quien la abre. Para pasarla a otro equipo, o hacer copia de seguridad, usa **⋯ → Exportar / Importar** (archivo JSON).
+
+## Qué incluye
+
+- **Aventuras listas para jugar**: *El último tren de Cota Cero* (urbano-noir), *La última lanzadera del Sector Cero* (ciencia ficción) y *El eco de las catacumbas* (fantasía), cada una con 4 personajes pregenerados, mapas, Relojes y amenazas.
+- **Escenas a medida**: eliges ambiente (fantasía, batalla espacial, batalla naval o calles noir), terreno y tamaño del tablero N×M, y cuántos elfos, orcos, enanos, naves, barcos o coches pone cada bando.
+- **Tablero virtual**: fichas con rostro o piezas vistas desde arriba que se arrastran por la rejilla, se giran y se pasan de un escenario a otro; zoom, varios frentes a la vez y mapas propios.
+- **Tirador de dados guiado**: quién actúa, con qué Atributo, Aspecto favorable y Estados; probabilidades en vivo, gasto de Impulso antes de fijar el resultado y aplicación del coste (Estado, Herida o Reloj).
+- **Personajes**: creación con comprobación del reparto de Atributos, Aspectos, Maniobras, Impulso, Heridas y avance al cerrar la aventura; editor de rostro (especie, pelo, ropa, rasgos) o foto propia.
+- **Relojes y amenazas** de 4, 6 u 8 segmentos, y una hoja de reglas de una página.
+- **Seis estilos visuales** agrupados por ambientación: Expediente, Neón mutante, Puente holográfico, Terminal, Pergamino y Grimorio.
+
+Atajos: **R** tira los dados, **Ctrl + rueda** hace zoom en el tablero y **Esc** cierra los menús.
+
+## Estructura
+
+| Archivo | Contenido |
+|---|---|
+| `index.html` | Página y diálogos |
+| `app.js` | Estado, reglas, vistas y eventos |
+| `data.js` | Atributos, Estados, Maniobras, pregenerados, aventuras y estilos |
+| `portraits.js` | Rostros ilustrados en SVG |
+| `maps.js` | Mapas dibujados y terrenos de tamaño libre |
+| `pieces.js` | Naves, barcos, monstruos, objetos y kits de escena |
+| `style.css`, `themes/` | Estilo base y los seis temas |

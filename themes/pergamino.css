@@ -1,0 +1,21 @@
+/* Pergamino — fantasía ancestral: papel envejecido y tinta roja */
+:root {
+  --bg: #e3d3b1; --panel: #f4ead3; --panel-2: #ebdfc2; --ink: #3a2816; --muted: #7b6346; --line: #c8b088;
+  --accent: #8e2c1c; --accent-ink: #fbf3e2; --ok: #3f7a32; --cost: #a8731a; --fail: #a3281b;
+  --board: #d9c79f; --grid: rgba(58, 40, 22, .2);
+  --font-head: "Cinzel", Georgia, serif; --font-body: "EB Garamond", Georgia, serif;
+  --radius: 10px; --body-size: 17px;
+  --shadow: 0 4px 16px rgba(58, 40, 22, .22);
+  --die-bg: #fbf3e2; --die-pip: #3a2816;
+}
+body {
+  background-image:
+    radial-gradient(ellipse at 20% 10%, rgba(255, 255, 255, .35), transparent 50%),
+    radial-gradient(ellipse at 90% 90%, rgba(120, 80, 30, .18), transparent 55%);
+  background-attachment: fixed;
+}
+.sheet, .card { box-shadow: 0 2px 10px rgba(58, 40, 22, .15), inset 0 0 40px rgba(160, 120, 60, .12); }
+.pip:not(.wound) { transform: rotate(45deg); border-radius: 3px; width: 20px; height: 20px; margin: 2px; }
+.sheet-head h3::first-letter, .hero h1::first-letter { color: var(--accent); font-size: 1.25em; }
+.die { border: 1px solid var(--line); }
+.board-wrap { background: #cdb98d; }

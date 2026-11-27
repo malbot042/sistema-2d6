@@ -1,0 +1,28 @@
+/* Neón mutante — Mutantes en la Sombra: lluvia, neón y callejones */
+:root {
+  --bg: #0b0812; --panel: #140f20; --panel-2: #1c1530; --ink: #efe6ff; --muted: #9c8cc0; --line: #32275096;
+  --accent: #ff3fa4; --accent-ink: #1a0610; --accent-2: #3ff0ff; --ok: #3ff0a0; --cost: #ffd23f; --fail: #ff4f6d;
+  --board: #0e0a17; --grid: rgba(63, 240, 255, .14);
+  --font-head: "Bebas Neue", "Impact", sans-serif; --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --radius: 8px; --body-size: 15px; --head-spacing: .08em;
+  --shadow: 0 0 24px rgba(255, 63, 164, .18), 0 8px 24px rgba(0, 0, 0, .5);
+  --die-bg: #1c1530; --die-pip: #3ff0ff;
+}
+body {
+  background-image:
+    repeating-linear-gradient(105deg, transparent 0 22px, rgba(63, 240, 255, .025) 22px 23px),
+    radial-gradient(ellipse at 80% 0%, rgba(255, 63, 164, .14), transparent 50%),
+    radial-gradient(ellipse at 0% 100%, rgba(63, 240, 255, .1), transparent 50%);
+  background-attachment: fixed;
+}
+h1, h2, .brand strong { text-shadow: 0 0 12px rgba(255, 63, 164, .55); }
+h1 { font-size: 2.6rem; }
+.brand-dice { color: var(--accent-2); text-shadow: 0 0 10px var(--accent-2); }
+.tabs button.active { box-shadow: 0 0 14px rgba(255, 63, 164, .6); }
+.btn:not(.ghost) { box-shadow: 0 0 12px rgba(255, 63, 164, .4); }
+.sheet { border-top-width: 3px; box-shadow: 0 0 0 1px rgba(63, 240, 255, .06), 0 0 24px rgba(255, 63, 164, .06); }
+.attr b, .total { text-shadow: 0 0 10px currentColor; }
+.die { border: 1px solid var(--accent-2); box-shadow: 0 0 10px rgba(63, 240, 255, .4); }
+.die i.p { box-shadow: 0 0 6px var(--accent-2); }
+.pip { border-color: var(--accent-2); } .pip.on { background: var(--accent-2); box-shadow: 0 0 8px var(--accent-2); }
+.pip.wound { border-color: var(--fail); } .pip.wound.on { background: var(--fail); box-shadow: 0 0 8px var(--fail); }

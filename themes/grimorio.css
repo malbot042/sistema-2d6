@@ -1,0 +1,21 @@
+/* Grimorio — fantasía oscura: cuero, oro y velas */
+:root {
+  --bg: #100d09; --panel: #1b1610; --panel-2: #241d15; --ink: #e8dcc0; --muted: #a8946c; --line: #4a3b22;
+  --accent: #c9a227; --accent-ink: #1a1305; --ok: #8fbf5a; --cost: #e0a83e; --fail: #c8432f;
+  --board: #17130e; --grid: rgba(201, 162, 39, .16);
+  --font-head: "Cinzel", Georgia, serif; --font-body: "EB Garamond", Georgia, serif;
+  --radius: 4px; --body-size: 17px; --head-spacing: .05em;
+  --shadow: 0 0 30px rgba(201, 162, 39, .08), 0 10px 30px rgba(0, 0, 0, .6);
+  --die-bg: #e8dcc0; --die-pip: #2a1f10;
+}
+body {
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 170, 70, .1), transparent 55%),
+    radial-gradient(circle at 10% 80%, rgba(120, 30, 20, .12), transparent 40%);
+  background-attachment: fixed;
+}
+.card, .sheet, .dialog { border: 1px solid var(--line); box-shadow: inset 0 0 0 3px var(--panel), inset 0 0 0 4px rgba(201, 162, 39, .35); }
+h1, h2, .brand strong { color: var(--accent); }
+.sheet-head h3::first-letter, .hero h1::first-letter { font-size: 1.3em; }
+.pip:not(.wound) { transform: rotate(45deg); border-radius: 3px; width: 20px; height: 20px; margin: 2px; }
+.attr b, .total { text-shadow: 0 0 10px rgba(255, 170, 70, .35); }

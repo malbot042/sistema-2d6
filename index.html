@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mesa 2d6</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@500;700&family=EB+Garamond:wght@400;600&family=Exo+2:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&family=Orbitron:wght@500;700&family=Share+Tech+Mono&family=Special+Elite&family=VT323&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="themes/expediente.css" id="skin-css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="brand" data-goto="inicio" title="Ir al inicio">
+      <span class="brand-dice">⚅⚄</span>
+      <span>
+        <strong>Sistema Dinámico 2d6</strong>
+        <small id="brand-sub">Mesa de juego</small>
+      </span>
+    </button>
+    <nav class="tabs" id="tabs">
+      <button data-tab="inicio"><span class="ico">🏠</span><span class="lbl">Inicio</span></button>
+      <button data-tab="mesa"><span class="ico">🗺️</span><span class="lbl">Mesa</span></button>
+      <button data-tab="personajes"><span class="ico">👥</span><span class="lbl">Personajes</span></button>
+      <button data-tab="relojes"><span class="ico">⏱️</span><span class="lbl">Relojes</span></button>
+      <button data-tab="amenazas"><span class="ico">💀</span><span class="lbl">Amenazas</span></button>
+      <button data-tab="reglas"><span class="ico">📖</span><span class="lbl">Reglas</span></button>
+    </nav>
+    <div class="top-actions">
+      <div class="pop-wrap">
+        <button class="btn ghost" id="btn-skin" title="Ambientación y estilo visual">🎨 <span class="lbl">Estilo</span> ▾</button>
+        <div class="popover" id="skin-pop" hidden></div>
+      </div>
+      <button class="icon-btn" id="btn-dice" title="Mostrar u ocultar el panel de dados">🎲</button>
+      <div class="pop-wrap">
+        <button class="icon-btn" id="btn-menu" title="Partida: guardar, cargar, reiniciar">⋯</button>
+        <div class="popover menu-list" id="menu-pop" hidden>
+          <button class="btn ghost" id="btn-export">💾 Exportar partida</button>
+          <label class="btn ghost">📂 Importar partida<input type="file" id="file-import" accept="application/json" hidden></label>
+          <button class="btn ghost danger" id="btn-reset">🗑️ Reiniciar todo</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout" id="layout">
+    <section class="view">
+      <div class="tab-panel" id="tab-inicio"></div>
+      <div class="tab-panel" id="tab-mesa"></div>
+      <div class="tab-panel" id="tab-personajes"></div>
+      <div class="tab-panel" id="tab-relojes"></div>
+      <div class="tab-panel" id="tab-amenazas"></div>
+      <div class="tab-panel" id="tab-reglas"></div>
+    </section>
+    <aside class="dice-panel">
+      <div id="roller"></div>
+      <div id="result"></div>
+      <div class="log-wrap">
+        <div class="log-head"><h3>Registro</h3><button class="btn tiny ghost" id="btn-clear-log">Limpiar</button></div>
+        <ol id="log"></ol>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="char-dialog" class="dialog"></dialog>
+  <dialog id="advance-dialog" class="dialog"></dialog>
+  <dialog id="pregen-dialog" class="dialog wide"></dialog>
+  <dialog id="scene-dialog" class="dialog wide"></dialog>
+  <dialog id="choice-dialog" class="dialog small">
+    <form method="dialog" class="stack">
+      <p id="choice-text"></p>
+      <div class="choice-btns" id="choice-btns"></div>
+    </form>
+  </dialog>
+  <div id="toasts"></div>
+
+  <script src="data.js"></script>
+  <script src="portraits.js"></script>
+  <script src="maps.js"></script>
+  <script src="pieces.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

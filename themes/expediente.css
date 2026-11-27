@@ -1,0 +1,16 @@
+/* Expediente — urbano-noir: carpetas, sellos y máquina de escribir */
+:root {
+  --bg: #15120d; --panel: #201b14; --panel-2: #2a231a; --ink: #ece2cc; --muted: #a59779; --line: #3b3226;
+  --accent: #e0a63e; --accent-ink: #1b150c; --ok: #7cc07a; --cost: #e6b54a; --fail: #e0624f;
+  --board: #1b1712; --grid: rgba(236, 226, 204, .14);
+  --font-head: "Special Elite", "Courier New", monospace; --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --radius: 4px; --die-bg: #ece2cc; --die-pip: #15120d;
+}
+body { background-image: radial-gradient(ellipse at top, rgba(224, 166, 62, .06), transparent 60%); }
+.sheet, .card { background-image: repeating-linear-gradient(0deg, transparent 0 27px, rgba(236, 226, 204, .03) 27px 28px); }
+.sheet::after {
+  content: "CONFIDENCIAL"; position: absolute; top: 14px; right: -6px; transform: rotate(12deg);
+  font-family: var(--font-head); font-size: .8em; letter-spacing: .15em; color: rgba(224, 98, 79, .45);
+  border: 2px solid rgba(224, 98, 79, .4); padding: 0 .4em; pointer-events: none;
+}
+.hero { border-style: dashed; }
