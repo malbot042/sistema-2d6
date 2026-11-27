@@ -4,7 +4,7 @@ Web para dirigir y jugar partidas con el **Sistema Dinámico 2d6**, un juego de 
 
 🎲 **Jugar ahora:** [malbot042.github.io/sistema-2d6](https://malbot042.github.io/sistema-2d6/)
 
-📖 **Reglas, manual y aventuras completas:** [HOWTO.md](HOWTO.md)
+📖 **Reglas, manual y aventuras completas:** dentro de la web, en **Reglas → 📚 Manual y aventuras**, o aquí en [HOWTO.md](HOWTO.md).
 
 ## Cómo usarla
 
@@ -19,7 +19,8 @@ La partida se guarda sola en el navegador de quien la abre. Para pasarla a otro 
 - **Tablero virtual**: fichas con rostro o piezas vistas desde arriba que se arrastran por la rejilla, se giran y se pasan de un escenario a otro; zoom, varios frentes a la vez y mapas propios.
 - **Tirador de dados guiado**: quién actúa, con qué Atributo, Aspecto favorable y Estados; probabilidades en vivo, gasto de Impulso antes de fijar el resultado y aplicación del coste (Estado, Herida o Reloj).
 - **Personajes**: creación con comprobación del reparto de Atributos, Aspectos, Maniobras, Impulso, Heridas y avance al cerrar la aventura; editor de rostro (especie, pelo, ropa, rasgos) o foto propia.
-- **Relojes y amenazas** de 4, 6 u 8 segmentos, y una hoja de reglas de una página.
+- **Relojes y amenazas** de 4, 6 u 8 segmentos.
+- **Reglas**: hoja rápida de una página y el manual completo con buscador (reglas, módulos 1–5, apéndices, aventuras y pregenerados).
 - **Seis estilos visuales** agrupados por ambientación: Expediente, Neón mutante, Puente holográfico, Terminal, Pergamino y Grimorio.
 
 Atajos: **R** tira los dados, **Ctrl + rueda** hace zoom en el tablero y **Esc** cierra los menús.
@@ -34,4 +35,8 @@ Atajos: **R** tira los dados, **Ctrl + rueda** hace zoom en el tablero y **Esc**
 | `portraits.js` | Rostros ilustrados en SVG |
 | `maps.js` | Mapas dibujados y terrenos de tamaño libre |
 | `pieces.js` | Naves, barcos, monstruos, objetos y kits de escena |
+| `manual.js` | Manual completo para la web, **generado** desde `HOWTO.md` |
+| `tools/build-manual.py` | Regenera `manual.js`: `uv run --with markdown-it-py python tools/build-manual.py` |
 | `style.css`, `themes/` | Estilo base y los seis temas |
+
+Si editas `HOWTO.md`, vuelve a generar `manual.js` con el comando de la tabla para que la web muestre los cambios.

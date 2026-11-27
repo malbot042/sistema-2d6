@@ -154,9 +154,9 @@ El núcleo del sistema ya es reconocible y coherente: combina tiradas `2d6 + Atr
 - **2 Aspectos:** Frases de doble filo (identidad, rasgos, poderes, mutaciones).
   - Ayudan en escena: **+1** a la tirada.
   - Complican al personaje: **+1 de Impulso**.
-- **Impulso** *(máx.* **3***, o* **4** *en tono heroico)*:
+- **Impulso** *(máx. **3**, o **4** en tono heroico)*:
   - Empiezas cada escena/sesión con **1** *(salvo indicación de aventura)*. Ganas **+1** en **6-** o por Aspecto adverso.
-  - Gastar **1** *tras ver los dados y antes de fijar la consecuencia*: suma **+2** *(puede subir* **7–9** *a* **10+** *evitando el coste o* **6-** *a* **7–9***)* o activa una **Maniobra**.
+  - Gastar **1** *tras ver los dados y antes de fijar la consecuencia*: suma **+2** *(puede subir **7–9** a **10+** evitando el coste o **6-** a **7–9**)* o activa una **Maniobra**.
 - **Maniobras especiales:** Empiezas con **1**. Acciones tácticas, defensivas, de apoyo o de rasgo/poder *(no dan* `+2` *salvo que lo indiquen)*.
 - **Estados** *(p. ej. Expuesto, Aturdido, Cansado, Amedrentado, Suprimido; adaptables al tono)*:
   - Aplican **-1** a acciones que chocan con ellos. Se limpian respirando en escena segura o actuando para quitártelos en ficción.
@@ -287,7 +287,7 @@ Su estructura separa el **motor mecánico universal** del **tono de cada ambient
 | **Marcadores de Impulso** | Fichas físicas (monedas, gemas o contadores) sobre la mesa; máximo habitual **3** (o **4**). | Contador numérico vinculado al perfil del personaje. |
 | **Relojes (4 o 6 segmentos)** | Círculos divididos en 4 o 6 porciones dibujados en tarjetas o pizarra en el centro de la mesa. | Widgets circulares compartidos en pantalla para progreso y amenaza. |
 
-- **Ejemplo en mesa:** *Valeria intenta forzar la cerradura magnética de un archivo antes de que llegue la patrulla. Tira* `2d6 + Intelecto (+2)` *y saca* `4 + 2 + 2 = 8` *(***7–9***). La DJ le confirma que abre la puerta, pero como coste marca* **+1 segmento** *en el Reloj de «Patrulla en camino (4)». Si Valeria gastara* **1 de Impulso** *ahora mismo para sumar* **+2***, subiría el resultado a* **10***, abriendo la puerta en silencio sin hacer avanzar el Reloj.*
+- **Ejemplo en mesa:** *Valeria intenta forzar la cerradura magnética de un archivo antes de que llegue la patrulla. Tira `2d6 + Intelecto (+2)` y saca `4 + 2 + 2 = 8` (**7–9**). La DJ le confirma que abre la puerta, pero como coste marca **+1 segmento** en el Reloj de «Patrulla en camino (4)». Si Valeria gastara **1 de Impulso** ahora mismo para sumar **+2**, subiría el resultado a **10**, abriendo la puerta en silencio sin hacer avanzar el Reloj.*
 
 #### Orden de publicación previsto para el resto del manual
 
@@ -485,7 +485,7 @@ con el grupo en los coches y luego **1 tirada o acción** con el grupo en los te
 - **Combate táctico y supresión:** El Estado *Suprimido* cobra protagonismo en tiroteos a cobertura; para moverte o disparar con eficacia bajo fuego pesado debes despejar el Estado o gastar **1 de Impulso** para activar una Maniobra defensiva o de flanqueo.
 - **Equipo y tecnología:** Armas, trajes o implantes definen qué puedes intentar en la ficción o forman parte de un **Aspecto** (por ejemplo, *«Exotraje de rescate de cuarta generación»*). Si el equipo falla o se queda sin carga en un **7–9** o **6-**, se refleja como complicación narrativa o avance de un Reloj.
 - **Relojes habituales:** *Brecha en el casco (4)*, *Sobrecarga del reactor (6)*, *Rastreo de señal (4)* o *Oxígeno restante (6)*.
-- **Ejemplo en mesa:** *Atrapado tras un mamparo bajo fuego cruzado, Kael está* **Suprimido** *(*`-1`*). Tira* `2d6 + Presencia (+2) - 1` *para coordinar una descarga de cobertura con su escuadra y saca* **7** *(***7–9***): logra limpiar la presión para el grupo, pero recibe un impacto de refilón que marca* **1 Herida***.*
+- **Ejemplo en mesa:** *Atrapado tras un mamparo bajo fuego cruzado, Kael está **Suprimido** (`-1`). Tira `2d6 + Presencia (+2) - 1` para coordinar una descarga de cobertura con su escuadra y saca **7** (**7–9**): logra limpiar la presión para el grupo, pero recibe un impacto de refilón que marca **1 Herida**.*
 
 **5.3. Fantasía Ancestral**
 
@@ -494,7 +494,7 @@ con el grupo en los coches y luego **1 tirada o acción** con el grupo en los te
 - **Magia peligrosa sin listas de conjuros:** Quien domina un arte arcano o ancestral lo define en un **Aspecto** y en su **Maniobra**. Al lanzar un efecto mayor bajo presión, tira con el Atributo adecuado (`Intelecto` para saber antiguo, `Presencia` para pactos o voluntad): en **7–9** la magia funciona pero avanza un Reloj de **Inestabilidad/Corrupción (4 o 6)** o deja al lanzador *Cansado* o *Aturdido*.
 - **Adaptación de términos al tono:** Cambia *Suprimido* por *Acorralado* o *Hostigado*, y considera **4 casillas de Heridas** para guerreros veteranos o perfiles especialmente resistentes.
 - **Relojes habituales:** *Despertar del guardián (4)*, *Maleficio del santuario (6)*, *Provisiones y fatiga de ruta (6)*.
-- **Ejemplo en mesa:** *Ante un umbral sellado con runas de hueso, Darío invoca su Aspecto «Sangre del linaje de ceniza» (*`2d6 + Presencia`*). Saca* **6** *(***6-***): las runas abren la puerta con un estruendo, avanzan* **+2 segmentos** *en «Despertar del guardián (4)» y Darío gana* **+1 de Impulso***.*
+- **Ejemplo en mesa:** *Ante un umbral sellado con runas de hueso, Darío invoca su Aspecto «Sangre del linaje de ceniza» (`2d6 + Presencia`). Saca **6** (**6-**): las runas abren la puerta con un estruendo, avanzan **+2 segmentos** en «Despertar del guardián (4)» y Darío gana **+1 de Impulso**.*
 
 ### Apéndices y recursos de mesa
 
@@ -513,7 +513,7 @@ con el grupo en los coches y luego **1 tirada o acción** con el grupo en los te
 
 - **Atributos** *(reparto inicial* `+2, +2, +1, +1` *o* `+3, +2, +1, +0`*; máx.* `+3`*)*: `Fuerza/Vigor`, `Agilidad/Reflejos`, `Intelecto/Astucia`, `Presencia/Voluntad`.
 - **2 Aspectos:** Frases de doble filo. Ayudan: **+1** a la tirada. Complican: **+1 de Impulso**.
-- **Impulso** *(máx.* **3***, o* **4** *heroico; empiezas en* **1***)*: Ganas **+1** en **6-** o por Aspecto adverso. Gastar **1** *tras ver los dados y antes de fijar el resultado* suma **+2** *(sube* **7–9** *a* **10+** *o* **6-** *a* **7–9***)* o activa una **Maniobra** *(empiezas con* **1***)*.
+- **Impulso** *(máx. **3**, o **4** heroico; empiezas en **1**)*: Ganas **+1** en **6-** o por Aspecto adverso. Gastar **1** *tras ver los dados y antes de fijar el resultado* suma **+2** *(sube **7–9** a **10+** o **6-** a **7–9**)* o activa una **Maniobra** *(empiezas con **1**)*.
 - **Estados** *(Expuesto, Aturdido, Cansado, Amedrentado, Suprimido)*: **-1** a acciones que chocan con ellos; se limpian respirando en escena segura o actuando para quitártelos.
 - **Heridas** *(***3 casillas***, o* **4** *en resistentes)*: Llenarlas deja **fuera de combate o en peligro crítico**. Se curan con atención médica/mágica o descanso prolongado.
 - **Cierre de aventura (~2 sesiones):** Ajusta un Atributo (`+1/-1`, máx. `+3`), cambia/afina un Aspecto o gana **+1 Maniobra**.
@@ -624,7 +624,7 @@ Estado en la ficha viva.
 - **Patrulla de Contención (Cerco: 6 segmentos):** Actúa con disciplina y bloquea rutas. En **7– 9** deja al personaje *Suprimido* o *Expuesto* o suma **+1** al Cerco; en **6-** avanza **+2** al Cerco o inflige una **Herida**.
 - **Operador de Señal / Interferencia (Inestabilidad: 4 segmentos):** Provoca pulsos, cortes de luz o picos de poder. Al llegar a **4 segmentos**, altera el terreno o fuerza una tirada de `Presencia` o `Intelecto` para no quedar *Aturdido*.
 
-*(Nota: si quieres adaptar esta aventura a* **Ciencia Ficción***, cambia el archivo y el metro por una cubierta de mantenimiento y un núcleo de comunicaciones en una estación; si la llevas a* **Fantasía Ancestral***, cámbialos por catacumbas, un eco rúnico y una persecución entre murallas y pasadizos).*
+*(Nota: si quieres adaptar esta aventura a **Ciencia Ficción**, cambia el archivo y el metro por una cubierta de mantenimiento y un núcleo de comunicaciones en una estación; si la llevas a **Fantasía Ancestral**, cámbialos por catacumbas, un eco rúnico y una persecución entre murallas y pasadizos).*
 
 ---
 

@@ -198,7 +198,7 @@ const PREGENS = [
 
 const ADVENTURES = [
   {
-    id: 'cota-cero', tono: 'noir',
+    id: 'cota-cero', tono: 'noir', manual: 'cota-cero',
     title: 'El último tren de Cota Cero',
     premise: 'Una baliza en desuso, el «Canal Trece», emite coordenadas desde una estación clausurada bajo la ciudad. Quien controle el archivo oculto en los túneles podrá manipular una red de vigilancia y mutaciones latentes antes del amanecer.',
     length: '2 sesiones · ~4 h',
@@ -222,7 +222,7 @@ const ADVENTURES = [
     ],
   },
   {
-    id: 'sector-cero', tono: 'scifi',
+    id: 'sector-cero', tono: 'scifi', manual: 'sector-cero',
     title: 'La última lanzadera del Sector Cero',
     premise: 'Una baliza de emergencia en una frecuencia obsoleta repite coordenadas desde el Módulo Sur, un ala clausurada de la estación. Quien recupere el núcleo de datos antes de la purga controlará los protocolos de evacuación.',
     length: '2 sesiones · ~4 h',

@@ -800,3 +800,50 @@ td.l { color: var(--ok); } td.c { color: var(--cost); } td.f { color: var(--fail
   .board-wrap { height: auto; min-height: 0; max-height: 72vh; }
   #toasts { top: 62px; bottom: auto; }
 }
+
+/* ---------- Manual completo ---------- */
+.rules-seg { grid-template-columns: repeat(2, auto); }
+.rules-seg button { padding: .5em 1em; }
+.linklike { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.manual { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 1em; align-items: start; }
+.man-nav { position: sticky; top: calc(var(--topbar-h) + 12px); display: grid; gap: .5em; max-height: calc(100vh - var(--topbar-h) - 24px); overflow-y: auto; padding-right: .2em; }
+.man-nav input { width: 100%; }
+.man-nav #man-sel { display: none; }
+.man-list { display: grid; gap: .15em; }
+.man-list .sec-title { margin: .8em 0 .2em; }
+.man-list button {
+  display: flex; justify-content: space-between; align-items: center; gap: .5em;
+  font: inherit; font-size: .9em; text-align: left; color: var(--ink); background: none; cursor: pointer;
+  border: 1px solid transparent; border-radius: var(--radius); padding: .4em .6em;
+}
+.man-list button:hover { border-color: var(--line); }
+.man-list button.active { background: var(--accent); color: var(--accent-ink); }
+.man-body { max-width: 78ch; padding: 1.4em 1.8em; line-height: 1.6; }
+.man-body h2 { margin: .1em 0 .6em; }
+.man-body h3, .man-body h4, .man-body h5 { font-family: var(--font-head); margin: 1.5em 0 .5em; line-height: 1.25; }
+.man-body h3 { font-size: 1.3em; color: var(--accent); }
+.man-body h4 { font-size: 1.12em; border-bottom: 1px solid var(--line); padding-bottom: .25em; }
+.man-body h5 { font-size: 1em; }
+.man-body ul, .man-body ol { padding-left: 1.3em; }
+.man-body li { margin: .3em 0; }
+.man-body code { font-family: 'Share Tech Mono', ui-monospace, monospace; font-size: .92em; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 .3em; white-space: nowrap; }
+.man-body blockquote { margin: 1em 0; padding: .5em 1em; border-left: 3px solid var(--accent); background: var(--panel-2); }
+.man-body mark { background: var(--accent); color: var(--accent-ink); border-radius: 2px; padding: 0 .1em; }
+.man-table { overflow-x: auto; margin: 1em 0; }
+.man-table table { border-collapse: collapse; width: 100%; font-size: .92em; }
+.man-table th, .man-table td { border: 1px solid var(--line); padding: .45em .6em; text-align: left; vertical-align: top; }
+.man-table th { background: var(--panel-2); }
+.man-pager { display: flex; justify-content: space-between; gap: .6em; margin-top: 2em; padding-top: 1em; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.man-pager .btn { max-width: 48%; white-space: normal; text-align: left; }
+.man-pager .btn:last-child { text-align: right; margin-left: auto; }
+@media (max-width: 900px) {
+  .manual { grid-template-columns: 1fr; }
+  .man-nav { position: static; max-height: none; overflow: visible; }
+  .man-nav #man-sel { display: block; width: 100%; }
+  .man-list { display: none; }
+  .man-body { padding: 1em; }
+  .man-body code { white-space: normal; }
+}
+.man-body { scroll-margin-top: calc(var(--topbar-h) + 12px); }
+.man-list button.active .badge { color: var(--accent-ink); border-color: currentColor; }
+@media (max-width: 760px) { .man-body { scroll-margin-top: 70px; } }

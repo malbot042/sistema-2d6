@@ -658,6 +658,7 @@ function renderInicio() {
           <button class="btn" data-scroll="aventuras">▶ Elegir aventura</button>
           <button class="btn ghost" data-goto="personajes">👥 Crear personajes</button>
           <button class="btn ghost" data-goto="reglas">📖 Reglas en 1 página</button>
+          <button class="btn ghost" data-manual="">📚 Manual y aventuras</button>
         </div>
         ${hasGame() ? `<div class="card continue">
           <span class="grow">Partida en curso: <b>${state.characters.length}</b> personajes · <b>${nBoards}</b> escenarios · <b>${state.clocks.length}</b> relojes</span>
@@ -677,7 +678,7 @@ function renderInicio() {
             <p>${esc(a.premise)}</p>
             <div class="faces-row">${a.pcs.map(pid => { const p = PREGENS.find(x => x.pid === pid); return `<img class="face" src="${portraitURL(p.portrait)}" title="${esc(p.name)} — ${esc(p.concept)}" alt="${esc(p.name)}">`; }).join('')}
               <small>vs.</small>${a.threats.map(t => `<img class="face" style="border-radius:22%" src="${portraitURL(t.portrait)}" title="${esc(t.name)}" alt="${esc(t.name)}">`).join('')}</div>
-            <div class="adv-foot"><small>${a.boards.length} mapas · ${a.clocks.length} relojes</small><button class="btn" data-adventure="${a.id}">Jugar esta aventura</button></div>
+            <div class="adv-foot"><small>${a.boards.length} mapas · ${a.clocks.length} relojes${a.manual ? ` · <button class="linklike" data-manual="${a.manual}">📖 Guía del DJ</button>` : ''}</small><button class="btn" data-adventure="${a.id}">Jugar esta aventura</button></div>
           </div>
         </article>`).join('')}
     </div>
@@ -1638,11 +1639,88 @@ function renderAmenazas() {
 
 /* ---------- Reglas ---------- */
 
+let manualQuery = '';       // búsqueda en el manual (no se persiste)
+
 function renderReglas() {
+  const manual = state.ui.rules === 'manual';
+  $('#tab-reglas').innerHTML = `
+    <div class="toolbar">
+      <h2>Reglas</h2>
+      <div class="seg rules-seg">
+        <button class="${manual ? '' : 'active'}" data-rules="quick">⚡ Hoja rápida</button>
+        <button class="${manual ? 'active' : ''}" data-rules="manual">📚 Manual y aventuras</button>
+      </div>
+    </div>
+    ${manual ? manualHTML() : quickRefHTML()}`;
+  if (manual) highlightManual();
+}
+
+/* ---------- Manual completo (manual.js se genera desde HOWTO.md) ---------- */
+
+const manualSection = () => MANUAL.find(m => m.id === state.ui.manual) || MANUAL[0];
+
+function manualHTML() {
+  const sec = manualSection();
+  const q = manualQuery.trim().toLowerCase();
+  const hits = m => (q ? m.text.split(q).length - 1 : 0);
+  const visible = q ? MANUAL.filter(hits) : MANUAL;
+  const groups = [...new Set(MANUAL.map(m => m.group))];
+  const i = MANUAL.indexOf(sec), prev = MANUAL[i - 1], next = MANUAL[i + 1];
+  return `<div class="manual">
+    <nav class="man-nav">
+      <input type="search" id="man-q" placeholder="🔍 Buscar: Impulso, Relojes, persecución…" value="${esc(manualQuery)}">
+      ${q ? `<small class="muted">${visible.length ? `${visible.length} secciones con «${esc(manualQuery)}»` : 'Sin resultados'}</small>` : ''}
+      <select id="man-sel" aria-label="Sección del manual">
+        ${groups.map(g => `<optgroup label="${esc(g)}">${MANUAL.filter(m => m.group === g).map(m => `<option value="${m.id}" ${m === sec ? 'selected' : ''}>${esc(m.title)}${q && hits(m) ? ` (${hits(m)})` : ''}</option>`).join('')}</optgroup>`).join('')}
+      </select>
+      <div class="man-list">
+        ${groups.map(g => {
+          const items = visible.filter(m => m.group === g);
+          return items.length ? `<div class="sec-title">${esc(g)}</div>${items.map(m => `<button class="${m === sec ? 'active' : ''}" data-man="${m.id}">${esc(m.title)}${q ? `<span class="badge">${hits(m)}</span>` : ''}</button>`).join('')}` : '';
+        }).join('')}
+      </div>
+    </nav>
+    <article class="card man-body" id="man-body">
+      <div class="sec-title">${esc(sec.group)}</div>
+      <h2>${esc(sec.title)}</h2>
+      ${sec.html}
+      <div class="man-pager">
+        ${prev ? `<button class="btn ghost" data-man="${prev.id}">← ${esc(prev.title)}</button>` : '<span></span>'}
+        ${next ? `<button class="btn ghost" data-man="${next.id}">${esc(next.title)} →</button>` : '<span></span>'}
+      </div>
+    </article>
+  </div>`;
+}
+
+/* Resalta la búsqueda dentro de la sección abierta. */
+function highlightManual() {
+  const q = manualQuery.trim();
+  const body = $('#man-body');
+  if (!q || !body) return;
+  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) if (re.test(walker.currentNode.nodeValue)) nodes.push(walker.currentNode);
+  nodes.forEach(n => {
+    const span = document.createElement('span');
+    span.innerHTML = esc(n.nodeValue).replace(new RegExp(re.source, 'gi'), m => `<mark>${m}</mark>`);
+    n.replaceWith(...span.childNodes);
+  });
+}
+
+function openManual(id) {
+  state.tab = 'reglas';
+  state.ui.rules = 'manual';
+  if (id) state.ui.manual = id;
+  commit();
+  window.scrollTo(0, 0);
+}
+
+function quickRefHTML() {
   const mods = [-2, -1, 0, 1, 2, 3, 4, 5, 6];
   const max = Math.max(...Object.values(SUMS));
-  $('#tab-reglas').innerHTML = `
-    <div class="toolbar"><h2>Hoja de referencia rápida</h2></div>
+  return `
+    <p class="muted">Lo esencial en una pantalla. El texto completo, con el manual y las aventuras, está en <button class="linklike" data-rules="manual">📚 Manual y aventuras</button>.</p>
     <div class="ref">
       <div class="card">
         <h3>Tirada base</h3>
@@ -1709,6 +1787,45 @@ function renderReglas() {
 /* =========================================================
    Eventos
    ========================================================= */
+
+function bindReglas() {
+  const tab = $('#tab-reglas');
+  tab.addEventListener('click', e => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.rules) { state.ui.rules = t.dataset.rules; commit(); }
+    else if (t.dataset.man) {
+      state.ui.manual = t.dataset.man;
+      commit();
+      $('#man-body')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+  tab.addEventListener('change', e => {
+    if (e.target.id !== 'man-sel') return;
+    state.ui.manual = e.target.value;
+    commit();
+  });
+  // La búsqueda filtra sin perder el foco del campo
+  let timer = null;
+  tab.addEventListener('input', e => {
+    if (e.target.id !== 'man-q') return;
+    manualQuery = e.target.value;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const q = manualQuery.trim().toLowerCase();
+      // Si la sección abierta no contiene lo buscado, salta a la primera que sí
+      if (q && !manualSection().text.includes(q)) {
+        const first = MANUAL.find(m => m.text.includes(q));
+        if (first) state.ui.manual = first.id;
+      }
+      const pos = e.target.selectionStart;
+      renderReglas();
+      const input = $('#man-q');
+      input.focus();
+      input.setSelectionRange(pos, pos);
+    }, 250);
+  });
+}
 
 function closePopovers(except) {
   ['#skin-pop', '#menu-pop'].forEach(s => { if (s !== except) $(s).hidden = true; });
@@ -1814,7 +1931,7 @@ function bind() {
       setClock(id, c.filled === v ? v - 1 : v);
       return commit();
     }
-    const t = e.target.closest('[data-clock-step],[data-goto],[data-scroll],[data-adventure],[data-scene],[data-open-map],[data-new-scene]');
+    const t = e.target.closest('[data-clock-step],[data-goto],[data-scroll],[data-adventure],[data-scene],[data-open-map],[data-new-scene],[data-manual]');
     if (!t) return;
     const d = t.dataset;
     if (d.clockStep) { advanceClock(d.id, Number(d.clockStep)); commit(); }
@@ -1824,6 +1941,7 @@ function bind() {
     else if (d.scene) addScene(d.scene);
     else if (d.openMap) openMapAsBoard(d.openMap);
     else if (d.newScene !== undefined) openSceneDialog(d.newScene || undefined);
+    else if (d.manual !== undefined) openManual(d.manual);
   });
 
   /* Mesa */
@@ -2102,4 +2220,5 @@ function bind() {
 }
 
 bind();
+bindReglas();
 render();
