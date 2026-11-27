@@ -71,6 +71,14 @@ let current = null;         // tirada en curso (no se persiste)
 let selectedToken = null;   // ficha seleccionada en el tablero
 let draft = null;           // personaje en edición
 let pendingFit = false;     // ajustar el zoom en el próximo render de la mesa
+let diceOpen = false;       // panel de dados desplegado en móvil/tableta
+
+/* En pantallas estrechas el panel de dados se abre por encima en lugar de ocupar columna. */
+const isCompact = () => matchMedia('(max-width: 1100px)').matches;
+function setDiceOpen(v) {
+  diceOpen = v;
+  renderChrome();
+}
 
 let saveTimer = null;
 function save() {
@@ -611,7 +619,11 @@ function renderChrome() {
   $$('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
   $$('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + state.tab));
   $('#layout').classList.toggle('no-dice', !state.ui.dice);
-  $('#btn-dice').classList.toggle('active', state.ui.dice);
+  const compact = isCompact();
+  document.body.classList.toggle('dice-open', compact && diceOpen);
+  $('#btn-dice').classList.toggle('active', compact ? diceOpen : state.ui.dice);
+  const actor = charById(state.roller.charId);
+  $('#fab-dice span').textContent = actor ? `Tirar · ${actor.name.split(' ')[0]}` : 'Tirar';
   if (!$('#skin-pop').hidden) renderSkinPop();
 }
 
@@ -771,6 +783,7 @@ function updateOdds() {
 const rollTotal = cur => cur.dice[0] + cur.dice[1] + cur.mod + (cur.impulsoSpent ? 2 : 0);
 
 function doRoll() {
+  if (isCompact() && !diceOpen) setDiceOpen(true);
   const r = state.roller;
   const c = charById(r.charId);
   const parts = [];
@@ -930,6 +943,7 @@ function renderMesa() {
     </div>
     <div class="mesa-grid">
       <div class="board-area">
+        ${selBarHTML(b)}
         <div class="board-wrap" id="board-wrap">
           <div class="board ${state.ui.names ? 'names' : ''}" id="board" style="width:${b.cols * cell}px;height:${b.rows * cell}px;${bg ? `background-image:url('${bg}');` : ''}">
             ${b.showGrid ? `<div class="grid" style="background-size:${cell}px ${cell}px"></div>` : ''}
@@ -957,6 +971,21 @@ function renderMesa() {
     save();
     renderMesa();
   }
+}
+
+/* Barra flotante con lo esencial de la ficha seleccionada, visible sin bajar al panel. */
+function selBarHTML(b) {
+  const t = b.tokens.find(x => x.id === selectedToken);
+  if (!t) return '';
+  const c = t.charId ? charById(t.charId) : null;
+  const face = c ? faceOf(c) : tokenFace(t);
+  return `<div class="sel-bar" style="--c:${esc(c ? c.color : t.color)}">
+    ${face ? `<img class="${t.piece ? 'piece-ico' : 'face'}" src="${face}" alt="">` : ''}
+    <span class="grow"><b>${esc(c ? c.name : t.label)}</b>${c ? `<small>Impulso ${c.impulso}/${c.impulsoMax} · Heridas ${c.heridas}/${c.heridasMax}</small>` : ''}</span>
+    ${c ? `<button class="btn tiny" data-tk="roll">🎲 Tirar</button>` : `<button class="btn ghost tiny" data-tk="rot" title="Girar 45°"><span class="glyph">↻</span></button>`}
+    <button class="btn ghost tiny" data-sel-more>Detalles</button>
+    <button class="icon-btn" data-tk="deselect" title="Deseleccionar">×</button>
+  </div>`;
 }
 
 function tokenHTML(t, cell) {
@@ -1136,7 +1165,14 @@ function onBoardPointerUp() {
 function fitZoom() {
   const wrap = $('#board-wrap'), b = activeBoard();
   if (!wrap) return;
-  const z = Math.min((wrap.clientWidth - 4) / (b.cols * CELL), (wrap.clientHeight - 4) / (b.rows * CELL));
+  const zW = (wrap.clientWidth - 4) / (b.cols * CELL);
+  let z;
+  if (isCompact()) {
+    // El marco se adapta a la altura del tablero: se ajusta al ancho sin pasar del 70 % de la pantalla
+    // y, en el móvil, sin bajar de un tamaño de ficha que se pueda tocar (el tablero se desplaza).
+    const zH = (innerHeight * 0.7) / (b.rows * CELL);
+    z = Math.min(zH, Math.max(zW, matchMedia('(max-width: 760px)').matches ? 0.6 : 0));
+  } else z = Math.min(zW, (wrap.clientHeight - 4) / (b.rows * CELL));
   state.zoom = clamp(Math.floor(z * 20) / 20, 0.3, 2.5);
 }
 
@@ -1708,7 +1744,28 @@ function bind() {
     closePopovers('#menu-pop');
     $('#menu-pop').hidden = !$('#menu-pop').hidden;
   });
-  $('#btn-dice').addEventListener('click', () => { state.ui.dice = !state.ui.dice; commit(); });
+  $('#btn-dice').addEventListener('click', () => {
+    if (isCompact()) return setDiceOpen(!diceOpen);
+    state.ui.dice = !state.ui.dice;
+    commit();
+  });
+  $('#fab-dice').addEventListener('click', () => setDiceOpen(true));
+  $('#dice-close').addEventListener('click', () => setDiceOpen(false));
+  $('#dice-backdrop').addEventListener('click', () => setDiceOpen(false));
+
+  /* Al girar o redimensionar la pantalla, el tablero vuelve a encajar */
+  let lastW = innerWidth, resizeTimer = null;
+  addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (innerWidth === lastW) return;
+      lastW = innerWidth;
+      if (!isCompact() && diceOpen) diceOpen = false;
+      renderChrome();
+      pendingFit = true;
+      if (state.tab === 'mesa') renderMesa();
+    }, 200);
+  });
 
   /* Tirador */
   $('#roller').addEventListener('input', e => {
@@ -1828,6 +1885,10 @@ function bind() {
       const tok = d.addUnit ? unitToken(kit, kit.units.find(u => u.id === d.addUnit), side) : propToken(kit.props.find(p => p.id === d.addProp));
       b.tokens.push({ ...tok, ...freeCell(b, null, tok.size) });
       selectedToken = tok.id;
+    } else if (d.selMore !== undefined) {
+      state.ui.drawer = 'fichas';
+      renderMesa();
+      return $('#tab-mesa .drawer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (d.selectToken) selectedToken = d.selectToken;
     else if (d.tkEstado && c) toggleEstado(c, d.tkEstado);
     else if (d.tk) {
@@ -2034,7 +2095,7 @@ function bind() {
 
   /* Atajo: «R» para tirar (si no se está escribiendo) */
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closePopovers();
+    if (e.key === 'Escape') { closePopovers(); if (diceOpen) setDiceOpen(false); }
     if (e.target.closest('input, textarea, select, dialog') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'r' || e.key === 'R') { e.preventDefault(); doRoll(); }
   });

@@ -19,12 +19,12 @@
       </span>
     </button>
     <nav class="tabs" id="tabs">
-      <button data-tab="inicio"><span class="ico">🏠</span><span class="lbl">Inicio</span></button>
-      <button data-tab="mesa"><span class="ico">🗺️</span><span class="lbl">Mesa</span></button>
-      <button data-tab="personajes"><span class="ico">👥</span><span class="lbl">Personajes</span></button>
-      <button data-tab="relojes"><span class="ico">⏱️</span><span class="lbl">Relojes</span></button>
-      <button data-tab="amenazas"><span class="ico">💀</span><span class="lbl">Amenazas</span></button>
-      <button data-tab="reglas"><span class="ico">📖</span><span class="lbl">Reglas</span></button>
+      <button data-tab="inicio" title="Inicio"><span class="ico">🏠</span><span class="lbl">Inicio</span></button>
+      <button data-tab="mesa" title="Mesa"><span class="ico">🗺️</span><span class="lbl">Mesa</span></button>
+      <button data-tab="personajes" title="Personajes"><span class="ico">👥</span><span class="lbl">Personajes</span></button>
+      <button data-tab="relojes" title="Relojes"><span class="ico">⏱️</span><span class="lbl">Relojes</span></button>
+      <button data-tab="amenazas" title="Amenazas"><span class="ico">💀</span><span class="lbl">Amenazas</span></button>
+      <button data-tab="reglas" title="Reglas"><span class="ico">📖</span><span class="lbl">Reglas</span></button>
     </nav>
     <div class="top-actions">
       <div class="pop-wrap">
@@ -52,7 +52,8 @@
       <div class="tab-panel" id="tab-amenazas"></div>
       <div class="tab-panel" id="tab-reglas"></div>
     </section>
-    <aside class="dice-panel">
+    <aside class="dice-panel" id="dice-panel" aria-label="Panel de dados">
+      <button class="icon-btn dice-close" id="dice-close" title="Cerrar el panel de dados">×</button>
       <div id="roller"></div>
       <div id="result"></div>
       <div class="log-wrap">
@@ -72,6 +73,8 @@
       <div class="choice-btns" id="choice-btns"></div>
     </form>
   </dialog>
+  <div class="dice-backdrop" id="dice-backdrop"></div>
+  <button class="fab-dice" id="fab-dice" title="Abrir el panel de dados (R)">🎲 <span>Tirar</span></button>
   <div id="toasts"></div>
 
   <script src="data.js"></script>
