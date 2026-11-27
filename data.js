@@ -215,10 +215,10 @@ const ADVENTURES = [
         portrait: P('#d9c4b0', 'capucha', '#111111', 'túnica', '#1e2230', ['venas de energía'], '#24163a', '#7df9ff', 'mueca'), color: '#b07cd8' },
     ],
     boards: [
-      { name: 'Archivo Sur', map: 'archivo', pcs: [[1, 2], [2, 2], [1, 3], [2, 3]], npcs: [[0, 11, 9]] },
-      { name: 'Persecución: calles', map: 'calles', pcs: [[1, 6], [2, 6]], npcs: [[0, 16, 6]] },
-      { name: 'Persecución: tejados', map: 'tejados', pcs: [[1, 2], [2, 2]] },
-      { name: 'Túneles de metro', map: 'tuneles', pcs: [[2, 1], [3, 1], [2, 2], [3, 2]], npcs: [[1, 15, 11]] },
+      { name: 'Archivo Sur', layout: 'archivo', pcs: [[1, 2], [2, 2], [1, 3], [2, 3]], npcs: [[0, 11, 9]] },
+      { name: 'Persecución: calles', layout: 'calles', pcs: [[1, 6], [2, 6]], npcs: [[0, 16, 6]] },
+      { name: 'Persecución: tejados', layout: 'tejados', pcs: [[1, 2], [2, 2]] },
+      { name: 'Túneles de metro', layout: 'tuneles', pcs: [[2, 1], [3, 1], [2, 2], [3, 2]], npcs: [[1, 15, 11]] },
     ],
   },
   {
@@ -239,8 +239,8 @@ const ADVENTURES = [
         portrait: P('#9fd8ff', 'rapado', '#9fd8ff', 'mono', '#0d2238', ['ojo cibernético'], '#06121f', '#ff3b3b', 'serio'), color: '#4fb3d9' },
     ],
     boards: [
-      { name: 'Módulo Sur', map: 'modulo', pcs: [[1, 6], [2, 6], [1, 7], [2, 7]], npcs: [[0, 17, 6]] },
-      { name: 'Hangar de lanzaderas', map: 'hangar', pcs: [[1, 11], [2, 11], [1, 12], [2, 12]], npcs: [[0, 17, 2]] },
+      { name: 'Módulo Sur', layout: 'modulo', pcs: [[1, 6], [2, 6], [1, 7], [2, 7]], npcs: [[0, 17, 6]] },
+      { name: 'Hangar de lanzaderas', layout: 'hangar', pcs: [[1, 11], [2, 11], [1, 12], [2, 12]], npcs: [[0, 17, 2]] },
     ],
   },
   {
@@ -261,29 +261,29 @@ const ADVENTURES = [
         portrait: P('#ddd5c2', 'rapado', '#b9b1a0', 'túnica', '#2b2620', ['venas de energía'], '#141210', '#7df9ff', 'serio'), color: '#d4d4d4' },
     ],
     boards: [
-      { name: 'Camino de las ruinas', map: 'bosque', pcs: [[1, 11], [2, 11], [1, 12], [2, 12]], npcs: [[0, 15, 3]] },
-      { name: 'Catacumbas', map: 'catacumbas', pcs: [[2, 2], [3, 2], [2, 3], [3, 3]], npcs: [[1, 10, 7]] },
+      { name: 'Camino de las ruinas', layout: 'bosque', pcs: [[1, 11], [2, 11], [1, 12], [2, 12]], npcs: [[0, 15, 3]] },
+      { name: 'Catacumbas', layout: 'catacumbas', pcs: [[2, 2], [3, 2], [2, 3], [3, 3]], npcs: [[1, 10, 7]] },
     ],
   },
 ];
 
 const SCENES = [
   {
-    id: 'chase', title: 'Persecución dividida', map: 'calles',
+    id: 'chase', title: 'Persecución dividida', layout: 'calles',
     desc: 'Dos frentes (calles y tejados) con Relojes de Ruta/Huida y Cerco/Acoso de 6 segmentos.',
     clocks: [['Ruta / Huida', 6, 'ruta', 'Llegáis a la meta.'], ['Cerco / Acoso', 6, 'amenaza', 'Os cortan el paso.']],
-    boards: [{ name: 'Frente: calles', map: 'calles' }, { name: 'Frente: tejados', map: 'tejados' }],
+    boards: [{ name: 'Frente: calles', layout: 'calles' }, { name: 'Frente: tejados', layout: 'tejados' }],
   },
   {
-    id: 'infiltracion', title: 'Infiltración', map: 'archivo',
+    id: 'infiltracion', title: 'Infiltración', layout: 'archivo',
     desc: 'Reloj de Alerta/Sospecha (4) contra Pista/Acceso (6), sin contar guardias ni segundos.',
     clocks: [['Alerta / Sospecha', 4, 'amenaza', 'Salta la alarma general.'], ['Pista / Acceso', 6, 'investigacion', 'Tenéis lo que vinisteis a buscar.']],
-    boards: [{ name: 'Infiltración', map: 'archivo' }],
+    boards: [{ name: 'Infiltración', layout: 'archivo' }],
   },
   {
-    id: 'asedio', title: 'Defensa de una posición', map: 'hangar',
+    id: 'asedio', title: 'Defensa de una posición', layout: 'hangar',
     desc: 'Aguantar hasta que llegue la extracción: Refuerzos (6) contra Brecha en la defensa (4).',
     clocks: [['Llega la extracción', 6, 'ruta', 'Podéis salir.'], ['Brecha en la defensa', 4, 'amenaza', 'Rompen la línea.']],
-    boards: [{ name: 'Defensa', map: 'hangar' }],
+    boards: [{ name: 'Defensa', layout: 'hangar' }],
   },
 ];

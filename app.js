@@ -2,7 +2,7 @@
 
 /* =========================================================
    Sistema Dinámico 2d6 — gestor de partidas
-   Depende de data.js, portraits.js y maps.js.
+   Depende de data.js, portraits.js, layouts.js, pieces.js y manual.js.
    Todo se guarda en localStorage; exportar/importar en JSON.
    ========================================================= */
 
@@ -24,7 +24,7 @@ const CELL = 48;
 
 /* ---------- Estado ---------- */
 
-const newBoard = name => ({ id: uid(), name, cols: 20, rows: 14, map: '', bg: '', terrain: '', seed: 1, showGrid: true, tokens: [] });
+const newBoard = name => ({ id: uid(), name, cols: 20, rows: 14, bg: '', tint: 'gris', showGrid: true, tokens: [] });
 const newClock = (name, segments = 4, type = 'amenaza', consequence = '') => ({ id: uid(), name, segments, filled: 0, type, consequence });
 
 function defaultState() {
@@ -54,7 +54,13 @@ function normalize(s) {
   if (s.tab === 'referencia') s.tab = 'reglas';
   if (s.tab === 'inicio') s.tab = 'aventuras';
   s.characters.forEach(c => { if (!c.portrait) c.portrait = randomPortrait(s.tono); });
-  s.boards.forEach(b => { b.map ??= ''; b.bg ??= ''; b.terrain ??= ''; b.seed ??= 1; });
+  s.boards.forEach(b => {
+    b.bg ??= '';
+    b.tint ??= 'gris';
+    // Los antiguos mapas dibujados se convierten en su plano de elementos editables
+    if (b.map && LAYOUTS[b.map] && !b.tokens.some(isFloor)) applyLayout(b, b.map, true);
+    delete b.map; delete b.terrain; delete b.seed;
+  });
   if (!s.boards.length) s.boards = d.boards;
   if (!s.boards.some(b => b.id === s.activeBoard)) s.activeBoard = s.boards[0].id;
   s.version = 2;
@@ -130,7 +136,17 @@ const activeBoard = () => boardById(state.activeBoard) || state.boards[0];
 const estadoName = key => TONOS[state.tono].estados[key] || key;
 const initials = name => (name || '?').replace(/[«»"]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 const faceOf = c => c.photo || portraitURL(c.portrait);
-const boardBG = b => b.bg || (b.terrain ? terrainURL(b.terrain, b.cols, b.rows, b.seed) : b.map ? mapURL(b.map) : '');
+const boardBG = b => b.bg || '';
+/* Miniatura de un tablero (o de un plano de ejemplo) a partir de sus suelos, caminos y objetos. */
+function boardThumb(b) {
+  if (b.bg) return b.bg;
+  return thumbURL({
+    cols: b.cols, rows: b.rows, tint: b.tint,
+    tiles: b.tokens.filter(isFloor).map(t => [t.tile, t.x, t.y, tW(t), tH(t)]),
+    dots: b.tokens.filter(t => !isFloor(t)).map(t => [t.x, t.y, t.size || 1]),
+  });
+}
+const layoutThumb = id => boardThumb(applyLayout(newBoard(''), id));
 const tokenFace = t => t.piece ? pieceURL(t.piece, t.color) : t.portrait ? portraitURL(t.portrait) : '';
 const isDown = c => c.heridas >= c.heridasMax;
 const skinById = id => SKINS.find(s => s.id === id) || SKINS[0];
@@ -323,10 +339,32 @@ function addWound(c, n = 1) {
 
 /* ---------- Tableros ---------- */
 
-/* ¿Cabe una ficha de lado «s» en (x, y) sin pisar a otra? */
+/* Ancho y alto de una ficha en casillas; los suelos y caminos («floor») van debajo de todo. */
+function tW(t) { return t.w || t.size || 1; }
+function tH(t) { return t.h || t.size || 1; }
+function isFloor(t) { return t.layer === 'floor'; }
+
+/* ¿Cabe una ficha de lado «s» en (x, y) sin pisar a otra? Los suelos no cuentan como ocupados. */
 function fits(b, x, y, s = 1) {
   if (x < 0 || y < 0 || x + s > b.cols || y + s > b.rows) return false;
-  return !b.tokens.some(t => x < t.x + (t.size || 1) && t.x < x + s && y < t.y + (t.size || 1) && t.y < y + s);
+  return !b.tokens.some(t => !isFloor(t) && x < t.x + tW(t) && t.x < x + s && y < t.y + tH(t) && t.y < y + s);
+}
+
+/* Añade al tablero los elementos de un plano de ejemplo (suelos, muros, muebles…). */
+function applyLayout(b, id, keepSize = false) {
+  const L = LAYOUTS[id];
+  if (!L) return b;
+  b.tint = L.tint;
+  if (!keepSize) { b.cols = Math.max(b.cols, 20); b.rows = Math.max(b.rows, 14); }
+  L.items.forEach(([eid, x, y, w, h, rot]) => {
+    const e = ELEMENTS.find(el => el.id === eid);
+    if (!e) return;
+    const tok = elementToken(e, 'n');
+    if (e.tile) { tok.w = w || e.w; tok.h = h || e.h; }
+    if (rot) tok.rot = rot;
+    b.tokens.push({ ...tok, x, y });
+  });
+  return b;
 }
 
 function freeCell(b, prefer, s = 1) {
@@ -355,7 +393,7 @@ function addCharToBoard(c, b) {
 }
 
 function isBlankBoard(b) {
-  return !b.tokens.length && !b.map && !b.bg && !b.terrain;
+  return !b.tokens.length && !b.bg;
 }
 
 /* ---------- Aventuras y escenas ---------- */
@@ -392,8 +430,7 @@ async function startAdventure(id) {
   state.threats.push(...threats);
 
   const boards = a.boards.map((bd, i) => {
-    const b = newBoard(bd.name);
-    b.map = bd.map;
+    const b = applyLayout(newBoard(bd.name), bd.layout);
     // El grupo empieza en el primer escenario; luego se mueve con «Traer al grupo».
     if (i === 0) (bd.pcs || []).forEach((pos, k) => chars[k] && b.tokens.push({ id: uid(), charId: chars[k].id, kind: 'pc', size: 1, ...freeCell(b, pos) }));
     (bd.npcs || []).forEach(([ti, x, y]) => threats[ti] && b.tokens.push(threatToken(threats[ti], b, [x, y])));
@@ -415,7 +452,7 @@ function addScene(id) {
   const sc = SCENES.find(x => x.id === id);
   const clocks = sc.clocks.map(([n, s, t, c]) => newClock(n, s, t, c));
   state.clocks.push(...clocks);
-  const boards = sc.boards.map(bd => Object.assign(newBoard(bd.name), { map: bd.map }));
+  const boards = sc.boards.map(bd => applyLayout(newBoard(bd.name), bd.layout));
   state.boards = state.boards.filter(b => !isBlankBoard(b)).concat(boards);
   state.activeBoard = boards[0].id;
   state.tab = 'mesa';
@@ -425,8 +462,8 @@ function addScene(id) {
   commit();
 }
 
-function openMapAsBoard(mapId) {
-  const b = Object.assign(newBoard(MAPS[mapId].name), { map: mapId });
+function openLayoutAsBoard(id) {
+  const b = applyLayout(newBoard(LAYOUTS[id].name), id);
   state.boards = state.boards.filter(x => !isBlankBoard(x)).concat(b);
   state.activeBoard = b.id;
   state.tab = 'mesa';
@@ -454,10 +491,9 @@ function newSceneDraft(kitId = kitForTono(state.tono)) {
   return {
     kit: kitId,
     name: kit.name,
-    terrain: kit.terrains[0],
+    tint: kit.tints[0],
     cols: kitId === 'naval' || kitId === 'espacio' ? 24 : 20,
     rows: kitId === 'naval' || kitId === 'espacio' ? 16 : 14,
-    seed: 1 + Math.floor(Math.random() * 99999),
     party: state.characters.length > 0,
     units: Object.fromEntries(kit.units.map(u => [u.id, { a: u.a || 0, b: u.b || 0 }])),
     props: Object.fromEntries(kit.props.map(p => [p.id, p.n || 0])),
@@ -481,7 +517,6 @@ function openSceneDialog(kitId) {
 function renderSceneDialog() {
   const d = sceneDraft, kit = KITS[d.kit];
   const num = (attrs, v) => `<input type="number" min="0" max="30" value="${v}" ${attrs}>`;
-  const terrains = [...kit.terrains, ...Object.keys(TERRAINS).filter(k => !kit.terrains.includes(k))];
   const total = Object.values(d.units).reduce((n, u) => n + u.a + u.b, 0) + Object.values(d.props).reduce((n, v) => n + v, 0);
   $('#scene-dialog').innerHTML = `<form class="stack" id="sb-form">
     <div class="row between"><h2 style="margin:0">Crear escena</h2><button type="button" class="icon-btn" data-close title="Cerrar">×</button></div>
@@ -491,10 +526,8 @@ function renderSceneDialog() {
     <div class="sb-grid">
       <div class="stack">
         <label>Nombre del escenario <input id="sb-name" value="${esc(d.name)}"></label>
-        <div class="sec-title">Terreno</div>
-        <div class="map-gallery small sb-terrains">${terrains.map(k => `<button type="button" class="map-thumb ${k === d.terrain ? 'active' : ''}" data-terrain="${k}"><img src="${terrainURL(k, 12, 8, d.seed)}" alt=""><span>${esc(TERRAINS[k].name)}</span></button>`).join('')}
-          <button type="button" class="map-thumb ${d.terrain === '' ? 'active' : ''}" data-terrain=""><span class="blank-thumb">∅</span><span>Sin terreno</span></button>
-        </div>
+        <div class="sec-title">Fondo</div>
+        <div class="tint-row">${Object.entries(TINTS).map(([k, [name, c]]) => `<button type="button" class="tint ${k === d.tint ? 'active' : ''}" data-tint="${k}" style="--t:${c}" title="${name}" aria-label="Fondo ${name}" aria-pressed="${k === d.tint}"><span></span>${name}</button>`).join('')}</div>
         <div class="sec-title">Tamaño del tablero <small>${d.cols}×${d.rows} casillas</small></div>
         <div class="row sb-size">
           <label>Columnas (N) <input type="number" id="sb-cols" min="4" max="80" value="${d.cols}"></label>
@@ -502,11 +535,9 @@ function renderSceneDialog() {
           <label>Filas (M) <input type="number" id="sb-rows" min="4" max="80" value="${d.rows}"></label>
         </div>
         <div class="chips">${[[12, 8], [16, 12], [20, 14], [24, 16], [30, 20], [40, 30]].map(([c, r]) => `<button type="button" class="chip ${d.cols === c && d.rows === r ? 'on good' : ''}" data-size="${c}x${r}">${c}×${r}</button>`).join('')}</div>
-        <div class="sb-preview" style="aspect-ratio:${d.cols}/${d.rows}">
-          ${d.terrain ? `<img src="${terrainURL(d.terrain, d.cols, d.rows, d.seed)}" alt="">` : ''}
+        <div class="sb-preview" style="aspect-ratio:${d.cols}/${d.rows};background-color:${tintColor(d.tint)}">
           <div class="grid" style="background-size:${100 / d.cols}% ${100 / d.rows}%"></div>
         </div>
-        <button type="button" class="btn ghost tiny" id="sb-reseed">🎲 Otra variante del terreno</button>
       </div>
       <div class="stack">
         <div class="sb-units">
@@ -550,7 +581,7 @@ function readSceneForm() {
 /* Coloca bandos enfrentados en los extremos del eje largo del tablero. */
 function buildScene(d) {
   const kit = KITS[d.kit];
-  const b = Object.assign(newBoard(d.name), { cols: d.cols, rows: d.rows, terrain: d.terrain, seed: d.seed });
+  const b = Object.assign(newBoard(d.name), { cols: d.cols, rows: d.rows, tint: d.tint });
   const horizontal = b.cols >= b.rows;
   const long = horizontal ? b.cols : b.rows;
   const band = Math.max(2, Math.round(long * 0.28));
@@ -617,9 +648,8 @@ function onSceneDialog(e) {
   readSceneForm();
   if (t.dataset.kit) {
     sceneDraft = newSceneDraft(t.dataset.kit);
-  } else if (t.dataset.terrain !== undefined) d.terrain = t.dataset.terrain;
+  } else if (t.dataset.tint) d.tint = t.dataset.tint;
   else if (t.dataset.size) [d.cols, d.rows] = t.dataset.size.split('x').map(Number);
-  else if (t.id === 'sb-reseed') d.seed = 1 + Math.floor(Math.random() * 99999);
   else return;
   renderSceneDialog();
 }
@@ -693,7 +723,7 @@ function renderAventuras() {
     <div class="adv-grid">
       ${tonoFirst(ADVENTURES).map(a => `
         <article class="card adv-card">
-          <div class="adv-maps ${a.boards.length === 2 ? 'two' : ''}">${a.boards.slice(0, 3).map(b => `<img src="${mapURL(b.map)}" alt="${esc(b.name)}" title="${esc(b.name)}">`).join('')}</div>
+          <div class="adv-maps ${a.boards.length === 2 ? 'two' : ''}">${a.boards.slice(0, 3).map(b => `<img src="${layoutThumb(b.layout)}" alt="${esc(b.name)}" title="${esc(b.name)}">`).join('')}</div>
           <div class="adv-body">
             <div class="row between"><span class="badge">${esc(TONOS[a.tono].label)}</span><small>${esc(a.length)}</small></div>
             <h3>${esc(a.title)}</h3>
@@ -709,7 +739,7 @@ function renderAventuras() {
     <div class="kit-grid">
       ${Object.entries(KITS).map(([id, k]) => `
         <button class="card kit-card" data-new-scene="${id}">
-          <div class="kit-cover" style="background-image:url('${terrainURL(k.terrains[0], 12, 6, 7)}')">
+          <div class="kit-cover" style="background-color:${tintColor(k.tints[0])}">
             ${k.units.slice(0, 4).map(u => `<img class="${u.piece ? 'piece-ico' : 'face'}" src="${unitSample(k, u)}" alt="">`).join('')}
           </div>
           <span class="kit-body"><b>${k.icon} ${esc(k.name)}</b><small>${esc(k.desc)}</small></span>
@@ -720,15 +750,15 @@ function renderAventuras() {
     <div class="adv-grid">
       ${SCENES.map(sc => `
         <article class="card adv-card">
-          <div class="adv-maps ${sc.boards.length > 1 ? '' : 'single'}" style="height:120px">${sc.boards.map(b => `<img src="${mapURL(b.map)}" alt="">`).join('')}</div>
+          <div class="adv-maps ${sc.boards.length > 1 ? '' : 'single'}" style="height:120px">${sc.boards.map(b => `<img src="${layoutThumb(b.layout)}" alt="">`).join('')}</div>
           <div class="adv-body"><h3>${esc(sc.title)}</h3><p>${esc(sc.desc)}</p>
             <div class="adv-foot"><small>${sc.clocks.length} relojes</small><button class="btn ghost" data-scene="${sc.id}">Añadir escena</button></div></div>
         </article>`).join('')}
     </div>
 
-    <div class="section-head"><h2>Galería de mapas</h2><small>Pulsa uno para abrirlo como escenario nuevo</small></div>
-    <div class="map-gallery">${tonoFirst(Object.entries(MAPS).map(([id, m]) => ({ id, ...m }))).map(m => `
-      <button class="map-thumb" data-open-map="${m.id}" title="Abrir como escenario"><img src="${mapURL(m.id)}" alt=""><span>${esc(m.name)}</span></button>`).join('')}
+    <div class="section-head"><h2>Planos de ejemplo</h2><small>Hechos con elementos: todo se puede mover, estirar o quitar</small></div>
+    <div class="map-gallery">${Object.entries(LAYOUTS).map(([id, L]) => `
+      <button class="map-thumb" data-open-layout="${id}" title="Abrir como escenario nuevo"><img src="${layoutThumb(id)}" alt=""><span>${esc(L.name)}</span></button>`).join('')}
     </div>`;
 }
 
@@ -965,7 +995,7 @@ function renderMesa() {
     </div>
     <div class="scene-bar">
       ${state.boards.map(x => `<button class="scene-tab ${x.id === b.id ? 'active' : ''}" data-board="${x.id}" title="${x.tokens.length} fichas">
-        ${boardBG(x) ? `<img src="${boardBG(x)}" alt="">` : ''}${esc(x.name)}</button>`).join('')}
+        <img src="${boardThumb(x)}" alt="">${esc(x.name)}</button>`).join('')}
       <select id="b-switch" aria-label="Escenario">${state.boards.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>🗺 ${esc(x.name)}</option>`).join('')}</select>
       <button class="btn ghost tiny" id="b-new" title="Crear una escena con terreno, tamaño y fichas">+ Escena</button>
       <button class="btn ghost tiny" id="b-blank" title="Añadir un tablero vacío">+ <span class="lbl">Tablero </span>vacío</button>
@@ -974,9 +1004,9 @@ function renderMesa() {
       <div class="board-area">
         ${selBarHTML(b)}
         <div class="board-wrap" id="board-wrap">
-          <div class="board ${state.ui.names ? 'names' : ''} ${bg ? '' : 'neutral'}" id="board" style="width:${b.cols * cell}px;height:${b.rows * cell}px;${bg ? `background-image:url('${bg}');` : ''}">
+          <div class="board ${state.ui.names ? 'names' : ''} ${bg ? '' : 'neutral'} ${!bg && ['pizarra', 'noche'].includes(b.tint) ? 'dark' : ''}" id="board" style="width:${b.cols * cell}px;height:${b.rows * cell}px;${bg ? `background-image:url('${bg}');` : `background-color:${tintColor(b.tint)};`}">
             ${b.showGrid ? `<div class="grid" style="background-size:${cell}px ${cell}px"></div>` : ''}
-            ${b.tokens.map(t => tokenHTML(t, cell)).join('')}
+            ${[...b.tokens].sort((p, q) => isFloor(q) - isFloor(p)).map(t => tokenHTML(t, cell)).join('')}
           </div>
         </div>
         <div class="zoom-ctl">
@@ -1013,13 +1043,20 @@ function selBarHTML(b) {
   return `<div class="sel-bar" style="--c:${esc(c ? c.color : t.color)}">
     ${face ? `<img class="${t.piece ? 'piece-ico' : 'face'}" src="${face}" alt="">` : ''}
     <span class="grow"><b>${esc(c ? c.name : t.label)}</b>${c ? `<small>Impulso ${c.impulso}/${c.impulsoMax} · Heridas ${c.heridas}/${c.heridasMax}</small>` : ''}</span>
-    ${c ? `<button class="btn tiny" data-tk="roll">🎲 Tirar</button>` : `<button class="btn ghost tiny" data-tk="rot" title="Girar 45°"><span class="glyph">↻</span></button>`}
+    ${c ? `<button class="btn tiny" data-tk="roll">🎲 Tirar</button>` : `<button class="btn ghost tiny" data-tk="rot" title="Girar">Girar</button>`}
     <button class="btn ghost tiny" data-sel-more>Detalles</button>
     <button class="icon-btn" data-tk="deselect" title="Deseleccionar">×</button>
   </div>`;
 }
 
 function tokenHTML(t, cell) {
+  if (t.tile) {
+    // Suelo o camino: rectángulo estirable, por debajo de las fichas
+    const sel = t.id === selectedToken;
+    return `<div class="token tile tile-${t.tile} ${tH(t) > tW(t) ? 'v' : 'h'} ${sel ? 'selected' : ''}" data-token="${t.id}" title="${esc(t.label)}"
+      style="left:${t.x * cell}px;top:${t.y * cell}px;width:${tW(t) * cell}px;height:${tH(t) * cell}px;--cell:${cell}px">
+      <span class="tk-name">${esc(t.label)} · ${tW(t)}×${tH(t)}</span>${sel ? '<span class="tk-resize" title="Arrastra para estirar"></span>' : ''}</div>`;
+  }
   const c = t.charId ? charById(t.charId) : null;
   if (t.charId && !c) return '';
   const name = c ? c.name : t.label;
@@ -1052,8 +1089,8 @@ function drawerFichas(b) {
       ${state.threats.length ? `<div class="face-add">${state.threats.map(th => `<button data-add-threat="${th.id}" title="Colocar: ${esc(th.name)}" aria-label="Colocar: ${esc(th.name)}" style="border-radius:22%">${th.portrait ? `<img class="face" style="border-radius:22%" src="${portraitURL(th.portrait)}" alt="">` : `<span class="dot" style="display:grid;place-items:center;width:40px;height:40px">💀</span>`}</button>`).join('')}</div>` : '<small>Las amenazas de la partida aparecen aquí.</small>'}
       <button class="btn ghost tiny" data-drawer="anadir">➕ Añadir elementos al tablero</button>
     </div>
-    ${b.tokens.length ? `<div class="card stack"><h3>En este escenario (${b.tokens.length})</h3><div class="token-list">
-      ${b.tokens.map(t => {
+    ${b.tokens.some(t => t.kind !== 'marker') ? `<div class="card stack"><h3>Personajes y PNJ aquí (${b.tokens.filter(t => t.kind !== 'marker').length})</h3><div class="token-list">
+      ${b.tokens.filter(t => t.kind !== 'marker').map(t => {
         const c = t.charId ? charById(t.charId) : null;
         const face = c ? faceOf(c) : tokenFace(t);
         return `<button data-select-token="${t.id}">${face ? `<img src="${face}" alt="">` : `<span class="dot" style="background:${esc(t.color)}"></span>`}${esc(c ? c.name : t.label)}</button>`;
@@ -1061,26 +1098,30 @@ function drawerFichas(b) {
 }
 
 let libQuery = '';          // búsqueda en la biblioteca (no se persiste)
-const SIDES = { a: ['Aliado', '#4f8fe0'], b: ['Enemigo', '#e05a4f'], n: ['Neutral', '#8d8a80'] };
 const libGenre = () => (GENRES.some(([g]) => g === state.ui.libGenre) || state.ui.libGenre === '' ? state.ui.libGenre
   : { noir: 'contemporaneo', scifi: 'futurista', fantasia: 'fantasia' }[state.tono]);
 
 const _elementFaces = new Map();
 /* Icono fijo para cada elemento de la biblioteca (los rostros se generan una vez). */
 function elementIcon(e, side) {
+  if (e.tile) return thumbURL({ cols: 3, rows: 2, tint: 'gris', tiles: [[e.tile, 0, 0, 3, 2]] });
   if (e.piece) return pieceURL(e.piece, elementHasSide(e) ? SIDES[side][1] : '#8d8a80');
-  if (!_elementFaces.has(e.id)) _elementFaces.set(e.id, portraitURL(unitPortrait({ tono: GENRE_TONO[e.g[0]] || state.tono }, e)));
+  if (!_elementFaces.has(e.id)) _elementFaces.set(e.id, portraitURL(unitPortrait({ tono: GENRE_TONO[e.g[0]] || 'noir' }, e)));
   return _elementFaces.get(e.id);
 }
 
 function elementToken(e, side) {
   const withSide = elementHasSide(e);
   const tok = {
-    id: uid(), label: e.name, size: e.size || 1, rot: 0,
-    kind: !withSide ? 'marker' : side === 'a' ? 'ally' : 'npc',
+    id: uid(), label: e.name, rot: 0,
+    kind: !withSide || side === 'n' ? 'marker' : side === 'a' ? 'ally' : 'npc',
     color: withSide ? SIDES[side][1] : '#8d8a80',
   };
-  if (e.piece) tok.piece = e.piece; else tok.portrait = unitPortrait({ tono: GENRE_TONO[e.g[0]] || state.tono }, e);
+  // Suelos y caminos: rectángulo estirable que va por debajo de las fichas
+  if (e.tile) return { ...tok, tile: e.tile, w: e.w, h: e.h, layer: 'floor' };
+  tok.size = e.size || 1;
+  if (e.piece) tok.piece = e.piece;
+  else tok.portrait = unitPortrait({ tono: GENRE_TONO[e.g[0]] || 'noir' }, e);
   return tok;
 }
 
@@ -1150,6 +1191,23 @@ function piecesCard() {
 }
 
 function tokenPanelHTML(t, b) {
+  if (t.tile) return `<div class="card stack" style="border-color:var(--accent)">
+    <div class="sel-head">
+      <img class="piece-ico" src="${thumbURL({ cols: 3, rows: 2, tiles: [[t.tile, 0, 0, 3, 2]] })}" alt="" style="border-radius:var(--radius)">
+      <div class="grow"><h3>${esc(t.label)}</h3><small>Suelo, camino o muro · va por debajo de las fichas</small></div>
+      <button class="icon-btn" data-tk="deselect" title="Cerrar">×</button>
+    </div>
+    <div class="row">
+      <label>Ancho <input type="number" id="tk-w" min="1" max="${b.cols}" value="${tW(t)}"></label>
+      <label>Alto <input type="number" id="tk-h" min="1" max="${b.rows}" value="${tH(t)}"></label>
+    </div>
+    <small class="muted">También puedes estirarlo con el tirador de la esquina.</small>
+    <div class="row">
+      <button class="btn ghost tiny" data-tk="rot" title="Girar 90°"><span class="glyph">↻</span> Girar</button>
+      <button class="btn ghost tiny" data-tk="dup">⧉ Duplicar</button>
+      <button class="btn ghost danger tiny" data-tk="remove">Quitar</button>
+    </div>
+  </div>`;
   const c = t.charId ? charById(t.charId) : null;
   const face = c ? faceOf(c) : tokenFace(t);
   return `<div class="card stack" style="border-color:var(--accent)">
@@ -1181,19 +1239,18 @@ function drawerEscenario(b) {
   return `
     <div class="card stack">
       <label>Nombre del escenario <input id="b-name" value="${esc(b.name)}"></label>
-      <div class="sec-title">Terreno <small>se adapta a ${b.cols}×${b.rows}</small></div>
-      <div class="map-gallery small">
-        ${Object.entries(TERRAINS).map(([id, tr]) => `<button class="map-thumb ${b.terrain === id && !b.bg ? 'active' : ''}" data-set-terrain="${id}" title="${esc(tr.name)}"><img src="${terrainURL(id, 10, 7, b.seed)}" alt=""><span>${esc(tr.name)}</span></button>`).join('')}
-      </div>
-      ${b.terrain ? `<button class="btn ghost tiny" id="b-reseed">🎲 Otra variante</button>` : ''}
-      <div class="sec-title">Mapas dibujados <small>20×14</small></div>
-      <div class="map-gallery small">
-        ${Object.entries(MAPS).map(([id, m]) => `<button class="map-thumb ${b.map === id && !b.bg && !b.terrain ? 'active' : ''}" data-set-map="${id}" title="${esc(m.name)}"><img src="${mapURL(id)}" alt=""><span>${esc(m.name)}</span></button>`).join('')}
-      </div>
+      <div class="sec-title">Fondo</div>
+      <div class="tint-row">${Object.entries(TINTS).map(([k, [name, c]]) => `<button class="tint ${k === b.tint && !b.bg ? 'active' : ''}" data-set-tint="${k}" style="--t:${c}" title="${name}" aria-label="Fondo ${name}" aria-pressed="${k === b.tint && !b.bg}"><span></span>${name}</button>`).join('')}</div>
       <div class="row">
-        <label class="btn ghost tiny">📷 Subir imagen propia<input type="file" id="b-bg" accept="image/*" hidden></label>
-        ${b.map || b.bg || b.terrain ? `<button class="btn ghost tiny" id="b-bg-clear">Sin mapa</button>` : ''}
+        <label class="btn ghost tiny">📷 Imagen de fondo propia<input type="file" id="b-bg" accept="image/*" hidden></label>
+        ${b.bg ? `<button class="btn ghost tiny" id="b-bg-clear">Quitar imagen</button>` : ''}
       </div>
+      <div class="sec-title">Planos de ejemplo <small>se añaden al tablero</small></div>
+      <div class="map-gallery small">
+        ${Object.entries(LAYOUTS).map(([id, L]) => `<button class="map-thumb" data-apply-layout="${id}" title="Añadir: ${esc(L.name)}"><img src="${layoutThumb(id)}" alt=""><span>${esc(L.name)}</span></button>`).join('')}
+      </div>
+      <small class="muted">Ríos, caminos, muros y suelos están en <button class="linklike" data-drawer="anadir">➕ Añadir</button>.</small>
+      ${b.tokens.length ? `<button class="btn ghost danger tiny" id="b-clear-items">Vaciar el tablero</button>` : ''}
     </div>
     <div class="card stack">
       <div class="sec-title">Tamaño del tablero (N×M)</div>
@@ -1225,7 +1282,8 @@ function onBoardPointerDown(e) {
   }
   e.preventDefault();
   tokEl.setPointerCapture(e.pointerId);
-  drag = { el: tokEl, id: tokEl.dataset.token, sx: e.clientX, sy: e.clientY, ox: tokEl.offsetLeft, oy: tokEl.offsetTop, moved: false };
+  drag = { el: tokEl, id: tokEl.dataset.token, sx: e.clientX, sy: e.clientY, ox: tokEl.offsetLeft, oy: tokEl.offsetTop, moved: false,
+    resize: !!e.target.closest('.tk-resize'), ow: tokEl.offsetWidth, oh: tokEl.offsetHeight };
 }
 function onBoardPointerMove(e) {
   if (!drag) return;
@@ -1233,6 +1291,13 @@ function onBoardPointerMove(e) {
   if (!drag.moved && Math.hypot(dx, dy) < 4) return;
   drag.moved = true;
   drag.el.classList.add('dragging');
+  if (drag.resize) {
+    // Estirar un suelo o camino: ajusta a casillas enteras mientras se arrastra
+    const cell = cellSize();
+    drag.el.style.width = Math.max(1, Math.round((drag.ow + dx) / cell)) * cell + 'px';
+    drag.el.style.height = Math.max(1, Math.round((drag.oh + dy) / cell)) * cell + 'px';
+    return;
+  }
   drag.el.style.left = drag.ox + dx + 'px';
   drag.el.style.top = drag.oy + dy + 'px';
 }
@@ -1241,10 +1306,15 @@ function onBoardPointerUp() {
   const b = activeBoard();
   const t = b.tokens.find(x => x.id === drag.id);
   if (t) {
-    if (drag.moved) {
-      const cell = cellSize(), s = t.size || 1;
-      t.x = clamp(Math.round((drag.el.offsetLeft - 4) / cell), 0, b.cols - s);
-      t.y = clamp(Math.round((drag.el.offsetTop - 4) / cell), 0, b.rows - s);
+    if (drag.moved && drag.resize) {
+      const cell = cellSize();
+      t.w = clamp(Math.round(drag.el.offsetWidth / cell), 1, b.cols - t.x);
+      t.h = clamp(Math.round(drag.el.offsetHeight / cell), 1, b.rows - t.y);
+      save();
+    } else if (drag.moved) {
+      const cell = cellSize(), pad = t.tile ? 0 : 4;
+      t.x = clamp(Math.round((drag.el.offsetLeft - pad) / cell), 0, b.cols - tW(t));
+      t.y = clamp(Math.round((drag.el.offsetTop - pad) / cell), 0, b.rows - tH(t));
       save();
     } else {
       selectedToken = selectedToken === t.id ? null : t.id;
@@ -2110,7 +2180,7 @@ function bind() {
       setClock(id, c.filled === v ? v - 1 : v);
       return commit();
     }
-    const t = e.target.closest('[data-clock-step],[data-goto],[data-scroll],[data-adventure],[data-scene],[data-open-map],[data-new-scene],[data-manual]');
+    const t = e.target.closest('[data-clock-step],[data-goto],[data-scroll],[data-adventure],[data-scene],[data-open-layout],[data-new-scene],[data-manual]');
     if (!t) return;
     const d = t.dataset;
     if (d.clockStep) { advanceClock(d.id, Number(d.clockStep)); commit(); }
@@ -2118,7 +2188,7 @@ function bind() {
     else if (d.scroll) $('#' + d.scroll)?.scrollIntoView({ behavior: 'smooth' });
     else if (d.adventure) startAdventure(d.adventure);
     else if (d.scene) addScene(d.scene);
-    else if (d.openMap) openMapAsBoard(d.openMap);
+    else if (d.openLayout) openLayoutAsBoard(d.openLayout);
     else if (d.newScene !== undefined) openSceneDialog(d.newScene || undefined);
     else if (d.manual !== undefined) openManual(d.manual);
   });
@@ -2158,10 +2228,20 @@ function bind() {
     else if (t.id === 'b-blank') {
       const nb = newBoard(`Escenario ${state.boards.length + 1}`);
       state.boards.push(nb); state.activeBoard = nb.id; state.ui.drawer = 'escenario'; pendingFit = true;
-    } else if (d.setMap) { b.map = d.setMap; b.bg = ''; b.terrain = ''; b.cols = 20; b.rows = 14; if (/^Escen/.test(b.name)) b.name = MAPS[d.setMap].name; pendingFit = true; }
-    else if (d.setTerrain) { b.terrain = d.setTerrain; b.map = ''; b.bg = ''; pendingFit = true; }
-    else if (t.id === 'b-reseed') b.seed = 1 + Math.floor(Math.random() * 99999);
-    else if (t.id === 'b-bg-clear') { b.map = ''; b.bg = ''; b.terrain = ''; }
+    } else if (d.setTint) { b.tint = d.setTint; b.bg = ''; }
+    else if (d.applyLayout) {
+      applyLayout(b, d.applyLayout);
+      if (/^Escen/.test(b.name)) b.name = LAYOUTS[d.applyLayout].name;
+      toast(`Plano añadido: ${LAYOUTS[d.applyLayout].name}. Todo se puede mover, estirar o quitar.`);
+    } else if (t.id === 'b-clear-items') {
+      confirmBox(`¿Quitar todos los elementos y fichas de «${b.name}»?`).then(ok => {
+        if (!ok) return;
+        b.tokens = [];
+        selectedToken = null;
+        commit();
+      });
+      return;
+    } else if (t.id === 'b-bg-clear') b.bg = '';
     else if (t.id === 'b-del') {
       confirmBox(`¿Borrar el escenario «${b.name}» y sus fichas?`).then(ok => {
         if (!ok) return;
@@ -2185,7 +2265,10 @@ function bind() {
     } else if (d.el) {
       const e = ELEMENTS.find(x => x.id === d.el);
       const tok = elementToken(e, SIDES[state.ui.side] ? state.ui.side : 'b');
-      b.tokens.push({ ...tok, ...freeCellCenter(b, tok.size) });
+      if (tok.tile) {
+        tok.w = Math.min(tok.w, b.cols); tok.h = Math.min(tok.h, b.rows);
+        b.tokens.push({ ...tok, x: Math.floor((b.cols - tok.w) / 2), y: Math.floor((b.rows - tok.h) / 2) });
+      } else b.tokens.push({ ...tok, ...freeCellCenter(b, tok.size) });
       selectedToken = tok.id;
       if (isCompact()) { sheetOpen = false; toast(`Añadido al tablero: ${e.name}.`); }
     } else if (d.libGenre !== undefined) state.ui.libGenre = d.libGenre;
@@ -2214,7 +2297,16 @@ function bind() {
       else if (a === 'roll' && c) { state.roller = { ...state.roller, charId: c.id, aspect: '', estados: [] }; save(); renderRoller(); doRoll(); }
       else if (a === 'reface' && tok) tok.portrait = randomPortrait(state.tono, tok.portrait?.species);
       else if (a === 'noface' && tok) tok.portrait = null;
-      else if (a === 'rot' && tok) tok.rot = ((tok.rot || 0) + 45) % 360;
+      else if (a === 'rot' && tok && tok.tile) {
+        [tok.w, tok.h] = [tH(tok), tW(tok)];
+        tok.x = clamp(tok.x, 0, b.cols - tW(tok));
+        tok.y = clamp(tok.y, 0, b.rows - tH(tok));
+      } else if (a === 'rot' && tok) tok.rot = ((tok.rot || 0) + 45) % 360;
+      else if (a === 'dup' && tok) {
+        const copy = { ...tok, id: uid(), x: clamp(tok.x + 1, 0, b.cols - tW(tok)), y: clamp(tok.y + 1, 0, b.rows - tH(tok)) };
+        b.tokens.push(copy);
+        selectedToken = copy.id;
+      }
     } else return;
     commit();
   });
@@ -2230,13 +2322,14 @@ function bind() {
     else if (t.id === 'b-bg' && t.files[0]) {
       readImage(t.files[0], 2000).then(({ url, w, h }) => {
         b.bg = url;
-        b.terrain = '';
         b.rows = clamp(Math.round(b.cols * h / w), 4, 80);
         toast(`Imagen cargada. Rejilla ajustada a ${b.cols}×${b.rows}.`);
         commit();
       }).catch(() => toast('No se pudo leer la imagen.', true));
       return;
     } else if (t.id === 'tk-size' && tok) tok.size = Number(t.value);
+    else if (t.id === 'tk-w' && tok) tok.w = clamp(Number(t.value) || 1, 1, b.cols - tok.x);
+    else if (t.id === 'tk-h' && tok) tok.h = clamp(Number(t.value) || 1, 1, b.rows - tok.y);
     else if (t.id === 'pz-kit') state.ui.kit = t.value;
     else if (t.id === 'pz-side') state.ui.side = t.value;
     else if (t.id === 'tk-edit-label' && tok) tok.label = t.value.trim() || tok.label;

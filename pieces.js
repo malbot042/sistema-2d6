@@ -119,6 +119,42 @@ Object.assign(PIECE_ART, {
   tesoro: () => [[34, 60], [52, 64], [68, 58], [44, 46], [60, 44], [52, 30]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="13" fill="#e8c14a" stroke="#9a7a1a" stroke-width="3"/><circle cx="${x}" cy="${y}" r="6" fill="none" stroke="#9a7a1a" stroke-width="2"/>`).join(''),
 });
 
+
+/* ---------- Mobiliario y objetos de distintas épocas ---------- */
+Object.assign(PIECE_ART, {
+  /* Medieval / fantasía */
+  banco: () => `<rect x="6" y="34" width="88" height="22" rx="3" fill="#9a6a3a" stroke="#4a2e14" stroke-width="3"/><rect x="6" y="62" width="88" height="8" rx="2" fill="#6b4220"/><path d="M14,34 L14,56 M86,34 L86,56" stroke="#4a2e14" stroke-width="3"/>`,
+  trono: () => `<rect x="20" y="10" width="60" height="22" rx="4" fill="#8a2a2a" stroke="#d4af37" stroke-width="3"/><rect x="24" y="30" width="52" height="50" rx="5" fill="#a3362a" stroke="#d4af37" stroke-width="3"/><rect x="12" y="30" width="12" height="46" rx="3" fill="#7a2a2a" stroke="#d4af37" stroke-width="2"/><rect x="76" y="30" width="12" height="46" rx="3" fill="#7a2a2a" stroke="#d4af37" stroke-width="2"/><path d="M38,10 L44,2 L50,10 L56,2 L62,10" fill="#d4af37"/>`,
+  chimenea: () => `<rect x="14" y="14" width="72" height="72" fill="#7d786f" stroke="#45433e" stroke-width="4"/><rect x="26" y="26" width="48" height="48" fill="#1d1a17"/><circle cx="50" cy="52" r="14" fill="#ff9a2e"/><circle cx="50" cy="54" r="7" fill="#fff3b0"/>`,
+  armero: () => `<rect x="8" y="36" width="84" height="28" fill="#6b4220" stroke="#3a2412" stroke-width="3"/>` + [20, 36, 52, 68, 84].map((x, i) => `<path d="M${x},18 L${x},82" stroke="${i % 2 ? '#c0c6cc' : '#8b939c'}" stroke-width="4" stroke-linecap="round"/><path d="M${x - 6},28 L${x + 6},28" stroke="#5a3a1c" stroke-width="4"/>`).join(''),
+  estandarte: c => `<circle cx="50" cy="16" r="6" fill="#d4af37"/><rect x="47" y="14" width="6" height="76" fill="#5a3a1c"/><path d="M53,22 L90,22 L80,40 L90,58 L53,58 Z" fill="${c}" stroke="${shade(c, -0.4)}" stroke-width="2"/>`,
+  yunque: () => `<path d="M14,36 L70,36 C82,36 92,42 92,48 L70,48 L66,58 L74,72 L26,72 L34,58 L30,48 L14,48 Z" fill="#4d555e" stroke="#1d2126" stroke-width="3"/><rect x="24" y="72" width="52" height="12" fill="#6b4220"/>`,
+  caballo: c => `<ellipse cx="50" cy="58" rx="16" ry="28" fill="#8a5a2b" stroke="#4a2e14" stroke-width="3"/><ellipse cx="50" cy="20" rx="8" ry="14" fill="#8a5a2b" stroke="#4a2e14" stroke-width="3"/><path d="M50,8 L50,34" stroke="#3a2412" stroke-width="4"/><rect x="38" y="48" width="24" height="16" rx="3" fill="${c}"/><path d="M50,86 L50,96" stroke="#3a2412" stroke-width="5" stroke-linecap="round"/>`,
+  sarcofago: () => `<path d="M30,6 L70,6 L80,30 L74,94 L26,94 L20,30 Z" fill="#8b8478" stroke="#4a463f" stroke-width="3"/><path d="M38,16 L62,16 L68,32 L64,84 L36,84 L32,32 Z" fill="#a39d90"/><circle cx="50" cy="30" r="7" fill="#8b8478"/><path d="M50,40 L50,74 M40,52 L60,52" stroke="#6b665c" stroke-width="3"/>`,
+  candelabro: () => `<circle cx="50" cy="50" r="30" fill="url(#cg)"/><defs><radialGradient id="cg"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".7"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="12" fill="#5a4a2a" stroke="#d4af37" stroke-width="3"/>` + [[50, 30], [33, 60], [67, 60]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#efe6d0"/><circle cx="${x}" cy="${y}" r="3" fill="#ffb347"/>`).join(''),
+  estatua: () => `<rect x="18" y="18" width="64" height="64" fill="#8b8478" stroke="#4a463f" stroke-width="3"/><circle cx="50" cy="44" r="14" fill="#b5ae9f" stroke="#6b665c" stroke-width="2"/><path d="M30,74 C32,58 68,58 70,74 Z" fill="#b5ae9f" stroke="#6b665c" stroke-width="2"/>`,
+  mesa_alquimia: () => `<rect x="8" y="24" width="84" height="52" rx="4" fill="#6b4220" stroke="#3a2412" stroke-width="3"/><circle cx="26" cy="44" r="9" fill="#4ad97b" stroke="#1d5a33" stroke-width="2"/><circle cx="46" cy="58" r="7" fill="#b98cff" stroke="#4a2a80" stroke-width="2"/><rect x="60" y="34" width="22" height="16" fill="#efe6d0" stroke="#8c7a5a"/><circle cx="74" cy="64" r="6" fill="#ff7a1f"/>`,
+  espejo: () => `<ellipse cx="50" cy="50" rx="30" ry="40" fill="#d4af37"/><ellipse cx="50" cy="50" rx="23" ry="33" fill="#b9d6e8"/><path d="M38,30 L52,22 M36,44 L58,30" stroke="#fff" stroke-width="3" opacity=".7"/>`,
+  /* Contemporáneo */
+  escritorio: () => `<rect x="6" y="22" width="88" height="56" rx="3" fill="#7a5a3a" stroke="#3a2412" stroke-width="3"/><rect x="34" y="28" width="32" height="20" rx="2" fill="#1d2126" stroke="#5cc8ff" stroke-width="2"/><rect x="30" y="54" width="40" height="10" rx="2" fill="#56606b"/><circle cx="80" cy="64" r="5" fill="#efe6d0"/>`,
+  silla_oficina: () => `<circle cx="50" cy="50" r="38" fill="none" stroke="#2f3237" stroke-width="5" stroke-dasharray="6 18"/><rect x="26" y="30" width="48" height="46" rx="12" fill="#2f3237" stroke="#111" stroke-width="3"/><rect x="24" y="18" width="52" height="16" rx="6" fill="#1d1d1d"/>`,
+  nevera: () => `<rect x="20" y="10" width="60" height="80" rx="6" fill="#e6edf2" stroke="#8b939c" stroke-width="3"/><path d="M20,38 L80,38" stroke="#8b939c" stroke-width="3"/><rect x="70" y="18" width="4" height="14" fill="#8b939c"/><rect x="70" y="46" width="4" height="22" fill="#8b939c"/>`,
+  tele: () => `<rect x="6" y="40" width="88" height="14" rx="3" fill="#1d1d1d"/><rect x="36" y="54" width="28" height="22" rx="3" fill="#56606b"/><path d="M10,40 L90,40" stroke="#5cc8ff" stroke-width="2"/>`,
+  lampara: () => `<circle cx="50" cy="50" r="40" fill="url(#lg)"/><defs><radialGradient id="lg"><stop offset="0" stop-color="#fff3b0" stop-opacity=".8"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="16" fill="#efe6d0" stroke="#c9a15b" stroke-width="3"/>`,
+  planta: () => `<circle cx="50" cy="50" r="18" fill="#8a4a33" stroke="#4a2e14" stroke-width="3"/>` + [0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="50" cy="26" rx="9" ry="20" fill="#4f8a3a" transform="rotate(${a} 50 50)"/>`).join('') + `<circle cx="50" cy="50" r="8" fill="#3f7a33"/>`,
+  papelera: () => `<circle cx="50" cy="50" r="26" fill="#56606b" stroke="#2f353c" stroke-width="4"/><circle cx="50" cy="50" r="18" fill="#2f353c"/><path d="M40,46 L58,54 M44,58 L56,42" stroke="#c9c2b0" stroke-width="3"/>`,
+  antena: () => `<circle cx="50" cy="50" r="10" fill="#56606b" stroke="#1d2126" stroke-width="3"/><path d="M50,50 L50,8 M50,50 L14,80 M50,50 L86,80" stroke="#8b939c" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="8" r="5" fill="#ff3b3b"/>`,
+  mesa_billar: () => `<rect x="6" y="20" width="88" height="60" rx="6" fill="#5a3a1c"/><rect x="14" y="28" width="72" height="44" fill="#2f7a3f"/>` + [[14, 28], [50, 28], [86, 28], [14, 72], [50, 72], [86, 72]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#111"/>`).join('') + `<circle cx="40" cy="50" r="4" fill="#fff"/><circle cx="62" cy="46" r="4" fill="#a3281b"/>`,
+  /* Futurista */
+  consola: () => `<path d="M10,70 L20,30 L80,30 L90,70 Z" fill="#3d454e" stroke="#1d2126" stroke-width="3"/><rect x="26" y="36" width="48" height="14" rx="2" fill="#0e2a33" stroke="#5cc8ff" stroke-width="2"/>` + [30, 42, 54, 66].map((x, i) => `<rect x="${x}" y="56" width="8" height="6" fill="${['#39ff7a', '#ffd23f', '#ff3b3b', '#5cc8ff'][i]}"/>`).join(''),
+  criogenia: () => `<rect x="24" y="6" width="52" height="88" rx="24" fill="#a9b3bd" stroke="#3d454e" stroke-width="3"/><rect x="32" y="16" width="36" height="62" rx="16" fill="#9fd3ef" opacity=".85"/><path d="M40,30 L60,30 M38,46 L62,46 M40,62 L60,62" stroke="#e8f6ff" stroke-width="2"/><circle cx="50" cy="86" r="3" fill="#39ff7a"/>`,
+  silla_mando: c => `<rect x="24" y="30" width="52" height="46" rx="10" fill="${c}" stroke="#1d2126" stroke-width="3"/><rect x="22" y="14" width="56" height="18" rx="8" fill="#3d454e"/><rect x="10" y="40" width="14" height="30" rx="4" fill="#56606b"/><rect x="76" y="40" width="14" height="30" rx="4" fill="#56606b"/><circle cx="17" cy="48" r="3" fill="#39ff7a"/><circle cx="83" cy="48" r="3" fill="#ff3b3b"/>`,
+  mesa_holo: () => `<circle cx="50" cy="50" r="40" fill="#3d454e" stroke="#1d2126" stroke-width="3"/><circle cx="50" cy="50" r="30" fill="rgba(92,200,255,.25)" stroke="#5cc8ff" stroke-width="2"/><path d="M50,26 L70,62 L30,62 Z" fill="none" stroke="#7df9ff" stroke-width="2"/><circle cx="50" cy="50" r="5" fill="#ffffff"/>`,
+  contenedor: c => `<rect x="8" y="14" width="84" height="72" rx="3" fill="${c}" stroke="rgba(0,0,0,.55)" stroke-width="3"/>` + [22, 36, 50, 64, 78].map(x => `<path d="M${x},18 L${x},82" stroke="rgba(0,0,0,.3)" stroke-width="3"/>`).join(''),
+  reactor: () => `<circle cx="50" cy="50" r="40" fill="#2f353c" stroke="#111" stroke-width="3"/><circle cx="50" cy="50" r="28" fill="none" stroke="#ffd23f" stroke-width="6" stroke-dasharray="10 6"/><circle cx="50" cy="50" r="14" fill="#7df9ff"/><circle cx="50" cy="50" r="6" fill="#fff"/>`,
+  silla_red: () => `<rect x="26" y="26" width="48" height="56" rx="10" fill="#3d454e" stroke="#111" stroke-width="3"/><rect x="28" y="12" width="44" height="18" rx="8" fill="#2f353c"/><path d="M50,12 C50,0 80,4 90,14 M50,12 C50,0 20,4 10,14" fill="none" stroke="#39ff7a" stroke-width="3"/><circle cx="50" cy="20" r="4" fill="#39ff7a"/>`,
+});
+
 const PIECE_NAMES = {
   galeon: 'Galeón', bergantin: 'Bergantín', bote: 'Bote', kraken: 'Kraken', isla: 'Isla', arrecife: 'Arrecife', barril: 'Barril',
   caza: 'Caza estelar', fragata: 'Fragata', crucero: 'Crucero', estacion: 'Estación', asteroide: 'Asteroide', mina: 'Mina espacial', dron: 'Dron',
@@ -131,6 +167,11 @@ const PIECE_NAMES = {
   libro: 'Grimorio', caldero: 'Caldero', nodo: 'Nodo de datos', firewall: 'Cortafuegos', programa: 'Programa', salida: 'Salida',
   codigo: 'Lluvia de código', glitch: 'Fallo (glitch)', objetivo: 'Objetivo', peligro: 'Peligro', pista: 'Pista', trampa: 'Trampa',
   niebla: 'Niebla', fuego: 'Fuego', llave: 'Llave', tesoro: 'Tesoro',
+  banco: 'Banco', trono: 'Trono', chimenea: 'Chimenea', armero: 'Armero', estandarte: 'Estandarte', yunque: 'Yunque', caballo: 'Caballo',
+  sarcofago: 'Sarcófago', candelabro: 'Candelabro', estatua: 'Estatua', mesa_alquimia: 'Mesa de alquimia', espejo: 'Espejo mágico',
+  escritorio: 'Escritorio', silla_oficina: 'Silla de oficina', nevera: 'Nevera', tele: 'Televisor', lampara: 'Lámpara', planta: 'Planta',
+  papelera: 'Papelera', antena: 'Antena', mesa_billar: 'Mesa de billar', consola: 'Consola', criogenia: 'Cápsula criogénica',
+  silla_mando: 'Silla de mando', mesa_holo: 'Mesa holográfica', contenedor: 'Contenedor', reactor: 'Reactor', silla_red: 'Silla de conexión',
 };
 
 const _pieceCache = new Map();
@@ -145,7 +186,7 @@ function pieceURL(id, color = '#e57373') {
 const KITS = {
   fantasia: {
     name: 'Fantasía', icon: '🧝', tono: 'fantasia', desc: 'Elfos, enanos, orcos, goblins y dragones.',
-    terrains: ['pradera', 'bosque', 'mazmorra', 'desierto'],
+    tints: ['hierba', 'piedra', 'arena', 'gris'],
     sides: ['La Alianza', 'La Horda'],
     units: [
       { id: 'elfo', name: 'Elfo', species: 'elfo', a: 2 },
@@ -161,7 +202,7 @@ const KITS = {
   },
   espacio: {
     name: 'Batalla espacial', icon: '🚀', tono: 'scifi', desc: 'Cazas, fragatas, cruceros y asteroides.',
-    terrains: ['espacio', 'nebulosa'],
+    tints: ['noche', 'pizarra'],
     sides: ['Flota aliada', 'Flota enemiga'],
     units: [
       { id: 'caza', name: 'Caza estelar', piece: 'caza', a: 3, b: 4 },
@@ -176,7 +217,7 @@ const KITS = {
   },
   naval: {
     name: 'Batalla naval', icon: '⛵', tono: 'fantasia', desc: 'Galeones, bergantines, piratas y el kraken.',
-    terrains: ['mar', 'costa'],
+    tints: ['agua', 'arena'],
     sides: ['Armada real', 'Piratas'],
     units: [
       { id: 'galeon', name: 'Galeón', piece: 'galeon', size: 3, a: 1, b: 1 },
@@ -190,7 +231,7 @@ const KITS = {
   },
   ciudad: {
     name: 'Calles noir', icon: '🕵️', tono: 'noir', desc: 'Agentes, mafiosos, mutantes y coches.',
-    terrains: ['asfalto', 'callejon'],
+    tints: ['pizarra', 'gris'],
     sides: ['Los vuestros', 'La banda'],
     units: [
       { id: 'agente', name: 'Agente', species: 'humano', look: { outfit: ['gabardina', 'traje'] }, a: 2 },
@@ -225,12 +266,37 @@ const GENRES = [
 const GENRE_TONO = { fantasia: 'fantasia', magia: 'fantasia', futurista: 'scifi', contemporaneo: 'noir', ciber: 'scifi' };
 
 const ELEMENT_CATS = [
-  ['personajes', 'Personajes'], ['criaturas', 'Criaturas'], ['vehiculos', 'Vehículos'], ['estructuras', 'Estructuras'],
+  ['suelos', 'Suelos y zonas'], ['caminos', 'Caminos, ríos y muros'], ['personajes', 'Personajes'], ['criaturas', 'Criaturas'], ['vehiculos', 'Vehículos'], ['estructuras', 'Estructuras'],
   ['mobiliario', 'Mobiliario'], ['naturaleza', 'Naturaleza'], ['tecnologia', 'Tecnología'], ['magia', 'Magia'],
   ['ciber', 'Ciberespacio'], ['marcadores', 'Marcadores'],
 ];
 
 const ELEMENTS = [
+  /* Suelos y zonas (se estiran a cualquier tamaño) */
+  { id: 'suelo-madera', cat: 'suelos', g: '*', tile: 'madera', w: 4, h: 3 },
+  { id: 'suelo-baldosa', cat: 'suelos', g: ['contemporaneo', 'futurista'], tile: 'baldosa', w: 4, h: 3 },
+  { id: 'suelo-losas', cat: 'suelos', g: ['fantasia', 'magia'], tile: 'losas', w: 4, h: 3 },
+  { id: 'suelo-metal', cat: 'suelos', g: ['futurista', 'ciber'], tile: 'metal', w: 4, h: 3 },
+  { id: 'suelo-alfombra', cat: 'suelos', g: '*', tile: 'alfombra', w: 3, h: 2 },
+  { id: 'suelo-hierba', cat: 'suelos', g: '*', tile: 'hierba', w: 4, h: 3 },
+  { id: 'suelo-arena', cat: 'suelos', g: '*', tile: 'arena', w: 4, h: 3 },
+  { id: 'suelo-nieve', cat: 'suelos', g: '*', tile: 'nieve', w: 4, h: 3 },
+  { id: 'suelo-agua', cat: 'suelos', g: '*', tile: 'lago', w: 4, h: 3 },
+  { id: 'suelo-lava', cat: 'suelos', g: ['fantasia', 'magia'], tile: 'lava', w: 3, h: 2 },
+  { id: 'suelo-asfalto', cat: 'suelos', g: ['contemporaneo', 'futurista'], tile: 'asfalto', w: 4, h: 3 },
+  { id: 'suelo-tejado', cat: 'suelos', g: ['contemporaneo', 'fantasia'], tile: 'tejado', w: 4, h: 3 },
+  { id: 'suelo-datos', cat: 'suelos', g: ['ciber'], tile: 'datos', w: 4, h: 3 },
+  /* Caminos, ríos y muros (tiras) */
+  { id: 'rio', cat: 'caminos', g: '*', tile: 'rio', w: 10, h: 2 },
+  { id: 'sendero', cat: 'caminos', g: ['fantasia', 'magia', 'contemporaneo'], tile: 'sendero', w: 10, h: 1 },
+  { id: 'carretera', cat: 'caminos', g: ['contemporaneo', 'futurista'], tile: 'carretera', w: 12, h: 3 },
+  { id: 'via', cat: 'caminos', g: ['contemporaneo', 'futurista'], tile: 'via', w: 12, h: 2 },
+  { id: 'puente', cat: 'caminos', g: '*', tile: 'puente', w: 2, h: 1 },
+  { id: 'muro-piedra', cat: 'caminos', g: ['fantasia', 'magia'], tile: 'muro_piedra', w: 6, h: 1 },
+  { id: 'muro-ladrillo', cat: 'caminos', g: ['contemporaneo'], tile: 'muro_ladrillo', w: 6, h: 1 },
+  { id: 'pared-metal', cat: 'caminos', g: ['futurista', 'ciber'], tile: 'pared_metal', w: 6, h: 1 },
+  { id: 'valla', cat: 'caminos', g: '*', tile: 'valla', w: 6, h: 1 },
+  { id: 'muro-codigo', cat: 'caminos', g: ['ciber'], tile: 'muro_codigo', w: 6, h: 1 },
   /* Personajes (rostro generado) */
   { id: 'elfo', cat: 'personajes', g: ['fantasia', 'magia'], name: 'Elfo', species: 'elfo' },
   { id: 'enano', cat: 'personajes', g: ['fantasia'], name: 'Enano', species: 'enano' },
@@ -254,6 +320,7 @@ const ELEMENTS = [
   { id: 'agente', cat: 'personajes', g: ['ciber'], name: 'Agente', species: 'humano', look: { hair: ['corto'], outfit: ['traje'], outfitColor: ['#26262b'], acc: ['gafas'], mood: ['serio'] } },
   { id: 'rebelde', cat: 'personajes', g: ['ciber'], name: 'Rebelde', species: 'humano', look: { hair: ['rapado', 'corto'], outfit: ['gabardina'], outfitColor: ['#26262b', '#2f3237'], acc: ['gafas'] } },
   /* Criaturas */
+  { id: 'caballo', cat: 'criaturas', g: ['fantasia', 'contemporaneo'], piece: 'caballo' },
   { id: 'dragon', cat: 'criaturas', g: ['fantasia', 'magia'], piece: 'dragon', size: 3 },
   { id: 'kraken', cat: 'criaturas', g: ['fantasia'], piece: 'kraken', size: 3 },
   /* Vehículos */
@@ -276,6 +343,27 @@ const ELEMENTS = [
   { id: 'barricada', cat: 'estructuras', g: ['contemporaneo', 'futurista'], piece: 'barricada' },
   { id: 'estacion', cat: 'estructuras', g: ['futurista'], piece: 'estacion', size: 3 },
   /* Mobiliario */
+  { id: 'banco', cat: 'mobiliario', g: '*', piece: 'banco' },
+  { id: 'trono', cat: 'mobiliario', g: ['fantasia', 'magia'], piece: 'trono' },
+  { id: 'chimenea', cat: 'mobiliario', g: ['fantasia', 'magia', 'contemporaneo'], piece: 'chimenea' },
+  { id: 'armero', cat: 'mobiliario', g: ['fantasia'], piece: 'armero' },
+  { id: 'estandarte', cat: 'mobiliario', g: ['fantasia'], piece: 'estandarte' },
+  { id: 'yunque', cat: 'mobiliario', g: ['fantasia'], piece: 'yunque' },
+  { id: 'sarcofago', cat: 'mobiliario', g: ['fantasia', 'magia'], piece: 'sarcofago' },
+  { id: 'candelabro', cat: 'mobiliario', g: ['fantasia', 'magia'], piece: 'candelabro' },
+  { id: 'estatua', cat: 'mobiliario', g: ['fantasia', 'magia', 'contemporaneo'], piece: 'estatua' },
+  { id: 'escritorio', cat: 'mobiliario', g: ['contemporaneo', 'futurista', 'ciber'], piece: 'escritorio' },
+  { id: 'silla-oficina', cat: 'mobiliario', g: ['contemporaneo', 'ciber'], piece: 'silla_oficina' },
+  { id: 'nevera', cat: 'mobiliario', g: ['contemporaneo'], piece: 'nevera' },
+  { id: 'tele', cat: 'mobiliario', g: ['contemporaneo'], piece: 'tele' },
+  { id: 'lampara', cat: 'mobiliario', g: ['contemporaneo', 'futurista'], piece: 'lampara' },
+  { id: 'planta', cat: 'mobiliario', g: ['contemporaneo', 'futurista'], piece: 'planta' },
+  { id: 'papelera', cat: 'mobiliario', g: ['contemporaneo'], piece: 'papelera' },
+  { id: 'mesa-billar', cat: 'mobiliario', g: ['contemporaneo'], piece: 'mesa_billar', size: 2 },
+  { id: 'silla-mando', cat: 'mobiliario', g: ['futurista'], piece: 'silla_mando' },
+  { id: 'mesa-holo', cat: 'mobiliario', g: ['futurista', 'ciber'], piece: 'mesa_holo' },
+  { id: 'criogenia', cat: 'mobiliario', g: ['futurista'], piece: 'criogenia' },
+  { id: 'contenedor', cat: 'mobiliario', g: ['futurista', 'contemporaneo'], piece: 'contenedor' },
   { id: 'mesa', cat: 'mobiliario', g: '*', piece: 'mesa' },
   { id: 'silla', cat: 'mobiliario', g: '*', piece: 'silla' },
   { id: 'cama', cat: 'mobiliario', g: '*', piece: 'cama' },
@@ -294,7 +382,13 @@ const ELEMENTS = [
   { id: 'asteroide', cat: 'naturaleza', g: ['futurista'], piece: 'asteroide' },
   { id: 'isla', cat: 'naturaleza', g: ['fantasia'], piece: 'isla', size: 3 },
   { id: 'arrecife', cat: 'naturaleza', g: ['fantasia'], piece: 'arrecife', size: 2 },
+  { id: 'mesa-alquimia', cat: 'magia', g: ['magia', 'fantasia'], piece: 'mesa_alquimia' },
+  { id: 'espejo', cat: 'magia', g: ['magia'], piece: 'espejo' },
   /* Tecnología */
+  { id: 'consola', cat: 'tecnologia', g: ['futurista', 'ciber'], piece: 'consola' },
+  { id: 'reactor', cat: 'tecnologia', g: ['futurista'], piece: 'reactor' },
+  { id: 'antena', cat: 'tecnologia', g: ['contemporaneo', 'futurista', 'ciber'], piece: 'antena' },
+  { id: 'silla-red', cat: 'ciber', g: ['ciber'], piece: 'silla_red' },
   { id: 'terminal', cat: 'tecnologia', g: ['futurista', 'contemporaneo', 'ciber'], piece: 'terminal' },
   { id: 'servidor', cat: 'tecnologia', g: ['futurista', 'contemporaneo', 'ciber'], piece: 'servidor' },
   { id: 'camara', cat: 'tecnologia', g: ['futurista', 'contemporaneo', 'ciber'], piece: 'camara' },
@@ -326,8 +420,11 @@ const ELEMENTS = [
   { id: 'tesoro', cat: 'marcadores', g: '*', piece: 'tesoro' },
   { id: 'fuego', cat: 'marcadores', g: '*', piece: 'fuego' },
   { id: 'niebla', cat: 'marcadores', g: '*', piece: 'niebla', size: 2 },
-].map(e => ({ ...e, name: e.name || PIECE_NAMES[e.piece] }));
+].map(e => ({ ...e, name: e.name || (e.tile ? TILE_STYLES[e.tile].name : PIECE_NAMES[e.piece]) }));
 
 /* Personajes y criaturas tienen bando; el resto son objetos del escenario. */
-const elementHasSide = e => e.cat === 'personajes' || e.cat === 'criaturas' || e.cat === 'vehiculos' || ['torreta', 'mech', 'programa'].includes(e.id);
+/* Colores de bando (aliado, enemigo, neutral). */
+const SIDES = { a: ['Aliado', '#4f8fe0'], b: ['Enemigo', '#e05a4f'], n: ['Neutral', '#8d8a80'] };
+
+const elementHasSide = e => e.cat === 'personajes' || e.cat === 'criaturas' || e.cat === 'vehiculos' || ['torreta', 'mech', 'programa', 'estandarte', 'silla-mando', 'contenedor'].includes(e.id);
 const elementInGenre = (e, g) => !g || e.g === '*' || e.g.includes(g);

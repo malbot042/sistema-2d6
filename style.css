@@ -1021,3 +1021,66 @@ body[data-tab="mesa"] { overflow: hidden; }
 .lib-item img { width: 40px; height: 40px; }
 .lib-item span { overflow-wrap: anywhere; }
 .drawer details summary { cursor: pointer; }
+
+/* =========================================================
+   Suelos, caminos y muros (rectángulos estirables)
+   Los dibujos usan --cell para escalar con el tablero.
+   ========================================================= */
+.token.tile {
+  border: 0; border-radius: 0; box-shadow: none; cursor: grab;
+  display: block; transition: none; font-size: 11px;
+}
+.token.tile.selected { outline: 2px dashed var(--accent); outline-offset: 0; z-index: 2; }
+.token.tile .tk-name { top: 4px; left: 4px; transform: none; margin: 0; }
+.tk-resize {
+  position: absolute; right: -7px; bottom: -7px; width: 18px; height: 18px; border-radius: 4px; cursor: nwse-resize;
+  background: var(--accent); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.6); touch-action: none;
+}
+@media (pointer: coarse) { .tk-resize { width: 26px; height: 26px; right: -11px; bottom: -11px; } }
+
+.board .tile-madera { --tc: #8a6a45; background: repeating-linear-gradient(90deg, #8a6a45 0 calc(var(--cell) * .48), #775a39 calc(var(--cell) * .48) calc(var(--cell) * .5)); }
+.board .tile-baldosa { --tc: #b9b4aa; background: #b9b4aa; background-image: linear-gradient(90deg, rgba(0,0,0,.12) 1px, transparent 1px), linear-gradient(rgba(0,0,0,.12) 1px, transparent 1px); background-size: calc(var(--cell) / 2) calc(var(--cell) / 2); }
+.board .tile-losas { --tc: #7d786f; background: #7d786f; background-image: linear-gradient(90deg, rgba(0,0,0,.25) 2px, transparent 2px), linear-gradient(rgba(0,0,0,.25) 2px, transparent 2px); background-size: var(--cell) var(--cell); }
+.board .tile-metal { --tc: #6c757e; background: #6c757e; background-image: linear-gradient(45deg, rgba(255,255,255,.07) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.07) 75%); background-size: calc(var(--cell) / 3) calc(var(--cell) / 3); box-shadow: inset 0 0 0 2px rgba(0,0,0,.25); }
+.board .tile-hierba { --tc: #6f8f4e; background: #6f8f4e; background-image: radial-gradient(rgba(255,255,255,.12) 15%, transparent 16%); background-size: calc(var(--cell) / 3) calc(var(--cell) / 3); }
+.board .tile-arena { --tc: #d2bf8e; background: #d2bf8e; background-image: radial-gradient(rgba(120,90,40,.2) 12%, transparent 13%); background-size: calc(var(--cell) / 4) calc(var(--cell) / 4); }
+.board .tile-lago, .board .tile-rio { --tc: #3d7fb0; background: #3d7fb0; background-image: repeating-linear-gradient(-20deg, rgba(220,240,255,.22) 0 2px, transparent 2px calc(var(--cell) / 2.5)); border-radius: calc(var(--cell) / 3); }
+.board .tile-rio { border-radius: calc(var(--cell) / 4); box-shadow: inset 0 0 0 3px rgba(160,210,240,.45); }
+.board .tile-lava { --tc: #d2541e; background: #d2541e; background-image: radial-gradient(#ffd23f 10%, transparent 40%); background-size: calc(var(--cell) / 1.5) calc(var(--cell) / 1.5); border-radius: calc(var(--cell) / 4); }
+.board .tile-alfombra { --tc: #7a2a2a; background: #7a2a2a; box-shadow: inset 0 0 0 calc(var(--cell) / 8) #a3362a, inset 0 0 0 calc(var(--cell) / 6) #d4af37; }
+.board .tile-nieve { --tc: #e6edf2; background: #e6edf2; background-image: radial-gradient(#ffffff 15%, transparent 16%); background-size: calc(var(--cell) / 3) calc(var(--cell) / 3); }
+.board .tile-asfalto { --tc: #3a3c40; background: #3a3c40; }
+.board .tile-tejado { --tc: #4a4640; background: #4a4640; background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0 2px, transparent 2px calc(var(--cell) / 3)); box-shadow: inset 0 0 0 2px rgba(0,0,0,.35); }
+.board .tile-datos { --tc: #062012; background: #062012; background-image: linear-gradient(90deg, rgba(57,255,122,.35) 1px, transparent 1px), linear-gradient(rgba(57,255,122,.35) 1px, transparent 1px); background-size: calc(var(--cell) / 2) calc(var(--cell) / 2); }
+.board .tile-sendero { --tc: #a08560; background: #a08560; background-image: radial-gradient(rgba(70,50,30,.3) 14%, transparent 15%); background-size: calc(var(--cell) / 3) calc(var(--cell) / 3); border-radius: calc(var(--cell) / 3); }
+.board .tile-carretera { --tc: #2f3135; background: #2f3135; }
+.board .tile-carretera.h { background-image: repeating-linear-gradient(90deg, #d9c35a 0 calc(var(--cell) / 2), transparent calc(var(--cell) / 2) var(--cell)); background-size: 100% 4px; background-position: 0 50%; background-repeat: no-repeat; }
+.board .tile-carretera.v { background-image: repeating-linear-gradient(0deg, #d9c35a 0 calc(var(--cell) / 2), transparent calc(var(--cell) / 2) var(--cell)); background-size: 4px 100%; background-position: 50% 0; background-repeat: no-repeat; }
+.board .tile-muro_piedra { --tc: #5f5a51; background: #5f5a51; background-image: linear-gradient(90deg, rgba(0,0,0,.35) 2px, transparent 2px), linear-gradient(rgba(0,0,0,.35) 2px, transparent 2px); background-size: calc(var(--cell) / 1.5) calc(var(--cell) / 2); box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.board .tile-muro_ladrillo { --tc: #8a4a33; background: #8a4a33; background-image: linear-gradient(90deg, rgba(255,230,200,.35) 1px, transparent 1px), linear-gradient(rgba(255,230,200,.35) 1px, transparent 1px); background-size: calc(var(--cell) / 2) calc(var(--cell) / 4); box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.board .tile-pared_metal { --tc: #4d555e; background: #4d555e; background-image: linear-gradient(90deg, rgba(255,255,255,.12) 2px, transparent 2px); background-size: calc(var(--cell) / 2) 100%; box-shadow: 0 2px 6px rgba(0,0,0,.5), inset 0 0 0 2px #2f353c; }
+.board .tile-valla { --tc: #8a6a45; background: transparent; }
+.board .tile-valla.h { background-image: linear-gradient(#8a6a45, #8a6a45), repeating-linear-gradient(90deg, #6b4220 0 6px, transparent 6px calc(var(--cell) / 2)); background-size: 100% 4px, 100% 100%; background-position: 0 50%, 0 0; background-repeat: no-repeat; }
+.board .tile-valla.v { background-image: linear-gradient(#8a6a45, #8a6a45), repeating-linear-gradient(0deg, #6b4220 0 6px, transparent 6px calc(var(--cell) / 2)); background-size: 4px 100%, 100% 100%; background-position: 50% 0, 0 0; background-repeat: no-repeat; }
+.board .tile-via { --tc: #5a5148; background: #5a5148; }
+.board .tile-via.h { background-image: linear-gradient(transparent 22%, #9aa3ad 22% 30%, transparent 30% 70%, #9aa3ad 70% 78%, transparent 78%), repeating-linear-gradient(90deg, #6b4220 0 6px, transparent 6px calc(var(--cell) / 2)); }
+.board .tile-via.v { background-image: linear-gradient(90deg, transparent 22%, #9aa3ad 22% 30%, transparent 30% 70%, #9aa3ad 70% 78%, transparent 78%), repeating-linear-gradient(0deg, #6b4220 0 6px, transparent 6px calc(var(--cell) / 2)); }
+.board .tile-puente { --tc: #9a6a3a; background: #9a6a3a; box-shadow: 0 3px 6px rgba(0,0,0,.5), inset 0 0 0 3px #5a3a1c; }
+.board .tile-puente.h { background-image: repeating-linear-gradient(90deg, rgba(0,0,0,.3) 0 2px, transparent 2px calc(var(--cell) / 4)); }
+.board .tile-puente.v { background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.3) 0 2px, transparent 2px calc(var(--cell) / 4)); }
+.board .tile-muro_codigo { --tc: #0b3d1c; background: #0b3d1c; background-image: repeating-linear-gradient(90deg, #39ff7a 0 2px, transparent 2px calc(var(--cell) / 4)); box-shadow: 0 0 8px #39ff7a; }
+
+/* Muestras de color de fondo */
+.tint-row { display: flex; flex-wrap: wrap; gap: .35em; }
+.tint {
+  display: inline-flex; align-items: center; gap: .35em; font: inherit; font-size: .8em; cursor: pointer;
+  padding: .3em .55em .3em .3em; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+}
+.tint span { width: 1.3em; height: 1.3em; border-radius: 50%; background: var(--t); border: 1px solid rgba(0,0,0,.4); }
+.tint.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.board.neutral { background-image: radial-gradient(rgba(255,255,255,.14), rgba(0,0,0,.08)); }
+.board.neutral.dark .grid {
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,.13) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,.13) 1px, transparent 1px);
+}
