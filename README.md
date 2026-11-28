@@ -4,9 +4,9 @@ Web para dirigir y jugar partidas con el **Sistema Dinámico 2d6**, un juego de 
 
 🎲 **Jugar ahora:** [malbot042.github.io/sistema-2d6](https://malbot042.github.io/sistema-2d6/)
 
-📖 **Reglas, manual y aventuras completas:** dentro de la web, en **Reglas → 📚 Manual y aventuras**, o aquí en [HOWTO.md](HOWTO.md).
+📖 **Reglas, manual y aventuras completas:** dentro de la web, en **Reglas → 📚 Manual y aventuras**, o aquí en [docs/manual.md](docs/manual.md).
 
-🗺 **Guía para crear mapas:** [mapas.md](mapas.md) · 🧭 **Cómo funciona la interfaz, sección a sección:** [ui.md](ui.md)
+🗺 **Guía para crear mapas:** [docs/mapas.md](docs/mapas.md) · 🧭 **Cómo funciona la interfaz, sección a sección:** [docs/ui.md](docs/ui.md)
 
 ## Cómo usarla
 
@@ -35,7 +35,7 @@ La partida se guarda sola en el navegador de quien la abre. Para pasarla a otro 
 - **Reglas**: hoja rápida de una página y el manual completo con buscador (reglas, módulos 1–5, apéndices, aventuras y pregenerados).
 - **Seis estilos visuales** agrupados por ambientación: Expediente, Neón mutante, Puente holográfico, Terminal, Pergamino y Grimorio.
 
-Cada pantalla tiene su dirección (`#mapa`, `#mapa/<escenario>`, `#dados`, `#personajes`, `#relojes`, `#amenazas`, `#reglas/manual/<sección>`…), así que se puede enlazar y el botón **atrás** del navegador funciona; la lista completa está en [ui.md](ui.md#direcciones-de-cada-pantalla).
+Cada pantalla tiene su dirección (`#mapa`, `#mapa/<escenario>`, `#dados`, `#personajes`, `#relojes`, `#amenazas`, `#reglas/manual/<sección>`…), así que se puede enlazar y el botón **atrás** del navegador funciona; la lista completa está en [docs/ui.md](docs/ui.md#direcciones-de-cada-pantalla).
 
 Atajos: **R** tira los dados y **Esc** cierra los menús. En la mesa: rueda o **+ − 0** para el zoom, **M** regla, **Supr** quita, **Ctrl+D** duplica, **Ctrl+C / Ctrl+V** copia y pega, **Ctrl+Z / Ctrl+Y** deshace y rehace, **Ctrl+A** selecciona todo, **Q / E** giran, **[ ]** cambian el orden, las flechas mueven lo seleccionado, **B** construir, **N** niebla, **H** ocultar a los jugadores y **1–9** colocan un elemento reciente.
 
@@ -50,13 +50,14 @@ Atajos: **R** tira los dados y **Esc** cierra los menús. En la mesa: rueda o **
 | `js/portraits.js` | Rostros ilustrados en SVG |
 | `js/layouts.js` | Fondos, suelos y muros estirables, planos de ejemplo y conjuntos |
 | `js/pieces.js` | Piezas vistas desde arriba, kits de escena y la biblioteca de elementos |
-| `js/manual.js` | Manual completo para la web, **generado** desde `HOWTO.md` |
+| `js/manual.js` | Manual completo para la web, **generado** desde `docs/manual.md` |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Uso sin conexión y aplicación instalable (`sw.js` va en la raíz para controlar toda la web) |
 | `fonts/` | Tipografías incluidas (licencias en `fonts/LICENCIAS.md`) |
 | `style.css`, `themes/` | Estilo base y los seis temas |
 | `tools/build-manual.py` | Regenera `js/manual.js`: `uv run --with markdown-it-py python tools/build-manual.py` |
-| `tools/screenshots.mjs`, `docs/img/` | Capturas de las guías: `node tools/screenshots.mjs` las regenera (Node 22+ y Chromium) |
+| `docs/` | Documentación: manual del juego (`manual.md`), guía de mapas (`mapas.md`), interfaz (`ui.md`) y sus capturas (`img/`) |
+| `tools/screenshots.mjs` | Capturas de las guías: `node tools/screenshots.mjs` las regenera (Node 22+ y Chromium) |
 
-Si editas `HOWTO.md`, vuelve a generar `js/manual.js` con el comando de la tabla para que la web muestre los cambios.
+Si editas `docs/manual.md`, vuelve a generar `js/manual.js` con el comando de la tabla para que la web muestre los cambios.
 
 Al publicar cambios, sube el número `?v=` de los `<link>` y `<script>` de `index.html` para que los navegadores (sobre todo en el móvil) no mezclen archivos nuevos con otros viejos guardados en caché. Ese mismo número renueva la copia sin conexión (`sw.js` se registra con él); si añades un archivo nuevo a la web, añádelo también a la lista de `sw.js`.

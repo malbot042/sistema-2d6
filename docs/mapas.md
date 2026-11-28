@@ -23,11 +23,11 @@ Guía práctica del editor de mapas de la **Mesa**. Para el resto de la interfaz
 
 ## La pantalla del mapa
 
-![La Mesa con un mapa generado, la franja de herramientas y la biblioteca](docs/img/mapa-pantalla.webp)
+![La Mesa con un mapa generado, la franja de herramientas y la biblioteca](img/mapa-pantalla.webp)
 
 **Franja sobre el mapa**
 
-![Franja de herramientas sobre el mapa](docs/img/mapa-franja.webp)
+![Franja de herramientas sobre el mapa](img/mapa-franja.webp)
 
 Nunca tapa el tablero. A la izquierda están las herramientas:
 
@@ -60,7 +60,7 @@ A la derecha está el **zoom**.
 
 En el móvil, ese panel se abre desde la fila de botones inferior y la franja ocupa dos filas.
 
-<p><img src="docs/img/movil-mesa.webp" alt="La Mesa en el móvil" width="280"> <img src="docs/img/movil-biblioteca.webp" alt="La biblioteca en el móvil" width="280"></p>
+<p><img src="img/movil-mesa.webp" alt="La Mesa en el móvil" width="280"> <img src="img/movil-biblioteca.webp" alt="La biblioteca en el móvil" width="280"></p>
 
 ---
 
@@ -86,7 +86,7 @@ Cada pestaña de la barra de escenarios es un mapa distinto. **+ Tablero vacío*
 
 Pulsa **🔨** (o la tecla **B**). En el centro de la franja aparece la barra de construir, con las herramientas, el **material de suelo**, el **material de pared** y **Hecho**.
 
-![Arrastrando una sala nueva: la vista previa muestra sus medidas en metros](docs/img/mapa-construir.webp)
+![Arrastrando una sala nueva: la vista previa muestra sus medidas en metros](img/mapa-construir.webp)
 
 | Herramienta | Tecla | Cómo se usa |
 |---|---|---|
@@ -116,7 +116,7 @@ Con la Sala o la Pared activas, **toca una pared** para abrir una puerta. La par
 
 ## Colocar elementos
 
-<img src="docs/img/mapa-biblioteca.webp" alt="La biblioteca con conjuntos" width="300" align="right">
+<img src="img/mapa-biblioteca.webp" alt="La biblioteca con conjuntos" width="300" align="right">
 
 **➕ Añadir** es la biblioteca. Arriba están los filtros de **género** (Todos, Fantasía, Magia, Futurista, Contemporáneo, Ciberespacio), el **buscador**, que busca en todos los géneros, y el **bando** (Aliado, Enemigo, Neutral), que da color a personajes y vehículos.
 
@@ -152,7 +152,7 @@ Con la Sala o la Pared activas, **toca una pared** para abrir una puerta. La par
 
 El **botón derecho** (o **mantener pulsado** en táctil) abre el menú completo:
 
-![Menú contextual de una ficha](docs/img/mapa-menu.webp)
+![Menú contextual de una ficha](img/mapa-menu.webp)
 
 | Opción | Detalle |
 |---|---|
@@ -179,7 +179,7 @@ Las **etiquetas de texto** (Marcadores → *Texto / etiqueta*) sirven para nombr
 - Con el ratón: **Mayús + arrastrar** o **Mayús + clic**.
 - **Ctrl+A** selecciona todo lo que no está bloqueado.
 
-![Una sala entera seleccionada con «Todo el grupo»](docs/img/mapa-varias.webp)
+![Una sala entera seleccionada con «Todo el grupo»](img/mapa-varias.webp)
 
 **Con varias seleccionadas**
 - Se ven en la franja como «N elementos».
@@ -211,7 +211,7 @@ Al colocar un conjunto, sus piezas quedan seleccionadas y agrupadas, listas para
 
 **Mapa dibujado como fondo** (*🗺 Mapa → 📷 Imagen de fondo propia*)
 
-![Imagen propia con la rejilla de la Mesa ajustada a su cuadrícula](docs/img/mapa-fondo.webp)
+![Imagen propia con la rejilla de la Mesa ajustada a su cuadrícula](img/mapa-fondo.webp)
 
 1. Al subirla, las filas se ajustan a la proporción de la imagen.
 2. Si el mapa ya trae cuadrícula, ve a **Ajustar la rejilla a la imagen** y pon tantas **Columnas** como casillas tenga de ancho. **↕ Filas según la imagen** recalcula las filas sin deformarla.
@@ -225,7 +225,7 @@ Al colocar un conjunto, sus piezas quedan seleccionadas y agrupadas, listas para
 ## Medidas, escala y altura
 
 - **Escala** (*🗺 Mapa → Escala*): metros por casilla. Por defecto, 1,5 m. El panel indica cuánto mide el tablero entero.
-![La regla mide en metros y casillas, con el radio de alcance](docs/img/mapa-regla.webp)
+![La regla mide en metros y casillas, con el radio de alcance](img/mapa-regla.webp)
 
 - **📏 Regla** (tecla **M**): arrastra para medir. Muestra la distancia en metros, las casillas y un círculo con el radio, útil para áreas y alcances.
   - Si empiezas o terminas sobre una pieza, mide desde su centro y suma la diferencia de **altura**.
@@ -249,7 +249,7 @@ Usa el menú contextual o la tecla **H**.
 
 **🌫 Niebla de guerra** (botón 🌫 o tecla **N**)
 
-![Niebla vista por el DJ: lo tapado queda velado](docs/img/mapa-niebla-dj.webp)
+![Niebla vista por el DJ: lo tapado queda velado](img/mapa-niebla-dj.webp)
 
 La primera vez se activa en ese escenario y **todo queda tapado** para los jugadores. Tú lo ves con un velo.
 
@@ -270,7 +270,7 @@ La primera vez se activa en ese escenario y **todo queda tapado** para los jugad
 
 **📺 Vista de jugadores**, en la barra de escenarios o en *🗺 Mapa → Jugadores*, abre **otra ventana** solo con el mapa. Llévala a la tele, al proyector o a una segunda pantalla.
 
-![La misma cripta en la vista de jugadores: solo se ve lo revelado](docs/img/mapa-vista-jugadores.webp)
+![La misma cripta en la vista de jugadores: solo se ve lo revelado](img/mapa-vista-jugadores.webp)
 
 **Qué muestra**
 - El escenario activo del DJ. Si cambias de escena, cambia sola.
@@ -288,7 +288,7 @@ La primera vez se activa en ese escenario y **todo queda tapado** para los jugad
 
 ## Guardar, compartir e imprimir
 
-<img src="docs/img/mapa-panel.webp" alt="Panel Mapa: fondo, planos, generador" width="300" align="right">
+<img src="img/mapa-panel.webp" alt="Panel Mapa: fondo, planos, generador" width="300" align="right">
 
 Todo se guarda solo en el navegador. Desde **🗺 Mapa → Guardar y compartir**:
 

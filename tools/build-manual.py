@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genera js/manual.js a partir de HOWTO.md para que la web muestre el manual
+"""Genera js/manual.js a partir de docs/manual.md para que la web muestre el manual
 completo sin servidor (también abriendo index.html desde el disco).
 
 Uso:  uv run --with markdown-it-py python tools/build-manual.py
@@ -13,7 +13,7 @@ from markdown_it import MarkdownIt
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Identificador, grupo y título corto de cada bloque de HOWTO.md (separados por «---»), en orden.
+# Identificador, grupo y título corto de cada bloque de docs/manual.md (separados por «---»), en orden.
 SECTIONS = [
     ("resumen", "Reglas", "Resumen y hoja de personaje"),
     ("huecos", "Reglas", "Huecos y ambigüedades"),
@@ -35,7 +35,7 @@ SECTIONS = [
 
 
 def to_html(md):
-    # CommonMark, como GitHub, para que la web y HOWTO.md se vean igual
+    # CommonMark, como GitHub, para que la web y docs/manual.md se vean igual
     html_out = MarkdownIt("commonmark").enable("table").render(md)
     # Los títulos del documento bajan a h3–h5 dentro de la web
     html_out = re.sub(r"<(/?)h([1-6])>", lambda m: f"<{m.group(1)}h{min(5, max(3, int(m.group(2)) + 1))}>", html_out)
@@ -43,11 +43,11 @@ def to_html(md):
 
 
 def main():
-    md = (ROOT / "HOWTO.md").read_text(encoding="utf-8")
+    md = (ROOT / "docs" / "manual.md").read_text(encoding="utf-8")
     chunks = [c.strip() for c in re.split(r"^---$", md, flags=re.M)][1:]
     chunks = [c for c in chunks if c]
     if len(chunks) != len(SECTIONS):
-        raise SystemExit(f"HOWTO.md tiene {len(chunks)} bloques y SECTIONS {len(SECTIONS)}: actualiza la lista.")
+        raise SystemExit(f"docs/manual.md tiene {len(chunks)} bloques y SECTIONS {len(SECTIONS)}: actualiza la lista.")
     sections = []
     for (sid, group, title), chunk in zip(SECTIONS, chunks):
         text = re.sub(r"[`*#|>\[\]]", "", chunk)
@@ -56,8 +56,8 @@ def main():
           "/* =========================================================\n"
           "   js/manual.js — Manual completo para la pestaña Reglas\n"
           "   ---------------------------------------------------------\n"
-          "   GENERADO por tools/build-manual.py a partir de HOWTO.md:\n"
-          "   no editar a mano. Tras cambiar HOWTO.md:\n"
+          "   GENERADO por tools/build-manual.py a partir de docs/manual.md:\n"
+          "   no editar a mano. Tras cambiar docs/manual.md:\n"
           "     uv run --with markdown-it-py python tools/build-manual.py\n"
           "   MANUAL es una lista de secciones { id, group, title, html,\n"
           "   text }; «text» es el texto plano en minúsculas para el\n"

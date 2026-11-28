@@ -1,5 +1,5 @@
 /* =========================================================
-   tools/screenshots.mjs — Capturas de las guías (mapas.md y ui.md)
+   tools/screenshots.mjs — Capturas de las guías (docs/mapas.md y docs/ui.md)
    ---------------------------------------------------------
    Uso:  node tools/screenshots.mjs
          (Node 22+ y Chromium o Chrome; CHROME=/ruta si no se llama «chromium»)

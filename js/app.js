@@ -3581,7 +3581,7 @@ function renderReglas() {
   if (manual) highlightManual();
 }
 
-/* ---------- Manual completo (manual.js se genera desde HOWTO.md) ---------- */
+/* ---------- Manual completo (manual.js se genera desde docs/manual.md) ---------- */
 
 const manualSection = () => MANUAL.find(m => m.id === state.ui.manual) || MANUAL[0];
 
@@ -3642,7 +3642,7 @@ function openManual(id) {
   window.scrollTo(0, 0);
 }
 
-/* Hoja rápida: el orden en que ocurren las cosas en la mesa, resumido de HOWTO.md. */
+/* Hoja rápida: el orden en que ocurren las cosas en la mesa, resumido de docs/manual.md. */
 function quickRefHTML() {
   const mods = [-2, -1, 0, 1, 2, 3, 4, 5, 6];
   const max = Math.max(...Object.values(SUMS));

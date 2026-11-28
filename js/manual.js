@@ -3,8 +3,8 @@
 /* =========================================================
    js/manual.js — Manual completo para la pestaña Reglas
    ---------------------------------------------------------
-   GENERADO por tools/build-manual.py a partir de HOWTO.md:
-   no editar a mano. Tras cambiar HOWTO.md:
+   GENERADO por tools/build-manual.py a partir de docs/manual.md:
+   no editar a mano. Tras cambiar docs/manual.md:
      uv run --with markdown-it-py python tools/build-manual.py
    MANUAL es una lista de secciones { id, group, title, html,
    text }; «text» es el texto plano en minúsculas para el

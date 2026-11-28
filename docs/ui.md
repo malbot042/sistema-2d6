@@ -1,6 +1,6 @@
 # Cómo funciona la interfaz
 
-Recorrido por la web, sección a sección. Las reglas del juego están en [HOWTO.md](HOWTO.md), y la guía detallada del editor de mapas, en [mapas.md](mapas.md).
+Recorrido por la web, sección a sección. Las reglas del juego están en [manual.md](manual.md), y la guía detallada del editor de mapas, en [mapas.md](mapas.md).
 
 - [Vista general](#vista-general)
 - [Barra superior](#barra-superior)
@@ -19,7 +19,7 @@ Recorrido por la web, sección a sección. Las reglas del juego están en [HOWTO
 
 ## Vista general
 
-![Vista general: pestañas, Mesa y panel de dados](docs/img/ui-general.webp)
+![Vista general: pestañas, Mesa y panel de dados](img/ui-general.webp)
 
 - La **sección activa** ocupa el centro.
 - El **panel de dados** queda a la derecha en pantallas grandes. En el móvil y la tableta se abre con **🎲 Tirar**.
@@ -41,7 +41,7 @@ Recorrido por la web, sección a sección. Las reglas del juego están en [HOWTO
 
 ## Mesa
 
-![La Mesa](docs/img/mapa-pantalla.webp)
+![La Mesa](img/mapa-pantalla.webp)
 
 Es la pantalla de juego. De arriba abajo:
 
@@ -77,7 +77,7 @@ Seleccionar la ficha de un personaje lo pone como «quién actúa» en el panel 
 
 ## Panel de dados y registro
 
-<img src="docs/img/ui-dados.webp" alt="Panel de dados" width="300" align="right">
+<img src="img/ui-dados.webp" alt="Panel de dados" width="300" align="right">
 
 La tirada se construye en tres pasos y se ven las probabilidades en vivo (barra roja, ámbar y verde para 6−, 7–9 y 10+).
 
@@ -92,7 +92,7 @@ La tirada se construye en tres pasos y se ven las probabilidades en vivo (barra 
 
 Pulsa **Tirar 2d6** (o la tecla **R**). Después, en el resultado:
 
-<img src="docs/img/ui-resultado.webp" alt="Resultado de una tirada con las opciones de Impulso" width="300">
+<img src="img/ui-resultado.webp" alt="Resultado de una tirada con las opciones de Impulso" width="300">
 
 - **Gastar 1 Impulso: +2** antes de fijar, para subir de banda. **Deshacer +2** lo devuelve.
 - **✓ Fijar resultado**: queda en el registro.
@@ -104,7 +104,7 @@ El **Registro** guarda las tiradas y los cambios importantes. **Limpiar** lo vac
 
 ## Aventuras
 
-![Aventuras listas para jugar](docs/img/ui-aventuras.webp)
+![Aventuras listas para jugar](img/ui-aventuras.webp)
 
 - **Aventuras listas para jugar**: *El último tren de Cota Cero* (noir), *La última lanzadera del Sector Cero* (ciencia ficción) y *El eco de las catacumbas* (fantasía). **Jugar esta aventura** carga sus personajes pregenerados, mapas, Relojes y amenazas.
 - **Escenas sueltas**: **Añadir escena** suma el mapa de una escena a tu partida actual.
@@ -118,7 +118,7 @@ Cuando hay una partida en curso aparece un resumen («Partida en curso: N person
 
 ## Personajes
 
-![Hojas de personaje](docs/img/ui-personajes.webp)
+![Hojas de personaje](img/ui-personajes.webp)
 
 **Crear**
 - **+ Crear personaje** abre el editor:
@@ -146,7 +146,7 @@ Cuando hay una partida en curso aparece un resumen («Partida en curso: N person
 
 ## Relojes
 
-![Relojes](docs/img/ui-relojes.webp)
+![Relojes](img/ui-relojes.webp)
 
 - **Crear reloj**: nombre, 4, 6 u 8 segmentos, tipo y la consecuencia al llenarse.
 - **+ Par de persecución**: crea de una vez *Ruta / Huida* y *Cerco / Acoso*, de 6 segmentos.
@@ -158,7 +158,7 @@ Cuando hay una partida en curso aparece un resumen («Partida en curso: N person
 
 ## Amenazas
 
-![Amenazas](docs/img/ui-amenazas.webp)
+![Amenazas](img/ui-amenazas.webp)
 
 Las amenazas son PNJ sin hoja: concepto, un Reloj y dos o tres consecuencias.
 
@@ -173,7 +173,7 @@ Las amenazas son PNJ sin hoja: concepto, un Reloj y dos o tres consecuencias.
 
 ## Reglas
 
-![Reglas: hoja rápida y manual](docs/img/ui-reglas.webp)
+![Reglas: hoja rápida y manual](img/ui-reglas.webp)
 
 - **⚡ Hoja rápida**: todo el sistema en una página (tirada, bandas, Impulso, Estados, Heridas, Relojes).
 - **📚 Manual y aventuras**: el manual completo con **buscador** (reglas, módulos 1–5, apéndices, aventuras y pregenerados) y un índice lateral.
@@ -190,7 +190,7 @@ Las amenazas son PNJ sin hoja: concepto, un Reloj y dos o tres consecuencias.
 - La franja del mapa ocupa dos filas: herramientas y zoom arriba, y la selección debajo. Las herramientas se desplazan de lado si no caben.
 - El menú contextual sale como una hoja desde abajo.
 
-<p><img src="docs/img/movil-mesa.webp" alt="La Mesa en el móvil" width="260"> <img src="docs/img/movil-biblioteca.webp" alt="Panel de la Mesa abierto en el móvil" width="260"></p>
+<p><img src="img/movil-mesa.webp" alt="La Mesa en el móvil" width="260"> <img src="img/movil-biblioteca.webp" alt="Panel de la Mesa abierto en el móvil" width="260"></p>
 
 **Gestos**
 

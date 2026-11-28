@@ -1,7 +1,7 @@
 # Sistema Dinámico 2d6 — Reglas, manual y aventuras
 
 > Conversión a Markdown del documento original *Resumen Sistema 2d6* (PDF, 41 páginas).
-> Para jugar con estas reglas, abre la web de este repositorio: [README](README.md).
+> Para jugar con estas reglas, abre la web de este repositorio: [README](../README.md).
 
 ## Contenido
 

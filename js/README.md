@@ -8,7 +8,7 @@ La web es **JavaScript sin dependencias ni paso de compilación**: los archivos 
 | [`js/portraits.js`](#jsportraitsjs) | 190 | Generador de rostros ilustrados en SVG |
 | [`js/layouts.js`](#jslayoutsjs) | 170 | Fondos, estilos de suelos y muros, planos de ejemplo y conjuntos |
 | [`js/pieces.js`](#jspiecesjs) | 610 | Dibujos de piezas vistas desde arriba, kits de escena y la biblioteca de elementos |
-| [`js/manual.js`](#jsmanualjs) | 120 | Manual completo, **generado** desde `HOWTO.md` |
+| [`js/manual.js`](#jsmanualjs) | 120 | Manual completo, **generado** desde `docs/manual.md` |
 | [`js/app.js`](#jsappjs) | 4400 | La aplicación: estado, vistas, mapa, eventos |
 | [`sw.js`](#swjs) (raíz) | 50 | Service worker: uso sin conexión |
 | [`tools/screenshots.mjs`](#toolsscreenshotsmjs) | 210 | Capturas de la documentación (Node, fuera de la web) |
@@ -115,7 +115,7 @@ Dibujos y catálogo de todo lo que se coloca en el mapa.
 
 ## js/manual.js
 
-`MANUAL`: lista de secciones (`id`, `group`, `title`, `html`, `text` para el buscador) generada desde `HOWTO.md`. **No se edita a mano**: tras cambiar `HOWTO.md`, ejecuta
+`MANUAL`: lista de secciones (`id`, `group`, `title`, `html`, `text` para el buscador) generada desde `docs/manual.md`. **No se edita a mano**: tras cambiar `docs/manual.md`, ejecuta
 
 ```
 uv run --with markdown-it-py python tools/build-manual.py
@@ -221,7 +221,7 @@ Service worker para el uso sin conexión. Va en la **raíz** (no en `js/`) porqu
 
 ## tools/screenshots.mjs
 
-Script de Node (22+) que abre la web en Chromium sin ventana, prepara una partida de ejemplo (la aventura de fantasía y una mazmorra generada con azar de semilla fija) y guarda las capturas de `mapas.md` y `ui.md` en `docs/img/` como WebP.
+Script de Node (22+) que abre la web en Chromium sin ventana, prepara una partida de ejemplo (la aventura de fantasía y una mazmorra generada con azar de semilla fija) y guarda las capturas de `docs/mapas.md` y `docs/ui.md` en `docs/img/` como WebP.
 
 ```
 node tools/screenshots.mjs          # CHROME=/ruta/al/navegador si no es «chromium»
@@ -231,4 +231,4 @@ Habla con el navegador por el protocolo de depuración de Chrome (WebSocket), si
 
 ## Herramientas
 
-- `tools/build-manual.py`: convierte `HOWTO.md` en `js/manual.js` (ver arriba).
+- `tools/build-manual.py`: convierte `docs/manual.md` en `js/manual.js` (ver arriba).
