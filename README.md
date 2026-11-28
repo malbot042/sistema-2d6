@@ -28,6 +28,7 @@ La partida se guarda sola en el navegador de quien la abre. Para pasarla a otro 
 - **Para el DJ y los jugadores**: piezas ocultas (🙈) que solo ve el DJ, **niebla de guerra** (🌫) que se revela con pincel o por zonas, y una **vista de jugadores** en otra ventana (tele, proyector) sin controles, que se actualiza sola y donde cada uno puede mover su personaje.
 - **Medidas reales**: escala configurable (por defecto 1 casilla = 1,5 m), regla 📏 en metros que tiene en cuenta la altura, distancia recorrida al mover una ficha, barra de escala, medidas de suelos y muros y coordenadas A1, B2… en los bordes.
 - **Biblioteca de elementos** (panel ➕ Añadir): favoritos ★, recientes (también sobre el mapa, teclas 1–9), **imágenes propias** (subidas o arrastradas al mapa), cualquier **emoji** como ficha y variantes de color (claro, oscuro, rojizo, piedra, dorado…); y 212 elementos: suelos, caminos, ríos y muros, personajes, criaturas, vehículos, estructuras, mobiliario, naturaleza, tecnología, magia, ciberespacio y marcadores, filtrables por género (fantasía, magia, futurista, contemporáneo, ciberespacio) y con buscador.
+- **Narrador IA** (🎭, con Claude y tu propia clave de Anthropic): **asistente del DJ** que describe, propone complicaciones y da voz a los PNJ, o **DJ completo** que narra, pide tiradas y aplica consecuencias en la mesa; en solitario o en grupo. Se configura en **⚙️ Opciones**. Ver [docs/ui.md](docs/ui.md#narrador-ia).
 - **Mapas propios y compartir**: imagen de fondo con la rejilla ajustable (columnas, desplazamiento y escala), exportar e importar un escenario (con sus imágenes) y descargarlo como PNG, completo o como lo ven los jugadores.
 - **Tirador de dados guiado**: quién actúa, con qué Atributo, Aspecto favorable y Estados; probabilidades en vivo, gasto de Impulso antes de fijar el resultado y aplicación del coste (Estado, Herida o Reloj).
 - **Personajes**: creación con comprobación del reparto de Atributos, Aspectos, Maniobras, Impulso, Heridas y avance al cerrar la aventura; editor de rostro (especie, pelo, ropa, rasgos) o foto propia.
@@ -51,6 +52,7 @@ Atajos: **R** tira los dados y **Esc** cierra los menús. En la mesa: rueda o **
 | `js/layouts.js` | Fondos, suelos y muros estirables, planos de ejemplo y conjuntos |
 | `js/pieces.js` | Piezas vistas desde arriba, kits de escena y la biblioteca de elementos |
 | `js/manual.js` | Manual completo para la web, **generado** desde `docs/manual.md` |
+| `js/narrador.js` | Narrador IA con la API de Claude y el diálogo ⚙️ Opciones |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Uso sin conexión y aplicación instalable (`sw.js` va en la raíz para controlar toda la web) |
 | `fonts/` | Tipografías incluidas (licencias en `fonts/LICENCIAS.md`) |
 | `style.css`, `themes/` | Estilo base y los seis temas |

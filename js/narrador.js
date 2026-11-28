@@ -1,0 +1,816 @@
+'use strict';
+
+/* =========================================================
+   js/narrador.js — Narrador IA (Claude): asistente del DJ o DJ completo
+   ---------------------------------------------------------
+   Habla con la API de Claude directamente desde el navegador,
+   con la clave de quien juega (⚙️ Opciones). No hay servidor:
+   la clave se guarda solo en este navegador (localStorage, fuera
+   de la partida, así no sale al exportar).
+
+   Por qué fetch y no el SDK oficial: la web no tiene paso de
+   compilación ni dependencias y funciona sin conexión; el SDK
+   necesitaría empaquetarse o cargarse de fuera. La petición es la
+   del Messages API tal cual (POST /v1/messages con streaming SSE).
+
+   Cómo funciona un turno (aiSend → aiTurn):
+   1. Se añade un mensaje «user» con el contexto actual de la
+      partida (personajes, relojes, amenazas, mapa, últimas
+      tiradas) y lo que dice el jugador o el DJ.
+   2. Se pide la respuesta en streaming: el texto va apareciendo
+      en el chat. Las reglas (manual) van en el «system» con caché.
+   3. Si Claude usa herramientas (pedir una tirada, aplicar una
+      consecuencia, avanzar un Reloj, colocar fichas, niebla…):
+      - en modo DJ completo se aplican al momento;
+      - en modo asistente quedan como propuestas que el DJ acepta.
+      Los resultados vuelven a Claude y el turno sigue (máx. 8 vueltas).
+   4. Los dados los tira siempre la aplicación. Al fijar una tirada,
+      en modo DJ completo el resultado se envía solo a Claude.
+   El historial solo crece (nunca se editan turnos anteriores), como
+   pide la API para conservar el razonamiento; «Nueva conversación»
+   empieza otra con un resumen.
+
+   Depende de app.js (estado y acciones de la mesa) en tiempo de
+   ejecución; aquí solo se declaran funciones, así que puede cargarse
+   antes que app.js.
+   ========================================================= */
+
+const AI_KEY = 'sd2d6-ia-clave';
+const AI_API = 'https://api.anthropic.com/v1/messages';
+const AI_VERSION = '2026-10-21';
+const AI_MODELS = [
+  ['claude-opus-5-5', 'Claude Opus 5.5 — la mejor narración (recomendado)'],
+  ['claude-sonnet-5-5', 'Claude Sonnet 5.5 — buen equilibrio entre calidad y coste'],
+  ['claude-haiku-5-5', 'Claude Haiku 5.5 — rápido y muy barato'],
+];
+// Si el modelo declina por sus filtros de seguridad, la API reintenta con otro modelo adecuado (solo Opus y Sonnet)
+const AI_FALLBACK = ['claude-opus-5-5', 'claude-sonnet-5-5'];
+const AI_EFFORTS = [['low', 'Rápida'], ['medium', 'Normal'], ['high', 'Pensada']];
+const AI_MAX_LOOPS = 8;
+
+const aiCfg = () => ({ model: 'claude-opus-5-5', effort: 'medium', mode: 'asistente', players: 'solo', voice: false, caption: true, limits: '', ...(state.aiCfg || {}) });
+const aiState = () => (state.ai ||= { messages: [], chat: [], usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } });
+function aiKey() { try { return localStorage.getItem(AI_KEY) || ''; } catch (e) { return ''; } }
+function setAiKey(v) { try { if (v) localStorage.setItem(AI_KEY, v); else localStorage.removeItem(AI_KEY); } catch (e) { /* sin almacenamiento */ } }
+
+let aiAbort = null;          // turno en curso (AbortController)
+let aiLive = null;           // respuesta que está llegando: { text, status }
+let aiDraft = '';            // lo que se está escribiendo en el chat
+let aiSpeaker = '';          // quién habla: '' (DJ / mesa) o el id de un personaje
+
+/* ---------- Instrucciones fijas (system) ---------- */
+
+const AI_ROLE = `Eres el narrador de una partida del Sistema Dinámico 2d6 que se juega en la web «Mesa 2d6». Escribes siempre en español de España.
+
+Cada mensaje del usuario empieza con un bloque <contexto> que describe la partida en ese momento (modo, jugadores, personajes, relojes, amenazas, mapa y últimas tiradas). Es la fuente de verdad: si algo cambió fuera del chat, manda el contexto.
+
+MODOS (lo indica el contexto):
+- «asistente del DJ»: hay un DJ humano que dirige. Le ayudas: describes escenas, propones complicaciones para un 7–9 o un 6−, das voz a PNJ, inventas nombres, pistas y ganchos, resumes. Sé breve y concreto; ofrece 2–3 opciones cuando pida ideas. Las herramientas que uses son PROPUESTAS: el DJ decide si se aplican.
+- «DJ completo»: diriges tú la partida. Narras en segunda persona, presentas la situación y terminas preguntando qué hacen los personajes. Cuando una acción tiene riesgo o incertidumbre, pide la tirada con la herramienta pedir_tirada (personaje, Atributo y, si encaja, el Aspecto que ayuda) y ESPERA: no narres el resultado hasta recibirlo. Cuando llegue la tirada, interprétala por bandas y aplica las consecuencias con las herramientas.
+
+JUGADORES (lo indica el contexto):
+- «solitario»: una sola persona lleva a todo el grupo. Puedes dirigirte a cualquiera de sus personajes.
+- «grupo»: varias personas en la mesa. Reparte el protagonismo, nombra a quién le toca y pregunta a cada personaje por su nombre. Los mensajes llegan con el nombre de quien habla.
+
+REGLAS QUE NUNCA ROMPES:
+- Los dados los tira la aplicación, nunca tú. No inventes resultados ni números.
+- Bandas: 10+ éxito limpio; 7–9 éxito con coste (Estado, Herida, tiempo, recurso o +1 a un Reloj); 6− fallo o giro duro (empeora, se activa una amenaza, +2 a un Reloj si aplica). El +1 de Impulso del 6− ya lo suma la aplicación: no lo apliques tú.
+- Escala con Relojes y Estados, no con números. Los PNJ no tiran dados.
+- Lo marcado como oculto en el mapa y los secretos de la aventura solo los conoce el DJ: en modo DJ completo no los reveles hasta que los personajes los descubran; en modo asistente puedes hablar de ellos con el DJ.
+
+MAPA: las posiciones van en casillas: x es la columna (0 a la izquierda) e y la fila (0 arriba); el contexto también da la casilla en formato A1. Coloca las cosas en casillas libres y dentro del tablero.
+
+ESTILO: 1–3 párrafos cortos, vivos y concretos, con el tono de la ambientación. Sin títulos ni listas largas; negrita solo para nombres o datos clave. Termina, en modo DJ completo, con una pregunta abierta a los personajes.`;
+
+/* El manual (reglas, sin las aventuras) como texto, para el system. */
+let _aiRules = null;
+function htmlToText(html) {
+  const d = document.createElement('div');
+  d.innerHTML = html.replace(/<\/(p|li|h\d|tr|div)>/g, '\n').replace(/<br\s*\/?>/g, '\n').replace(/<\/t[dh]>/g, ' | ');
+  return d.textContent.replace(/\n{3,}/g, '\n\n').trim();
+}
+function aiSystem() {
+  _aiRules ||= MANUAL.filter(m => m.group !== 'Aventuras').map(m => `## ${m.title}\n${htmlToText(m.html)}`).join('\n\n');
+  const blocks = [{ type: 'text', text: AI_ROLE }, { type: 'text', text: '# Reglas del Sistema Dinámico 2d6\n\n' + _aiRules }];
+  const adv = ADVENTURES.find(a => a.id === state.adventure);
+  const sec = adv && adv.manual && MANUAL.find(m => m.id === adv.manual);
+  if (adv) blocks.push({ type: 'text', text: `# Aventura en juego: ${adv.title} (información del DJ)\n\n${adv.premise || ''}\n\n${sec ? htmlToText(sec.html) : ''}` });
+  // Todo lo fijo se guarda en caché: las siguientes peticiones lo leen mucho más barato
+  blocks[blocks.length - 1].cache_control = { type: 'ephemeral' };
+  return blocks;
+}
+
+/* ---------- Contexto de la partida (va en cada mensaje) ---------- */
+
+function aiContext() {
+  const cfg = aiCfg(), b = activeBoard(), sc = b.scale || DEFAULT_SCALE;
+  const charLine = c => `- ${c.name} (${c.concept || 'sin concepto'}): ${ATTRS.map(a => `${a.name} ${sign(c.attrs[a.key])}`).join(', ')}`
+    + ` · Aspectos: ${c.aspects.filter(Boolean).map(x => `«${x}»`).join(', ') || 'ninguno'}`
+    + ` · Impulso ${c.impulso}/${c.impulsoMax} · Heridas ${c.heridas}/${c.heridasMax}${isDown(c) ? ' (fuera de combate)' : ''}`
+    + ` · Estados: ${c.estados.map(estadoName).join(', ') || 'ninguno'}`
+    + ` · Maniobras: ${c.maniobras.map(m => m.name).join(', ') || 'ninguna'}`;
+  const where = t => `${cellName(t.x, t.y)} [x=${Math.floor(t.x)}, y=${Math.floor(t.y)}]`;
+  const pieces = stackOrder(b).filter(t => !t.tile);
+  const tokLine = t => {
+    const c = t.charId && charById(t.charId);
+    const what = c ? 'personaje jugador' : t.kind === 'npc' ? 'enemigo / PNJ' : t.kind === 'ally' ? 'aliado' : 'objeto';
+    return `- ${c ? c.name : t.label} (${what}) en ${where(t)}${(t.size || 1) > 1 ? `, ocupa ${t.size}×${t.size}` : ''}${t.hidden ? ' — OCULTO a los jugadores' : ''}`;
+  };
+  const fog = b.fog?.on ? `sí (${Object.keys(b.fog.open).length} de ${b.cols * b.rows} casillas reveladas)` : 'no';
+  return `<contexto>
+modo: ${cfg.mode === 'dj' ? 'DJ completo' : 'asistente del DJ'}
+jugadores: ${cfg.players === 'grupo' ? 'grupo en la mesa' : 'solitario (una persona lleva a todo el grupo)'}
+ambientación: ${TONOS[state.tono].label}${cfg.limits ? `\nlímites y tono pedidos: ${cfg.limits}` : ''}
+personajes:
+${state.characters.map(charLine).join('\n') || '- (ninguno todavía)'}
+relojes:
+${state.clocks.map(k => `- «${k.name}» ${k.filled}/${k.segments} (${(CLOCK_TYPES[k.type] || {}).label || k.type})${k.consequence ? ` → al llenarse: ${k.consequence}` : ''}`).join('\n') || '- (ninguno)'}
+amenazas:
+${state.threats.map(th => `- ${th.name}: ${th.trait || ''}${th.coste ? ` · en 7–9: ${th.coste}` : ''}${th.fallo ? ` · en 6−: ${th.fallo}` : ''}`).join('\n') || '- (ninguna)'}
+escenario activo: «${b.name}», ${b.cols}×${b.rows} casillas (1 casilla = ${fmtM(sc)}), niebla: ${fog}${b.tokens.some(t => t.tile) ? `, ${b.tokens.filter(t => t.tile).length} suelos, muros y caminos` : ''}
+en el mapa:
+${pieces.slice(0, 80).map(tokLine).join('\n') || '- (nada)'}${pieces.length > 80 ? `\n- … y ${pieces.length - 80} piezas más` : ''}
+otros escenarios: ${state.boards.filter(x => x !== b).map(x => `«${x.name}»`).join(', ') || 'ninguno'}
+últimas anotaciones del registro (la más reciente primero):
+${state.log.slice(0, 6).map(l => `- ${l.text}`).join('\n') || '- (vacío)'}
+</contexto>`;
+}
+
+/* ---------- Herramientas: lo que el narrador puede hacer en la mesa ---------- */
+
+/* Se construyen la primera vez que hacen falta: usan constantes de app.js, que se carga después. */
+let _aiTools = null;
+const aiTools = () => (_aiTools ||= [
+  {
+    name: 'pedir_tirada',
+    description: 'Pide a un personaje jugador una tirada de 2d6 + Atributo. Prepara el panel de dados; la tirada la hace el jugador en la aplicación y su resultado llegará en un mensaje posterior. Después de pedirla, espera.',
+    input_schema: { type: 'object', properties: {
+      personaje: { type: 'string', description: 'Nombre del personaje que tira' },
+      atributo: { type: 'string', enum: ['fue', 'agi', 'int', 'pre'], description: 'fue = Fuerza, agi = Agilidad, int = Intelecto, pre = Presencia' },
+      aspecto: { type: 'string', description: 'Texto del Aspecto del personaje que ayuda (+1), si alguno encaja' },
+      motivo: { type: 'string', description: 'Qué intenta el personaje, en pocas palabras' },
+    }, required: ['personaje', 'atributo', 'motivo'] },
+  },
+  {
+    name: 'aplicar_consecuencia',
+    description: 'Aplica a un personaje jugador una Herida, una curación, un Estado (o lo quita) o un cambio de Impulso.',
+    input_schema: { type: 'object', properties: {
+      personaje: { type: 'string' },
+      tipo: { type: 'string', enum: ['herida', 'curar', 'estado', 'quitar_estado', 'impulso', 'gastar_impulso'] },
+      estado: { type: 'string', enum: ESTADOS.map(e => e.key), description: 'Solo con tipo estado o quitar_estado' },
+      cantidad: { type: 'integer', minimum: 1, maximum: 3, description: 'Heridas, curación o Impulso (por defecto 1)' },
+    }, required: ['personaje', 'tipo'] },
+  },
+  {
+    name: 'reloj',
+    description: 'Crea, avanza, retrocede o borra un Reloj de la partida.',
+    input_schema: { type: 'object', properties: {
+      accion: { type: 'string', enum: ['crear', 'avanzar', 'retroceder', 'borrar'] },
+      nombre: { type: 'string' },
+      segmentos: { type: 'integer', enum: [4, 6, 8], description: 'Al crear' },
+      cantidad: { type: 'integer', minimum: 1, maximum: 4, description: 'Al avanzar o retroceder (por defecto 1)' },
+      tipo: { type: 'string', enum: Object.keys(CLOCK_TYPES), description: 'Al crear' },
+      consecuencia: { type: 'string', description: 'Qué ocurre al llenarse (al crear)' },
+    }, required: ['accion', 'nombre'] },
+  },
+  {
+    name: 'crear_amenaza',
+    description: 'Crea una amenaza o PNJ importante (sin hoja: concepto y consecuencias) y, si se indica, coloca su ficha en el mapa.',
+    input_schema: { type: 'object', properties: {
+      nombre: { type: 'string' },
+      rasgo: { type: 'string', description: 'Qué es, qué quiere, por qué es peligroso' },
+      coste: { type: 'string', description: 'Qué paga el jugador en un 7–9' },
+      fallo: { type: 'string', description: 'Qué hace la amenaza en un 6−' },
+      x: { type: 'integer' }, y: { type: 'integer' },
+      oculta: { type: 'boolean', description: 'Si su ficha queda oculta a los jugadores' },
+    }, required: ['nombre', 'rasgo'] },
+  },
+  {
+    name: 'colocar',
+    description: 'Pone una ficha en el mapa del escenario activo: un elemento de la biblioteca (por nombre: «orco», «cofre», «puerta», «barril», «guardia»…), un emoji, o una ficha con nombre propio.',
+    input_schema: { type: 'object', properties: {
+      elemento: { type: 'string', description: 'Nombre del elemento de la biblioteca o un emoji' },
+      nombre: { type: 'string', description: 'Nombre propio de la ficha (opcional)' },
+      x: { type: 'integer' }, y: { type: 'integer' },
+      bando: { type: 'string', enum: ['aliado', 'enemigo', 'neutral'] },
+      oculto: { type: 'boolean', description: 'Solo lo ve el DJ' },
+    }, required: ['elemento', 'x', 'y'] },
+  },
+  {
+    name: 'mover',
+    description: 'Mueve una ficha del mapa (personaje, PNJ u objeto) a otra casilla.',
+    input_schema: { type: 'object', properties: { ficha: { type: 'string', description: 'Nombre de la ficha' }, x: { type: 'integer' }, y: { type: 'integer' } }, required: ['ficha', 'x', 'y'] },
+  },
+  {
+    name: 'quitar',
+    description: 'Quita una ficha del mapa (no los personajes jugadores).',
+    input_schema: { type: 'object', properties: { ficha: { type: 'string' } }, required: ['ficha'] },
+  },
+  {
+    name: 'visibilidad',
+    description: 'Oculta una ficha a los jugadores o la muestra (por ejemplo, cuando descubren una trampa o aparece un enemigo emboscado).',
+    input_schema: { type: 'object', properties: { ficha: { type: 'string' }, oculta: { type: 'boolean' } }, required: ['ficha', 'oculta'] },
+  },
+  {
+    name: 'niebla',
+    description: 'Niebla de guerra del escenario activo: revela o tapa un rectángulo de casillas, lo revela todo, o la activa o desactiva.',
+    input_schema: { type: 'object', properties: {
+      accion: { type: 'string', enum: ['revelar', 'tapar', 'revelar_todo', 'activar', 'desactivar'] },
+      x: { type: 'integer' }, y: { type: 'integer' }, ancho: { type: 'integer', minimum: 1 }, alto: { type: 'integer', minimum: 1 },
+    }, required: ['accion'] },
+  },
+  {
+    name: 'escenario',
+    description: 'Cambia al escenario indicado o genera uno nuevo con el generador de planos.',
+    input_schema: { type: 'object', properties: {
+      accion: { type: 'string', enum: ['cambiar', 'generar'] },
+      nombre: { type: 'string', description: 'Nombre del escenario (al cambiar) o del nuevo (al generar)' },
+      tipo: { type: 'string', enum: GENERATORS.map(([k]) => k), description: 'Al generar' },
+    }, required: ['accion'] },
+  },
+].map(t => ({ ...t, eager_input_streaming: true })));
+
+/* Con eager_input_streaming la API no valida la entrada: se comprueba aquí antes de usarla. */
+function aiValidate(tool, input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return 'la entrada no es un objeto JSON';
+  const s = tool.input_schema;
+  for (const k of s.required) if (input[k] === undefined || input[k] === '') return `falta «${k}»`;
+  for (const [k, v] of Object.entries(input)) {
+    const p = s.properties[k];
+    if (!p) return `campo desconocido «${k}»`;
+    if (p.type === 'string' && typeof v !== 'string') return `«${k}» debe ser texto`;
+    if (p.type === 'integer' && !Number.isInteger(v)) return `«${k}» debe ser un número entero`;
+    if (p.type === 'boolean' && typeof v !== 'boolean') return `«${k}» debe ser verdadero o falso`;
+    if (p.enum && !p.enum.includes(v)) return `«${k}» debe ser uno de: ${p.enum.join(', ')}`;
+  }
+  return '';
+}
+
+const aiNorm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+/* Busca por nombre: exacto, luego el que empieza igual, luego el que lo contiene. */
+function aiFind(list, name, nameOf) {
+  const n = aiNorm(name);
+  if (!n) return null;
+  return list.find(x => aiNorm(nameOf(x)) === n) || list.find(x => aiNorm(nameOf(x)).startsWith(n) || aiNorm(nameOf(x)).split(' ')[0] === n.split(' ')[0])
+    || list.find(x => aiNorm(nameOf(x)).includes(n));
+}
+const aiChar = name => aiFind(state.characters, name, c => c.name);
+const aiToken = (b, name) => aiFind(b.tokens.filter(t => !t.tile), name, t => (t.charId ? charById(t.charId)?.name : t.label) || '');
+const aiCell = (b, x, y, s = 1) => ({ x: clamp(x, 0, Math.max(0, b.cols - s)), y: clamp(y, 0, Math.max(0, b.rows - s)) });
+
+/* Ejecuta una herramienta sobre la partida. Devuelve el texto que se le devuelve a Claude (o lanza un error). */
+function aiApply(name, inp) {
+  const b = activeBoard();
+  const need = (v, what) => { if (!v) throw new Error(`no encuentro ${what}`); return v; };
+  if (name === 'pedir_tirada') {
+    const c = need(aiChar(inp.personaje), `al personaje «${inp.personaje}»`);
+    const asp = inp.aspecto ? c.aspects.findIndex(a => a && aiNorm(a).includes(aiNorm(inp.aspecto).slice(0, 12))) : -1;
+    state.roller = { ...state.roller, charId: c.id, attr: inp.atributo, aspect: asp >= 0 ? String(asp) : '', estados: [], mod: 0 };
+    return `Panel de dados preparado: ${c.name} tira ${ATTR[inp.atributo].name}${asp >= 0 ? ` con el Aspecto «${c.aspects[asp]}»` : ''} (${inp.motivo}). Espera al resultado.`;
+  }
+  if (name === 'aplicar_consecuencia') {
+    const c = need(aiChar(inp.personaje), `al personaje «${inp.personaje}»`), n = inp.cantidad || 1;
+    if (inp.tipo === 'herida') addWound(c, n);
+    else if (inp.tipo === 'curar') addWound(c, -n);
+    else if (inp.tipo === 'impulso') gainImpulso(c, n);
+    else if (inp.tipo === 'gastar_impulso') c.impulso = Math.max(0, c.impulso - n);
+    else {
+      const key = need(inp.estado, 'el Estado (falta «estado»)');
+      if ((inp.tipo === 'estado') !== c.estados.includes(key)) toggleEstado(c, key);
+    }
+    const what = { herida: `+${n} Herida`, curar: `−${n} Herida`, impulso: `+${n} Impulso`, gastar_impulso: `−${n} Impulso`, estado: `Estado ${estadoName(inp.estado)}`, quitar_estado: `sin ${estadoName(inp.estado)}` }[inp.tipo];
+    return aiLog(`${c.name}: ${what} (Heridas ${c.heridas}/${c.heridasMax}, Impulso ${c.impulso}/${c.impulsoMax})`);
+  }
+  if (name === 'reloj') {
+    let k = aiFind(state.clocks, inp.nombre, x => x.name);
+    if (inp.accion === 'crear') {
+      k = state.clocks.find(x => aiNorm(x.name) === aiNorm(inp.nombre));
+      if (k) return `Ya existe el Reloj «${k.name}» (${k.filled}/${k.segments}).`;
+      state.clocks.push(k = newClock(inp.nombre, inp.segmentos || 4, inp.tipo || 'amenaza', inp.consecuencia || ''));
+      return aiLog(`Nuevo Reloj «${k.name}» de ${k.segments} segmentos`);
+    }
+    need(k, `el Reloj «${inp.nombre}»`);
+    if (inp.accion === 'borrar') { state.clocks = state.clocks.filter(x => x !== k); return aiLog(`Reloj «${k.name}» retirado`); }
+    advanceClock(k.id, (inp.cantidad || 1) * (inp.accion === 'retroceder' ? -1 : 1));
+    return aiLog(`Reloj «${k.name}»: ${k.filled}/${k.segments}${k.filled >= k.segments ? ` — ¡completado!${k.consequence ? ' ' + k.consequence : ''}` : ''}`);
+  }
+  if (name === 'crear_amenaza') {
+    const th = { id: uid(), name: inp.nombre, trait: inp.rasgo, clockId: '', coste: inp.coste || '', fallo: inp.fallo || '', full: '', portrait: randomPortrait(state.tono), color: '#e57373' };
+    state.threats.push(th);
+    if (Number.isInteger(inp.x) && Number.isInteger(inp.y)) {
+      const tok = { ...threatToken(th, b), ...aiCell(b, inp.x, inp.y) };
+      if (inp.oculta) tok.hidden = true;
+      b.tokens.push(tok);
+    }
+    return aiLog(`Nueva amenaza: ${th.name}${Number.isInteger(inp.x) ? ` en ${cellName(inp.x, inp.y)}${inp.oculta ? ' (oculta)' : ''}` : ''}`);
+  }
+  if (name === 'colocar') {
+    const side = { aliado: 'a', enemigo: 'b', neutral: 'n' }[inp.bando] || (/orco|guardia|enemig|monstr|bandid|soldad/.test(aiNorm(inp.elemento)) ? 'b' : 'n');
+    const q = aiNorm(inp.elemento);
+    let el = /[a-z0-9]/.test(q) ? (ELEMENTS.find(e => e.id === q || aiNorm(e.name) === q) || ELEMENTS.find(e => aiNorm(e.name).startsWith(q)) || ELEMENTS.find(e => aiNorm(e.name).includes(q) || e.id.includes(q.replace(/\s+/g, '-'))))
+      : findEl('emoji:' + inp.elemento.trim());
+    let tok;
+    if (el) {
+      const prev = state.ui.side;
+      state.ui.side = side;
+      const pos = aiCell(b, inp.x, inp.y, el.size || 1);
+      tok = addElement(b, el, pos.x, pos.y);
+      state.ui.side = prev;
+    } else {
+      // Sin elemento que encaje: una ficha con rostro y su nombre
+      tok = { id: uid(), label: inp.nombre || inp.elemento, kind: side === 'a' ? 'ally' : side === 'b' ? 'npc' : 'marker', color: SIDES[side][1], portrait: side === 'n' ? null : randomPortrait(state.tono), size: 1, ...aiCell(b, inp.x, inp.y) };
+      b.tokens.push(tok);
+    }
+    if (inp.nombre) tok.label = inp.nombre;
+    if (inp.oculto) tok.hidden = true;
+    return aiLog(`${tok.label} colocado en ${cellName(tok.x, tok.y)}${tok.hidden ? ' (oculto)' : ''}${el ? '' : ' (ficha propia: no había un elemento con ese nombre)'}`);
+  }
+  if (name === 'mover') {
+    const t = need(aiToken(b, inp.ficha), `la ficha «${inp.ficha}» en «${b.name}»`);
+    Object.assign(t, aiCell(b, inp.x, inp.y, tW(t)));
+    return aiLog(`${t.charId ? charById(t.charId).name : t.label} se mueve a ${cellName(t.x, t.y)}`);
+  }
+  if (name === 'quitar') {
+    const t = need(aiToken(b, inp.ficha), `la ficha «${inp.ficha}» en «${b.name}»`);
+    if (t.charId) throw new Error('los personajes jugadores no se quitan del mapa');
+    b.tokens = b.tokens.filter(x => x !== t);
+    return aiLog(`${t.label} retirado del mapa`);
+  }
+  if (name === 'visibilidad') {
+    const t = need(aiToken(b, inp.ficha), `la ficha «${inp.ficha}» en «${b.name}»`);
+    t.hidden = inp.oculta || undefined;
+    return aiLog(`${t.charId ? charById(t.charId).name : t.label}: ${inp.oculta ? 'oculto a los jugadores' : 'visible para los jugadores'}`);
+  }
+  if (name === 'niebla') {
+    if (inp.accion === 'desactivar') { b.fog = { on: false, open: {} }; return aiLog('Niebla quitada'); }
+    if (!b.fog?.on) b.fog = { on: true, open: b.fog?.open || {} };
+    if (inp.accion === 'activar') return aiLog('Niebla activada');
+    const cells = [];
+    const all = inp.accion === 'revelar_todo';
+    const x0 = all ? 0 : clamp(inp.x ?? 0, 0, b.cols - 1), y0 = all ? 0 : clamp(inp.y ?? 0, 0, b.rows - 1);
+    const w = all ? b.cols : inp.ancho || 1, h = all ? b.rows : inp.alto || 1;
+    for (let x = x0; x < Math.min(b.cols, x0 + w); x++) for (let y = y0; y < Math.min(b.rows, y0 + h); y++) cells.push(x + ',' + y);
+    fogCells(b, cells, inp.accion !== 'tapar');
+    return aiLog(all ? 'Niebla: todo visible' : `Niebla: ${inp.accion === 'tapar' ? 'tapado' : 'revelado'} ${cellName(x0, y0)}–${cellName(x0 + w - 1, y0 + h - 1)}`);
+  }
+  if (name === 'escenario') {
+    if (inp.accion === 'cambiar') {
+      const nb = need(aiFind(state.boards, inp.nombre || '', x => x.name), `el escenario «${inp.nombre}»`);
+      state.activeBoard = nb.id;
+      clearSel();
+      pendingFit = true;
+      return aiLog(`Escena: «${nb.name}»`);
+    }
+    const kind = GENERATORS.some(([k]) => k === inp.tipo) ? inp.tipo : 'mazmorra';
+    const nb = newBoard(inp.nombre || GENERATORS.find(([k]) => k === kind)[2]);
+    nb.cols = 24; nb.rows = 16;
+    state.boards.push(nb);
+    state.activeBoard = nb.id;
+    GEN[kind](nb, genMats());
+    clearSel();
+    pendingFit = true;
+    return aiLog(`Nuevo escenario generado: «${nb.name}» (${kind}, ${nb.cols}×${nb.rows})`);
+  }
+  throw new Error(`herramienta desconocida «${name}»`);
+}
+function aiLog(text) { addLog('🎭 ' + text, 'clock'); return text; }
+
+/* Descripción corta de una herramienta, para las tarjetas del chat. */
+function aiCallLabel(name, i) {
+  const at = (x, y) => (Number.isInteger(x) && Number.isInteger(y) ? ` en ${cellName(x, y)}` : '');
+  return {
+    pedir_tirada: () => `🎲 Tirada: ${i.personaje} · ${ATTR[i.atributo]?.name || i.atributo}${i.aspecto ? ` (+ «${i.aspecto}»)` : ''} — ${i.motivo}`,
+    aplicar_consecuencia: () => `🩸 ${i.personaje}: ${{ herida: 'Herida', curar: 'curar', estado: 'Estado ' + (i.estado || ''), quitar_estado: 'quitar ' + (i.estado || ''), impulso: '+Impulso', gastar_impulso: '−Impulso' }[i.tipo] || i.tipo}${i.cantidad > 1 ? ' ×' + i.cantidad : ''}`,
+    reloj: () => `⏱ Reloj «${i.nombre}»: ${i.accion}${i.cantidad ? ' ' + i.cantidad : ''}${i.segmentos ? ` (${i.segmentos})` : ''}`,
+    crear_amenaza: () => `💀 Amenaza: ${i.nombre}${at(i.x, i.y)}${i.oculta ? ' (oculta)' : ''}`,
+    colocar: () => `📍 Colocar ${i.nombre || i.elemento}${at(i.x, i.y)}${i.oculto ? ' (oculto)' : ''}`,
+    mover: () => `➜ Mover ${i.ficha}${at(i.x, i.y)}`,
+    quitar: () => `🗑 Quitar ${i.ficha}`,
+    visibilidad: () => `${i.oculta ? '🙈 Ocultar' : '👁 Mostrar'} ${i.ficha}`,
+    niebla: () => `🌫 Niebla: ${i.accion.replace('_', ' ')}${at(i.x, i.y)}${i.ancho ? ` (${i.ancho}×${i.alto || 1})` : ''}`,
+    escenario: () => `🗺 Escenario: ${i.accion === 'generar' ? `generar ${i.tipo || ''}` : 'ir a'} «${i.nombre || ''}»`,
+  }[name]?.() || name;
+}
+
+/* ---------- Llamada a la API (streaming) ---------- */
+
+async function aiRequest(messages, onText, signal) {
+  const cfg = aiCfg();
+  const body = {
+    model: cfg.model,
+    max_tokens: 64000,
+    stream: true,
+    system: aiSystem(),
+    tools: aiTools(),
+    messages,
+    output_config: { effort: cfg.effort },
+    cache_control: { type: 'ephemeral' },
+  };
+  const headers = {
+    'content-type': 'application/json',
+    'x-api-key': aiKey(),
+    'anthropic-version': AI_VERSION,
+    'anthropic-dangerous-direct-browser-access': 'true',
+  };
+  if (AI_FALLBACK.includes(cfg.model)) { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
+  const res = await fetch(AI_API, { method: 'POST', headers, body: JSON.stringify(body), signal });
+  if (!res.ok) {
+    let msg = `error ${res.status}`;
+    try { msg = (await res.json()).error?.message || msg; } catch (e) { /* respuesta sin JSON */ }
+    const err = new Error(msg);
+    err.status = res.status;
+    throw err;
+  }
+  // Se reconstruye el mensaje a partir de los eventos: los bloques tal cual (también los de razonamiento, con su firma)
+  const msg = { content: [], stop_reason: null, stop_details: null, model: cfg.model, usage: {} };
+  const partial = {};
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let cut;
+    while ((cut = buf.indexOf('\n\n')) >= 0) {
+      const chunk = buf.slice(0, cut);
+      buf = buf.slice(cut + 2);
+      const data = chunk.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('');
+      if (!data) continue;
+      const ev = JSON.parse(data);
+      if (ev.type === 'message_start') { msg.model = ev.message.model; Object.assign(msg.usage, ev.message.usage); }
+      else if (ev.type === 'content_block_start') {
+        msg.content[ev.index] = { ...ev.content_block };
+        if (ev.content_block.type === 'tool_use') partial[ev.index] = '';
+      } else if (ev.type === 'content_block_delta') {
+        const blk = msg.content[ev.index], d = ev.delta;
+        if (d.type === 'text_delta') { blk.text += d.text; onText(d.text); }
+        else if (d.type === 'thinking_delta') blk.thinking = (blk.thinking || '') + d.thinking;
+        else if (d.type === 'signature_delta') blk.signature = d.signature;
+        else if (d.type === 'input_json_delta') partial[ev.index] += d.partial_json;
+      } else if (ev.type === 'content_block_stop') {
+        if (partial[ev.index] !== undefined) {
+          // Entrada de la herramienta: se analiza de forma estricta; si no es JSON válido, se marca para devolver un error
+          const blk = msg.content[ev.index];
+          try { blk.input = partial[ev.index] ? JSON.parse(partial[ev.index]) : {}; }
+          catch (e) { blk.input = {}; blk._bad = partial[ev.index]; }
+        }
+      } else if (ev.type === 'message_delta') {
+        msg.stop_reason = ev.delta.stop_reason;
+        msg.stop_details = ev.delta.stop_details || null;
+        Object.assign(msg.usage, ev.usage || {});
+      } else if (ev.type === 'error') {
+        throw new Error(ev.error?.message || 'error en la respuesta');
+      }
+    }
+  }
+  msg.content = msg.content.filter(Boolean);
+  return msg;
+}
+
+/* Lo que se devuelve a la API en el historial. Si hubo cambio de modelo por un rechazo a mitad de
+   respuesta, lo anterior al último bloque «fallback» (razonamiento y herramientas) no se reenvía. */
+function aiEcho(content) {
+  const last = content.map(b => b.type).lastIndexOf('fallback');
+  return content
+    .filter((b, i) => i > last || !['thinking', 'redacted_thinking', 'tool_use', 'server_tool_use'].includes(b.type))
+    .map(b => { const c = { ...b }; delete c._bad; return c; });
+}
+
+/* ---------- Turnos ---------- */
+
+/* Envía un mensaje (del DJ, de un personaje o un aviso de la aplicación) y deja que el narrador responda. */
+async function aiSend(text, { who = '', kind = 'pj' } = {}) {
+  if (!aiKey()) { toast('Configura tu clave de Claude en ⚙️ Opciones.', true); return openOptions(); }
+  if (aiAbort) return toast('El narrador está respondiendo: espera o pulsa Detener.');
+  const ai = aiState();
+  ai.chat.push({ kind, who, text });
+  ai.messages.push({ role: 'user', content: [{ type: 'text', text: aiContext() }, { type: 'text', text: who ? `${who}: ${text}` : text }] });
+  save();
+  await aiTurn();
+}
+
+async function aiTurn() {
+  const ai = aiState(), cfg = aiCfg();
+  aiAbort = new AbortController();
+  aiLive = { text: '', status: 'Pensando…' };
+  renderAiPanel();
+  const entry = { kind: 'ia', text: '', actions: [], model: cfg.model };
+  try {
+    for (let loop = 0; loop < AI_MAX_LOOPS; loop++) {
+      const msg = await aiRequest(ai.messages, t => { aiLive.text += t; aiLive.status = ''; paintLive(); }, aiAbort.signal);
+      aiAddUsage(msg.usage);
+      if (msg.stop_reason === 'refusal') {
+        // El modelo (y su respaldo) han declinado: no se ejecuta nada y se retira la pregunta para poder reformularla
+        if (ai.messages[ai.messages.length - 1]?.role === 'user' && !entry.text) ai.messages.pop();
+        entry.text += (entry.text ? '\n\n' : '') + '⚠️ El narrador ha declinado continuar con esto. Prueba a reformularlo.';
+        break;
+      }
+      const echo = aiEcho(msg.content);
+      ai.messages.push({ role: 'assistant', content: echo });
+      const text = echo.filter(b => b.type === 'text').map(b => b.text).join('');
+      entry.text += (entry.text && text ? '\n\n' : '') + text;
+      aiLive.text = entry.text;
+      const calls = echo.filter(b => b.type === 'tool_use');
+      if (msg.stop_reason !== 'tool_use' || !calls.length) {
+        if (msg.stop_reason === 'max_tokens') entry.text += '\n\n(La respuesta se ha cortado por largo.)';
+        break;
+      }
+      // Todas las respuestas a las herramientas van juntas en un solo mensaje
+      const results = calls.map(call => {
+        const raw = msg.content.find(b => b.id === call.id);
+        const tool = aiTools().find(t => t.name === call.name);
+        const bad = raw?._bad !== undefined ? 'la entrada no es JSON válido' : tool ? aiValidate(tool, call.input) : 'herramienta desconocida';
+        if (bad) return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: `No se ha hecho: ${bad}. Corrige la llamada.` };
+        const act = { id: call.id, name: call.name, input: call.input, label: aiCallLabel(call.name, call.input) };
+        entry.actions.push(act);
+        if (cfg.mode === 'asistente' && call.name !== 'pedir_tirada') {
+          act.status = 'propuesta';
+          return { type: 'tool_result', tool_use_id: call.id, content: 'Propuesta mostrada al DJ: se aplicará si la acepta. No la des por hecha.' };
+        }
+        try {
+          act.result = aiApply(call.name, call.input);
+          act.status = 'hecha';
+          return { type: 'tool_result', tool_use_id: call.id, content: act.result };
+        } catch (e) {
+          act.status = 'error';
+          act.result = e.message;
+          return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: `No se ha podido: ${e.message}.` };
+        }
+      });
+      ai.messages.push({ role: 'user', content: results });
+      save();
+      render();
+      aiLive.status = 'Continuando…';
+      paintLive();
+    }
+  } catch (e) {
+    if (e.name === 'AbortError') entry.text += (entry.text ? '\n\n' : '') + '(Detenido.)';
+    else entry.text += (entry.text ? '\n\n' : '') + '⚠️ ' + aiErrorText(e);
+    // Sin respuesta completa, el último mensaje del usuario queda sin contestar: se retira para no romper el historial
+    const last = ai.messages[ai.messages.length - 1];
+    if (last?.role === 'user' && !last.content.some(b => b.type === 'tool_result')) ai.messages.pop();
+    else if (last?.role === 'user') ai.messages.push({ role: 'assistant', content: [{ type: 'text', text: '(Turno interrumpido.)' }] });
+  }
+  aiAbort = null;
+  aiLive = null;
+  if (entry.text || entry.actions.length) ai.chat.push(entry);
+  ai.chat = ai.chat.slice(-200);
+  if (cfg.mode === 'dj' && entry.text && cfg.caption) ai.caption = { text: aiPlain(entry.text).slice(0, 600), at: Date.now() };
+  if (cfg.voice && entry.text) aiSpeak(entry.text);
+  commit();
+  aiScroll();
+}
+
+function aiErrorText(e) {
+  if (e.status === 401) return 'La clave no es válida. Revísala en ⚙️ Opciones.';
+  if (e.status === 403) return 'Esta clave no tiene permiso para ese modelo.';
+  if (e.status === 429) return 'Demasiadas peticiones o sin saldo en la cuenta. Espera un momento o revisa tu cuenta de Anthropic.';
+  if (e.status === 529 || e.status >= 500) return 'El servicio de Claude está saturado. Inténtalo en unos segundos.';
+  if (e instanceof TypeError) return 'No hay conexión con Claude (¿sin internet?).';
+  return `No se ha podido hablar con Claude: ${e.message}`;
+}
+
+function aiAddUsage(u) {
+  const t = aiState().usage;
+  t.input += u.input_tokens || 0;
+  t.output += u.output_tokens || 0;
+  t.cacheRead += u.cache_read_input_tokens || 0;
+  t.cacheWrite += u.cache_creation_input_tokens || 0;
+}
+
+/* Tirada fijada en la mesa: en modo DJ completo se cuenta al narrador; en modo asistente se anota en el chat. */
+function aiOnRoll(cur) {
+  if (!aiKey() || !state.ai?.messages.length) return;
+  const total = rollTotal(cur), band = bandOf(total);
+  const text = `[Tirada] ${cur.who} · ${ATTR[cur.attr].name}${cur.aspect ? ` con «${cur.aspect}»` : ''}: ${cur.dice.join('+')} → ${total} — ${BANDS[band].range} ${BANDS[band].label}${cur.impulsoSpent ? ' (gastó Impulso: +2)' : ''}${cur.maniobras.length ? ` · Maniobras: ${cur.maniobras.join(', ')}` : ''}`;
+  if (aiCfg().mode === 'dj') return aiSend(text, { kind: 'evento' });
+  aiState().chat.push({ kind: 'evento', text, ask: true });
+  save();
+  renderAiPanel();
+}
+
+/* Aceptar o descartar una propuesta (modo asistente). */
+function aiResolve(id, ok) {
+  for (const e of aiState().chat) for (const a of e.actions || []) {
+    if (a.id !== id || a.status !== 'propuesta') continue;
+    if (!ok) { a.status = 'descartada'; return commit(); }
+    try { a.result = aiApply(a.name, a.input); a.status = 'hecha'; }
+    catch (err) { a.status = 'error'; a.result = err.message; toast(err.message, true); }
+    return commit();
+  }
+}
+
+/* Nueva conversación: se pide un resumen y se empieza otra con él (el historial anterior no se edita). */
+async function aiReset(summarize) {
+  const ai = aiState();
+  let summary = '';
+  if (summarize && ai.messages.length && aiKey()) {
+    aiLive = { text: '', status: 'Resumiendo la partida…' };
+    renderAiPanel();
+    try {
+      const msgs = [...ai.messages];
+      if (msgs[msgs.length - 1].role === 'user') msgs.push({ role: 'assistant', content: [{ type: 'text', text: '(…)' }] });
+      msgs.push({ role: 'user', content: [{ type: 'text', text: 'Resume la partida hasta aquí en 10–15 líneas para continuarla en otra conversación: qué ha pasado, dónde están los personajes, pistas y secretos pendientes, amenazas y PNJ importantes. Solo el resumen, sin herramientas.' }] });
+      const msg = await aiRequest(msgs, () => {}, undefined);
+      aiAddUsage(msg.usage);
+      summary = msg.content.filter(b => b.type === 'text').map(b => b.text).join('');
+    } catch (e) { toast(aiErrorText(e), true); }
+    aiLive = null;
+  }
+  ai.messages = [];
+  ai.chat = summary ? [{ kind: 'evento', text: 'Nueva conversación. Resumen de lo anterior:\n\n' + summary }] : [];
+  ai.summary = summary;
+  if (summary) ai.messages.push({ role: 'user', content: [{ type: 'text', text: aiContext() }, { type: 'text', text: `Seguimos una partida empezada. Resumen de lo jugado:\n\n${summary}\n\nRetoma desde aquí cuando te hablen.` }] }, { role: 'assistant', content: [{ type: 'text', text: 'Entendido: retomo la partida desde ese punto.' }] });
+  commit();
+}
+
+/* ---------- Voz ---------- */
+
+const aiPlain = t => t.replace(/\*\*?([^*]+)\*\*?/g, '$1').replace(/^#+\s*/gm, '');
+function aiSpeak(text) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(aiPlain(text));
+  u.lang = 'es-ES';
+  const v = speechSynthesis.getVoices().find(x => x.lang.startsWith('es'));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+let aiRec = null;
+function aiListen() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast('Este navegador no permite dictar.', true);
+  if (aiRec) { aiRec.stop(); return; }
+  aiRec = new SR();
+  aiRec.lang = 'es-ES';
+  aiRec.onresult = e => { aiDraft = (aiDraft ? aiDraft + ' ' : '') + e.results[0][0].transcript; const t = $('#ai-in'); if (t) t.value = aiDraft; };
+  aiRec.onend = () => { aiRec = null; renderAiPanel(); };
+  aiRec.start();
+  renderAiPanel();
+}
+
+/* ---------- Panel del narrador (Mesa → 🎭 Narrador) ---------- */
+
+function aiMarkdown(t) {
+  return esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, '$1<i>$2</i>')
+    .split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+}
+
+function aiEntryHTML(e) {
+  if (e.kind === 'evento') return `<div class="ai-msg ai-ev">${aiMarkdown(e.text)}${e.ask && aiCfg().mode === 'asistente' ? `<button class="btn ghost tiny" data-ai-quick="Sugiere consecuencias para esta tirada (2–3 opciones) y qué Reloj avanzar si procede.">🎭 Sugerir consecuencias</button>` : ''}</div>`;
+  if (e.kind === 'ia') return `<div class="ai-msg ai-ia">${aiMarkdown(e.text)}
+    ${(e.actions || []).map(a => `<div class="ai-act ${a.status}"><span>${esc(a.label)}</span>
+      ${a.status === 'propuesta' ? `<button class="btn tiny" data-ai-ok="${a.id}">✓ Aplicar</button><button class="btn ghost tiny" data-ai-no="${a.id}">✕</button>`
+        : `<small>${a.status === 'hecha' ? '✓' : a.status === 'descartada' ? 'descartada' : '⚠️ ' + esc(a.result || '')}</small>`}</div>`).join('')}
+    ${e.text && !e.text.startsWith('⚠️') ? `<div class="ai-tools"><button class="icon-btn" data-ai-say="${esc(aiPlain(e.text).slice(0, 600))}" title="Leer en voz alta">🔊</button><button class="icon-btn" data-ai-caption="${esc(aiPlain(e.text).slice(0, 600))}" title="Mostrar en la vista de jugadores">📺</button></div>` : ''}</div>`;
+  return `<div class="ai-msg ai-pj"><b>${esc(e.who || 'Mesa')}</b> ${aiMarkdown(e.text)}</div>`;
+}
+
+const AI_QUICK = {
+  asistente: [['Describe la escena', 'Describe la escena actual en 3–4 frases evocadoras, apoyándote en lo que hay en el mapa.'], ['Complicación 7–9', 'Dame 3 complicaciones posibles para un 7–9 en esta situación.'], ['Voz de PNJ', 'Interpreta al PNJ más relevante de la escena: qué dice y qué quiere.'], ['Ideas', 'Dame 3 ideas para lo que puede pasar ahora: un giro, una pista y un peligro.']],
+  dj: [['Empezar', 'Empieza la partida: presenta la situación inicial a los personajes y pregúntales qué hacen.'], ['Continuar', 'Continúa la escena.'], ['¿Dónde estamos?', 'Recuérdanos brevemente dónde estamos, qué sabemos y qué está en juego.']],
+};
+
+function drawerNarrador() {
+  const cfg = aiCfg(), ai = aiState(), u = ai.usage;
+  if (!aiKey()) return `<div class="card stack ai-panel">
+    <h3>🎭 Narrador IA</h3>
+    <p class="muted">Un narrador con Claude que te ayuda a dirigir (asistente del DJ) o dirige la partida él solo (DJ completo).</p>
+    <p class="muted">Necesita tu clave de la API de Anthropic. Se guarda solo en este navegador.</p>
+    <button class="btn" data-options>⚙️ Configurar en Opciones</button>
+  </div>`;
+  const speakers = [['', cfg.mode === 'dj' ? 'Mesa' : 'DJ'], ...state.characters.map(c => [c.id, c.name])];
+  return `<div class="card stack ai-panel">
+    <div class="row between"><h3>🎭 Narrador</h3>
+      <div class="seg ai-mode"><button class="${cfg.mode === 'asistente' ? 'active' : ''}" data-ai-mode="asistente" title="Ayuda a un DJ humano: propone, no aplica">Asistente</button><button class="${cfg.mode === 'dj' ? 'active' : ''}" data-ai-mode="dj" title="La IA dirige la partida">DJ</button></div>
+    </div>
+    <div class="ai-log" id="ai-log">${ai.chat.map(aiEntryHTML).join('') || `<p class="muted">${cfg.mode === 'dj' ? 'Pulsa «Empezar» o escribe qué hacéis. El narrador pedirá tiradas y aplicará consecuencias en la mesa.' : 'Pregunta lo que necesites: describir, complicar, dar voz a un PNJ… Sus acciones en la mesa llegan como propuestas.'}</p>`}
+      ${aiLive ? `<div class="ai-msg ai-ia live"><div id="ai-live">${aiMarkdown(aiLive.text)}</div><small class="muted" id="ai-status">${esc(aiLive.status)}</small></div>` : ''}
+    </div>
+    <div class="ai-quick">${AI_QUICK[cfg.mode === 'dj' ? 'dj' : 'asistente'].map(([l, p]) => `<button class="chip" data-ai-quick="${esc(p)}">${l}</button>`).join('')}</div>
+    <div class="ai-compose">
+      <select id="ai-who" aria-label="Quién habla">${speakers.map(([id, n]) => `<option value="${id}" ${id === aiSpeaker ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <textarea id="ai-in" rows="2" placeholder="${cfg.mode === 'dj' ? 'Qué hace tu personaje…' : 'Pregunta o pide algo…'}" aria-label="Mensaje">${esc(aiDraft)}</textarea>
+      <div class="ai-send">
+        ${aiAbort ? '<button class="btn danger tiny" data-ai-stop>■ Detener</button>' : '<button class="btn tiny" data-ai-send title="Enviar (Ctrl+Intro)">Enviar ➤</button>'}
+        ${window.SpeechRecognition || window.webkitSpeechRecognition ? `<button class="icon-btn ${aiRec ? 'active' : ''}" data-ai-mic title="Dictar">🎤</button>` : ''}
+      </div>
+    </div>
+    <div class="row between ai-foot">
+      <small class="muted" title="Tokens enviados (leídos de caché) y generados">${(u.input + u.cacheRead + u.cacheWrite).toLocaleString('es-ES')} ent. (${u.cacheRead.toLocaleString('es-ES')} caché) · ${u.output.toLocaleString('es-ES')} sal.</small>
+      <span><button class="btn ghost tiny" data-ai-reset title="Empieza otra conversación con un resumen de la anterior">🧹 Nueva</button><button class="icon-btn" data-options title="Opciones del narrador">⚙️</button></span>
+    </div>
+  </div>`;
+}
+
+/* Repinta solo el panel (si está abierto) sin tocar el resto de la mesa. */
+function renderAiPanel() {
+  const d = $('#drawer');
+  if (state.tab !== 'mesa' || state.ui.drawer !== 'narrador' || !d) return;
+  const head = d.querySelector('.drawer-head');
+  d.innerHTML = '';
+  if (head) d.append(head);
+  d.insertAdjacentHTML('beforeend', drawerNarrador());
+  aiScroll();
+}
+function paintLive() {
+  const l = $('#ai-live'), s = $('#ai-status');
+  if (!l) return renderAiPanel();
+  l.innerHTML = aiMarkdown(aiLive.text);
+  if (s) s.textContent = aiLive.status;
+  aiScroll();
+}
+const aiScroll = () => requestAnimationFrame(() => { const l = $('#ai-log'); if (l) l.scrollTop = l.scrollHeight; });
+
+function onAiClick(e) {
+  const t = e.target.closest('button');
+  if (!t) return false;
+  const d = t.dataset;
+  if (d.aiSend !== undefined) {
+    const text = ($('#ai-in')?.value || aiDraft).trim();
+    if (!text) return true;
+    const c = charById(aiSpeaker);
+    aiDraft = '';
+    aiSend(text, { who: c ? c.name : aiCfg().mode === 'dj' ? '' : 'DJ' });
+  } else if (d.aiQuick !== undefined) aiSend(d.aiQuick, { who: aiCfg().mode === 'dj' ? '' : 'DJ' });
+  else if (d.aiStop !== undefined) aiAbort?.abort();
+  else if (d.aiMode) { state.aiCfg = { ...aiCfg(), mode: d.aiMode }; commit(); }
+  else if (d.aiOk) aiResolve(d.aiOk, true);
+  else if (d.aiNo) aiResolve(d.aiNo, false);
+  else if (d.aiSay !== undefined) aiSpeak(d.aiSay);
+  else if (d.aiCaption !== undefined) { aiState().caption = { text: d.aiCaption, at: Date.now() }; save(); toast('Mostrado en la vista de jugadores.'); }
+  else if (d.aiMic !== undefined) aiListen();
+  else if (d.aiReset !== undefined) {
+    choiceBox('¿Empezar una conversación nueva con el narrador?', [['sum', 'Sí, con un resumen de lo jugado'], ['clean', 'Sí, desde cero', 'ghost']])
+      .then(v => v && aiReset(v === 'sum'));
+  } else return false;
+  return true;
+}
+
+/* ---------- ⚙️ Opciones ---------- */
+
+function openOptions() {
+  const dlg = $('#options-dialog'), cfg = aiCfg(), key = aiKey();
+  dlg.innerHTML = `<form method="dialog" class="stack options">
+    <div class="row between"><h2>⚙️ Opciones</h2><button class="icon-btn" value="" title="Cerrar">×</button></div>
+    <section class="stack">
+      <div class="sec-title">🎭 Narrador IA (Claude)</div>
+      <label>Clave de la API de Anthropic
+        <span class="row"><input type="password" id="op-key" class="grow" value="${esc(key)}" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+        <button type="button" class="icon-btn" data-op="show" title="Mostrar u ocultar">👁</button></span></label>
+      <small class="muted">Se crea en <b>console.anthropic.com</b> → API Keys. Se guarda <b>solo en este navegador</b> (no va en las partidas exportadas) y se envía únicamente a la API de Anthropic. El uso se paga en tu cuenta. Usa una clave propia de esta web y bórrala aquí si usas un equipo compartido.</small>
+      <div class="row"><button type="button" class="btn ghost tiny" data-op="test">Probar la clave</button>${key ? '<button type="button" class="btn ghost danger tiny" data-op="forget">Borrar la clave</button>' : ''}<small id="op-test" class="muted"></small></div>
+      <label>Modelo <select id="op-model">${AI_MODELS.map(([v, n]) => `<option value="${v}" ${v === cfg.model ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label>Respuesta <select id="op-effort">${AI_EFFORTS.map(([v, n]) => `<option value="${v}" ${v === cfg.effort ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <small class="muted">«Pensada» razona más antes de contestar (mejor para dirigir; más lenta y algo más cara).</small>
+      <div class="sec-title">Cómo se juega</div>
+      <div class="seg"><button type="button" class="${cfg.mode === 'asistente' ? 'active' : ''}" data-op-mode="asistente">Asistente del DJ</button><button type="button" class="${cfg.mode === 'dj' ? 'active' : ''}" data-op-mode="dj">DJ completo</button></div>
+      <small class="muted">Asistente: un DJ humano dirige y la IA describe, propone y da voz a PNJ; sus cambios en la mesa son propuestas. DJ completo: la IA narra, pide tiradas y aplica consecuencias.</small>
+      <div class="seg"><button type="button" class="${cfg.players === 'solo' ? 'active' : ''}" data-op-players="solo">En solitario</button><button type="button" class="${cfg.players === 'grupo' ? 'active' : ''}" data-op-players="grupo">Grupo en la mesa</button></div>
+      <small class="muted">En grupo, el narrador reparte el protagonismo y cada mensaje lleva el nombre de quien habla.</small>
+      <label>Límites y tono <textarea id="op-limits" rows="2" placeholder="Ej.: violencia moderada, sin terror explícito, tono pulp…">${esc(cfg.limits)}</textarea></label>
+      <label class="inline"><input type="checkbox" id="op-voice" ${cfg.voice ? 'checked' : ''}> Leer en voz alta las respuestas</label>
+      <label class="inline"><input type="checkbox" id="op-caption" ${cfg.caption ? 'checked' : ''}> En modo DJ completo, mostrar la narración en la vista de jugadores</label>
+    </section>
+    <div class="row between"><small class="muted">Los cambios se guardan al momento.</small><button class="btn" value="">Hecho</button></div>
+  </form>`;
+  dlg.showModal();
+}
+
+function onOptionsEvent(e) {
+  const t = e.target, cfg = aiCfg();
+  const set = patch => { state.aiCfg = { ...cfg, ...patch }; save(); if (state.tab === 'mesa') renderMesa(); };
+  if (e.type === 'click') {
+    const b = t.closest('button');
+    if (!b) return;
+    if (b.dataset.opMode) { set({ mode: b.dataset.opMode }); openOptions(); }
+    else if (b.dataset.opPlayers) { set({ players: b.dataset.opPlayers }); openOptions(); }
+    else if (b.dataset.op === 'show') { const i = $('#op-key'); i.type = i.type === 'password' ? 'text' : 'password'; }
+    else if (b.dataset.op === 'forget') { setAiKey(''); openOptions(); renderMesa(); toast('Clave borrada de este navegador.'); }
+    else if (b.dataset.op === 'test') aiTestKey();
+    return;
+  }
+  if (t.id === 'op-key') { setAiKey(t.value.trim()); if (state.tab === 'mesa') renderMesa(); }
+  else if (t.id === 'op-model') set({ model: t.value });
+  else if (t.id === 'op-effort') set({ effort: t.value });
+  else if (t.id === 'op-limits') set({ limits: t.value.trim() });
+  else if (t.id === 'op-voice') set({ voice: t.checked });
+  else if (t.id === 'op-caption') set({ caption: t.checked });
+}
+
+/* Prueba mínima de la clave: una petición corta, sin herramientas. */
+async function aiTestKey() {
+  const out = $('#op-test'), key = $('#op-key').value.trim();
+  if (!key) { out.textContent = 'Escribe la clave primero.'; return; }
+  setAiKey(key);
+  out.textContent = 'Probando…';
+  try {
+    const res = await fetch(AI_API, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': AI_VERSION, 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: aiCfg().model, max_tokens: 1024, output_config: { effort: 'low' }, messages: [{ role: 'user', content: 'Responde solo: OK' }] }),
+    });
+    if (!res.ok) { const err = new Error((await res.json().catch(() => ({}))).error?.message || res.status); err.status = res.status; throw err; }
+    out.textContent = '✓ Funciona.';
+  } catch (e) { out.textContent = aiErrorText(e); }
+}

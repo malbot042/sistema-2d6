@@ -28,6 +28,7 @@
      Exportar e importar un mapa · Menú contextual · Atajos ·
      Deshacer · vistas de Personajes, Relojes, Amenazas, Reglas y
      Manual · Direcciones navegables (#mapa, #dados…) · Eventos · arranque.
+   El narrador IA va aparte, en js/narrador.js.
    Documentación ampliada: js/README.md.
    ========================================================= */
 
@@ -527,6 +528,7 @@ async function startAdventure(id) {
   }
   state.tono = a.tono;
   state.skin = TONOS[a.tono].skin;
+  state.adventure = a.id;   // el narrador IA conoce así la guía de la aventura
 
   const chars = a.pcs.map(instantiatePregen);
   state.characters.push(...chars);
@@ -1073,6 +1075,7 @@ function onResultAction(act, btn) {
     const total = rollTotal(cur), band = bandOf(total);
     if (band === 'fallo' && c) cur.gained = gainImpulso(c, 1) > 0;
     addLog(`${cur.who} · ${ATTR[cur.attr].name}: [${cur.dice.join('+')}] → ${total} (${BANDS[band].label})${cur.impulsoSpent ? ' con Impulso' : ''}${cur.gained ? ', +1 Impulso' : ''}`, band);
+    setTimeout(() => aiOnRoll(cur));
   } else if (act === 'herida' && c) {
     addWound(c, 1);
   } else if (act === 'clock') {
@@ -1088,7 +1091,7 @@ function renderLog() {
 /* ---------- Mesa ---------- */
 
 const cellSize = () => Math.round(CELL * state.zoom);
-const DRAWER_TABS = [['fichas', '♟ Fichas'], ['anadir', '➕ Añadir'], ['escenario', '🗺 Mapa'], ['relojes', '⏱ Relojes']];
+const DRAWER_TABS = [['fichas', '♟ Fichas'], ['anadir', '➕ Añadir'], ['escenario', '🗺 Mapa'], ['relojes', '⏱ Relojes'], ['narrador', '🎭 IA']];
 const miniPips = (n, max, on, off) => on.repeat(n) + off.repeat(Math.max(0, max - n));
 
 function renderMesa(opts = {}) {
@@ -1119,7 +1122,7 @@ function renderMesa(opts = {}) {
       <button class="btn ghost tiny" data-player-view title="Abre otra ventana solo con el mapa para los jugadores (tele, proyector, segunda pantalla)">📺 <span class="lbl">Vista de </span>jugadores</button>
       <button class="btn ghost tiny" id="b-blank" title="Añadir un tablero vacío">+ <span class="lbl">Tablero </span>vacío</button>
     </div>
-    <div class="mesa-grid">
+    <div class="mesa-grid ${state.ui.drawer === 'narrador' ? 'wide-drawer' : ''}">
       <div class="board-area">
         <div class="map-bar">
           <div class="map-tools" role="toolbar" aria-label="Herramientas del mapa">
@@ -1153,7 +1156,7 @@ function renderMesa(opts = {}) {
           </div>
           <button class="icon-btn sheet-close" data-sheet-close title="Cerrar el panel">×</button>
         </div>
-        ${state.ui.drawer === 'escenario' ? drawerEscenario(b) : state.ui.drawer === 'relojes' ? drawerRelojes() : state.ui.drawer === 'anadir' ? drawerAnadir() : drawerFichas(b)}
+        ${state.ui.drawer === 'narrador' ? drawerNarrador() : state.ui.drawer === 'escenario' ? drawerEscenario(b) : state.ui.drawer === 'relojes' ? drawerRelojes() : state.ui.drawer === 'anadir' ? drawerAnadir() : drawerFichas(b)}
       </aside>
     </div>`;
   if (finishBoard(opts) && ctxFor) renderCtx();
@@ -1217,7 +1220,8 @@ function renderPlayer(opts = {}) {
       </div>
       <button class="icon-btn" data-fullscreen title="Pantalla completa">⛶</button>
     </div>
-    ${boardHTML(b, cell)}`;
+    ${boardHTML(b, cell)}
+    ${state.ai?.caption && Date.now() - state.ai.caption.at < 15 * 60000 ? `<div class="pv-caption">🎭 ${esc(state.ai.caption.text)}</div>` : ''}`;
   finishBoard(opts);
 }
 
@@ -3796,6 +3800,7 @@ function quickRefHTML() {
    Cada pantalla tiene su dirección: se puede enlazar, guardar en favoritos y
    usar «atrás» y «adelante» del navegador.
      #mapa[/<escenario>]  la Mesa (alias #mesa)       #dados        panel de dados
+     #narrador            la Mesa con el narrador IA abierto
      #aventuras · #personajes[/<nombre>] · #relojes · #amenazas
      #reglas (hoja rápida) · #reglas/manual[/<sección>]
    La dirección se calcula del estado (routeOf) y se escribe al pintar (syncRoute);
@@ -3814,6 +3819,7 @@ function boardSlug(b) {
 
 function routeOf() {
   if (diceOpen || diceFocus) return 'dados';
+  if (state.tab === 'mesa' && state.ui.drawer === 'narrador') return 'narrador';
   if (state.tab === 'mesa') return 'mapa/' + boardSlug(activeBoard());
   if (state.tab === 'reglas') return state.ui.rules === 'manual' ? 'reglas/manual/' + manualSection().id : 'reglas';
   if (state.tab === 'personajes' && charFocus) return 'personajes/' + charFocus;
@@ -3844,6 +3850,13 @@ function applyRoute(hash) {
       diceFocus = true;
       requestAnimationFrame(() => { const p = $('#dice-panel'); p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash'); });
     }
+    routeTab = [state.tab, state.activeBoard, state.ui.rules, state.ui.manual].join('|');
+    return;
+  }
+  if (head === 'narrador') {
+    state.tab = 'mesa';
+    state.ui.drawer = 'narrador';
+    if (isCompact()) sheetOpen = true;
     routeTab = [state.tab, state.activeBoard, state.ui.rules, state.ui.manual].join('|');
     return;
   }
@@ -3945,6 +3958,10 @@ function bind() {
     closePopovers('#menu-pop');
     $('#menu-pop').hidden = !$('#menu-pop').hidden;
   });
+  $('#btn-options').addEventListener('click', openOptions);
+  const od = $('#options-dialog');
+  ['click', 'change'].forEach(ev => od.addEventListener(ev, onOptionsEvent));
+  document.addEventListener('click', e => { if (e.target.closest('[data-options]')) openOptions(); });
   $('#btn-dice').addEventListener('click', () => {
     if (isCompact()) return setDiceOpen(!diceOpen);
     state.ui.dice = !state.ui.dice;
@@ -4085,6 +4102,7 @@ function bind() {
   mesa.addEventListener('click', e => {
     const t = e.target.closest('button');
     if (!t) return;
+    if (onAiClick(e)) return;
     const d = t.dataset;
     const b = activeBoard();
     const tok = b.tokens.find(x => x.id === selectedToken);
@@ -4266,6 +4284,7 @@ function bind() {
     const b = activeBoard();
     const t = e.target;
     const tok = b.tokens.find(x => x.id === selectedToken);
+    if (t.id === 'ai-who') { aiSpeaker = t.value; return; }
     if (t.id === 'b-switch') { state.activeBoard = t.value; selectedToken = null; pendingFit = true; }
     else if (t.id === 'b-name') b.name = t.value.trim() || b.name;
     else if (t.id === 'b-cols' || t.id === 'b-cols2') b.cols = clamp(Number(t.value) || 20, 4, 80);
@@ -4318,6 +4337,7 @@ function bind() {
   document.addEventListener('input', e => { if (e.target.matches('#tab-relojes textarea')) autoSize(e.target); });
   let libTimer = null;
   mesa.addEventListener('input', e => {
+    if (e.target.id === 'ai-in') { aiDraft = e.target.value; return; }
     if (e.target.id === 'b-bgs') {
       const b = activeBoard();
       b.bgS = e.target.value / 100;
@@ -4506,6 +4526,7 @@ function bind() {
         return renderMesa();
       }
     }
+    if (e.target.id === 'ai-in' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('[data-ai-send]')?.click(); return; }
     if (e.target.closest('input, textarea, select, dialog')) return;
     if (state.tab === 'mesa' && mapKey(e)) return;
     if (e.ctrlKey || e.metaKey || e.altKey || PLAYER) return;

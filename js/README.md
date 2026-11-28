@@ -9,7 +9,8 @@ La web es **JavaScript sin dependencias ni paso de compilación**: los archivos 
 | [`js/layouts.js`](#jslayoutsjs) | 170 | Fondos, estilos de suelos y muros, planos de ejemplo y conjuntos |
 | [`js/pieces.js`](#jspiecesjs) | 610 | Dibujos de piezas vistas desde arriba, kits de escena y la biblioteca de elementos |
 | [`js/manual.js`](#jsmanualjs) | 120 | Manual completo, **generado** desde `docs/manual.md` |
-| [`js/app.js`](#jsappjs) | 4400 | La aplicación: estado, vistas, mapa, eventos |
+| [`js/narrador.js`](#jsnarradorjs) |  | Narrador IA con Claude (asistente o DJ completo) y ⚙️ Opciones |
+| [`js/app.js`](#jsappjs) | 4500 | La aplicación: estado, vistas, mapa, eventos |
 | [`sw.js`](#swjs) (raíz) | 50 | Service worker: uso sin conexión |
 | [`tools/screenshots.mjs`](#toolsscreenshotsmjs) | 210 | Capturas de la documentación (Node, fuera de la web) |
 | [`tools/build-manual.py`](#herramientas) | 60 | Genera `js/manual.js` (Python) |
@@ -27,6 +28,7 @@ index.html
        js/layouts.js     ← usa svgURL (portraits.js)
        js/pieces.js      ← usa svgURL, randomPortrait (portraits.js) y TILE_STYLES (layouts.js)
        js/manual.js      ← sin dependencias
+       js/narrador.js    ← solo declara funciones; usa app.js al ejecutarse
        js/app.js         ← usa todo lo anterior; arranca la web
 sw.js                    ← lo registra app.js (solo por http/https)
 ```
@@ -120,6 +122,24 @@ Dibujos y catálogo de todo lo que se coloca en el mapa.
 ```
 uv run --with markdown-it-py python tools/build-manual.py
 ```
+
+---
+
+## js/narrador.js
+
+El narrador IA. Llama a la **API de Claude** (`POST https://api.anthropic.com/v1/messages`) directamente desde el navegador con la clave de quien juega; no hay servidor.
+
+- **Por qué `fetch` y no el SDK oficial**: la web no tiene paso de compilación ni dependencias externas y funciona sin conexión; el SDK habría que empaquetarlo o cargarlo de fuera. Las cabeceras: `x-api-key`, `anthropic-version: 2026-10-21` y `anthropic-dangerous-direct-browser-access: true` (necesaria para llamar desde un navegador).
+- **Clave**: en `localStorage` (`sd2d6-ia-clave`), aparte del estado de la partida, así no sale al exportar.
+- **Petición** (`aiRequest`): modelo elegido (por defecto `claude-opus-5-5`), `max_tokens` 64000 con streaming SSE, esfuerzo (`output_config.effort`) según «Respuesta», razonamiento adaptativo (el predeterminado), caché de prompt (`cache_control` en el último bloque fijo del `system` y automática en la conversación) y, en Opus y Sonnet, `fallbacks: "default"` (cabecera `server-side-fallback-2026-07-01`): si el modelo declina por sus filtros de seguridad, la API reintenta con otro adecuado.
+- **System** (`aiSystem`): el papel del narrador (`AI_ROLE`), las reglas del manual como texto y, si hay una aventura en juego (`state.adventure`), su guía. Es fijo durante la partida para aprovechar la caché.
+- **Contexto** (`aiContext`): en cada mensaje del usuario va un bloque `<contexto>` con modo, jugadores, personajes, Relojes, amenazas, el mapa (piezas con casilla y si están ocultas) y el registro reciente.
+- **Herramientas** (`aiTools`, `aiApply`): `pedir_tirada`, `aplicar_consecuencia`, `reloj`, `crear_amenaza`, `colocar`, `mover`, `quitar`, `visibilidad`, `niebla`, `escenario`. Llevan `eager_input_streaming`, así que la entrada se analiza de forma estricta y se valida contra su esquema (`aiValidate`) antes de ejecutarla; si falla, vuelve a Claude como error.
+- **Turno** (`aiSend`, `aiTurn`): bucle de hasta 8 vueltas mientras Claude pida herramientas; todas las respuestas a herramientas van juntas en un mensaje. En modo asistente las herramientas (salvo pedir tirada) quedan como propuestas (`aiResolve`).
+- **Historial**: solo se añade, nunca se editan turnos anteriores (los bloques de razonamiento se devuelven tal cual, con su firma). Tras un cambio de modelo por rechazo, lo anterior al bloque `fallback` no se reenvía (`aiEcho`). Si la respuesta es `refusal`, no se ejecuta nada. **🧹 Nueva** (`aiReset`) empieza otra conversación con un resumen.
+- **Tiradas** (`aiOnRoll`): app.js la llama al fijar una tirada; en modo DJ completo se envía sola al narrador.
+- **Panel y opciones**: `drawerNarrador`, `renderAiPanel` y `paintLive` (el texto que llega), `onAiClick`; `openOptions` y `onOptionsEvent` para ⚙️ Opciones. Voz con `speechSynthesis` y dictado con `SpeechRecognition`, si el navegador los tiene.
+- **Estado**: `state.aiCfg` (modelo, esfuerzo, modo, jugadores, voz, rótulo, límites) y `state.ai` (`messages` para la API, `chat` para la pantalla, `usage`, `caption` para la vista de jugadores).
 
 ---
 

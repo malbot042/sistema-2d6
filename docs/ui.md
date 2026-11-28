@@ -12,6 +12,8 @@ Recorrido por la web, sección a sección. Las reglas del juego están en [manua
 - [Amenazas](#amenazas)
 - [Reglas](#reglas)
 - [Móvil y tableta](#móvil-y-tableta)
+- [Narrador IA](#narrador-ia)
+- [Opciones](#opciones)
 - [Guardado y copias](#guardado-y-copias)
 - [Direcciones de cada pantalla](#direcciones-de-cada-pantalla)
 
@@ -33,6 +35,7 @@ Recorrido por la web, sección a sección. Las reglas del juego están en [manua
 |---|---|
 | Logotipo | Vuelve a la Mesa |
 | Pestañas | Mesa, Aventuras, Personajes, Relojes, Amenazas y Reglas. En el móvil van abajo |
+| **⚙️ Opciones** | Configuración del narrador IA: clave, modelo, modo de juego y voz (ver [Opciones](#opciones)) |
 | **🎨 Estilo** | Elige uno de los seis estilos visuales: Expediente, Neón mutante, Puente holográfico, Terminal, Pergamino y Grimorio. Cada estilo pertenece a una **ambientación** (urbano-noir, ciencia ficción o fantasía), que fija los nombres de los Estados, los rostros generados y el género por defecto de la biblioteca |
 | **🎲** | Muestra u oculta el panel de dados |
 | **⋯** | Exportar partida, importar partida y reiniciar todo |
@@ -61,6 +64,7 @@ Es la pantalla de juego. De arriba abajo:
 | **➕ Añadir** | Biblioteca: favoritos, recientes, conjuntos, mis imágenes, 212 elementos por categoría, emoji y ficha personalizada |
 | **🗺 Mapa** | Nombre, fondo e imagen propia (con ajuste de rejilla), planos de ejemplo, generador de planos, tamaño N×M, rejilla, coordenadas, escala en metros, vista de jugadores, exportar/importar/PNG y ayuda de manejo |
 | **⏱ Relojes** | Los Relojes de la partida, para avanzarlos sin salir de la Mesa, y crear uno rápido |
+| **🎭 IA** | El narrador IA (ver [Narrador IA](#narrador-ia)) |
 
 **Usar el mapa**
 - **Tocar** una pieza la selecciona y **arrastrar** la mueve.
@@ -181,6 +185,48 @@ Las amenazas son PNJ sin hoja: concepto, un Reloj y dos o tres consecuencias.
 
 ---
 
+## Narrador IA
+
+Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 IA**. Necesita tu clave de la API de Anthropic, que se pone en [⚙️ Opciones](#opciones). Funciona con conexión a internet; lo demás de la web sigue funcionando sin ella.
+
+**Dos modos** (se cambian arriba del panel o en Opciones):
+
+| Modo | Quién dirige | Qué hace la IA |
+|---|---|---|
+| **Asistente** | Un DJ humano | Describe escenas, propone complicaciones para un 7–9 o un 6−, da voz a los PNJ, inventa ideas y resume. Lo que quiera cambiar en la mesa llega como **propuesta** con **✓ Aplicar** / **✕** |
+| **DJ** | La IA | Narra, pregunta qué hacéis, **pide tiradas** (prepara el panel de dados con el personaje y el Atributo) y, al fijar el resultado, lo interpreta y **aplica las consecuencias** ella misma |
+
+**Qué puede hacer en la mesa**: preparar una tirada, poner o quitar Estados, Heridas e Impulso, crear y avanzar Relojes, crear amenazas, colocar, mover, quitar, ocultar o mostrar fichas, revelar o tapar la niebla, y cambiar de escenario o generar uno nuevo. Cada cambio queda en el **Registro** con 🎭. **Los dados los tira siempre la web**, nunca la IA.
+
+**Qué sabe**: las reglas del manual, la guía de la aventura que estéis jugando (si es una de las incluidas) y, en cada mensaje, el estado de la partida: personajes, Relojes, amenazas, lo que hay en el mapa (incluido lo oculto, que en modo DJ no revela) y las últimas tiradas.
+
+**Cómo se usa**
+- Escribe en el cuadro y pulsa **Enviar** (o **Ctrl+Intro**). El desplegable indica **quién habla**: el DJ / la mesa, o un personaje (útil en grupo). **🎤** dicta, si el navegador lo permite.
+- Los botones rápidos lanzan peticiones habituales: *Describe la escena*, *Complicación 7–9*, *Voz de PNJ*, *Ideas* (asistente) o *Empezar*, *Continuar*, *¿Dónde estamos?* (DJ).
+- En cada respuesta: **🔊** la lee en voz alta y **📺** la muestra en la vista de jugadores. En modo DJ completo, la narración puede aparecer sola en la vista de jugadores (Opciones).
+- En modo asistente, al fijar una tirada aparece en el chat con **🎭 Sugerir consecuencias**.
+- **■ Detener** corta la respuesta. **🧹 Nueva** empieza otra conversación, con un resumen de lo jugado o desde cero: las conversaciones muy largas son más lentas y caras.
+- Abajo se ve cuánto se ha usado (tokens enviados, cuántos salieron de la caché, más baratos, y generados).
+
+---
+
+## Opciones
+
+**⚙️** en la barra superior.
+
+| Opción | Detalle |
+|---|---|
+| Clave de la API | Se crea en console.anthropic.com → API Keys. Se guarda **solo en este navegador** (no va en las partidas exportadas) y solo se envía a la API de Anthropic. **Probar la clave** hace una petición mínima; **Borrar la clave** la quita del navegador |
+| Modelo | Claude Opus 5.5 (mejor narración, recomendado), Sonnet 5.5 (equilibrio) o Haiku 5.5 (rápido y barato) |
+| Respuesta | Rápida, Normal o Pensada (razona más antes de contestar) |
+| Cómo se juega | Asistente del DJ o DJ completo; en solitario o grupo en la mesa (en grupo reparte el protagonismo y nombra a quién le toca) |
+| Límites y tono | Lo que quieras evitar o el tono buscado («violencia moderada», «tono pulp»…) |
+| Voz y vista de jugadores | Leer las respuestas en voz alta; mostrar la narración del DJ IA en la vista de jugadores |
+
+El uso de la IA se paga en tu cuenta de Anthropic según el modelo y lo que se hable. La conversación se guarda con la partida (y se exporta con ella); la clave no.
+
+---
+
 ## Móvil y tableta
 
 **Distribución**
@@ -224,6 +270,7 @@ Cada pantalla tiene su propia dirección: se puede **enlazar**, **guardar en fav
 |---|---|
 | `…/#mapa` (o `#mesa`) | La Mesa, con el escenario activo |
 | `…/#mapa/catacumbas` | La Mesa con ese escenario (su nombre en minúsculas, sin tildes y con guiones; si dos se llaman igual, el segundo lleva `-2`) |
+| `…/#narrador` | La Mesa con el narrador IA abierto |
 | `…/#dados` | El panel de dados (en el móvil se abre; en pantallas grandes se resalta) |
 | `…/#aventuras` | Aventuras |
 | `…/#personajes` | Personajes |
