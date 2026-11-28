@@ -9,7 +9,7 @@ La web es **JavaScript sin dependencias ni paso de compilación**: los archivos 
 | [`js/layouts.js`](#jslayoutsjs) | 170 | Fondos, estilos de suelos y muros, planos de ejemplo y conjuntos |
 | [`js/pieces.js`](#jspiecesjs) | 610 | Dibujos de piezas vistas desde arriba, kits de escena y la biblioteca de elementos |
 | [`js/manual.js`](#jsmanualjs) | 120 | Manual completo, **generado** desde `docs/manual.md` |
-| [`js/narrador.js`](#jsnarradorjs) |  | Narrador IA con Claude (asistente o DJ completo) y ⚙️ Opciones |
+| [`js/narrador.js`](#jsnarradorjs) | 820 | Narrador IA con Claude (asistente o DJ completo) y ⚙️ Opciones |
 | [`js/app.js`](#jsappjs) | 4500 | La aplicación: estado, vistas, mapa, eventos |
 | [`sw.js`](#swjs) (raíz) | 50 | Service worker: uso sin conexión |
 | [`tools/screenshots.mjs`](#toolsscreenshotsmjs) | 210 | Capturas de la documentación (Node, fuera de la web) |
