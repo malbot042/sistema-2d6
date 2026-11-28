@@ -1257,3 +1257,31 @@ body[data-tab="mesa"] { overflow: hidden; }
 .quick-item:hover { border-color: var(--accent); }
 .quick-item img { width: 100% !important; height: 100% !important; object-fit: contain; }
 .token.unnamed .tk-name { display: none; }
+
+/* =========================================================
+   Oculto para los jugadores, niebla de guerra y vista de jugadores
+   ========================================================= */
+.token.secret { outline: 2px dashed #b48cff; outline-offset: 2px; }
+.token.secret > img, .token.secret > .emo, .token.secret.tile, .token.secret.note { opacity: .5; }
+.token .tk-secret { position: absolute; left: -8px; top: -8px; font-size: 12px; line-height: 1; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.8)); }
+.token.tile .tk-secret { left: 4px; top: 4px; }
+.fog-layer { position: absolute; left: 0; top: 0; pointer-events: none; }
+.fog-layer path { fill: rgba(16, 16, 28, .55); }
+.fog-layer.opaque path { fill: #0d0d13; }
+body.player-view .topbar, body.player-view #tabs, body.player-view .dice-panel, body.player-view .fab-dice,
+body.player-view .dice-backdrop, body.player-view .mesa-dock { display: none !important; }
+body.player-view .layout { display: block; padding: 0; margin: 0; max-width: none; }
+body.player-view .view { padding: .4em !important; }
+body.player-view #tab-mesa.active { height: calc(100dvh - .8em); min-height: 0; }
+.pv-bar { flex: none; display: flex; align-items: center; gap: .4em; margin-bottom: .4em; min-height: 40px; }
+.pv-bar .zoom-ctl { position: static; box-shadow: none; flex-direction: row; }
+.pv-bar b { font-family: var(--font-head); font-size: 1.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
+.gen-row, .row.wrap { display: flex; flex-wrap: wrap; gap: .3em; }
+/* Con más herramientas, la fila se desplaza en horizontal en pantallas estrechas en vez de ensanchar la página */
+.map-bar .map-tools { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.map-bar .map-tools::-webkit-scrollbar { display: none; }
+.map-bar .map-tools > * { flex: none; }
+@media (max-width: 760px) {
+  .map-bar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "tools zoom" "sel sel"; }
+}

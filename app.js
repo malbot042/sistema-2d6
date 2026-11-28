@@ -20,6 +20,8 @@ const STORAGE_KEY = 'sd2d6-state-v2';
 // Versión de los archivos (index.html la pone en cada <script>) para que la caché no mezcle versiones
 const ASSET_V = new URL(document.currentScript.src).searchParams.get('v') || '';
 const OLD_STORAGE_KEY = 'sd2d6-state-v1';
+// Segunda ventana para la mesa de los jugadores: solo el mapa, sin lo oculto y con la niebla opaca
+const PLAYER = new URLSearchParams(location.search).get('vista') === 'jugadores';
 const CELL = 48;
 const DEFAULT_SCALE = 1.5;  // metros por casilla
 
@@ -81,6 +83,7 @@ function load() {
 }
 
 let state = load();
+if (PLAYER) state.tab = 'mesa';
 state.tab = 'mesa';         // siempre se abre en la mesa: tablero limpio o la partida en curso
 let current = null;         // tirada en curso (no se persiste)
 let selectedToken = null;   // ficha seleccionada en el tablero
@@ -129,6 +132,7 @@ function setDiceOpen(v) {
 
 let saveTimer = null;
 function save() {
+  if (PLAYER) return pvSave();
   trackUndo();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -210,7 +214,7 @@ function addLog(text, kind = '') {
 }
 
 /* Reduce una imagen subida y la devuelve como dataURL (recorte cuadrado opcional). */
-function readImage(file, max, square = false) {
+function readImage(file, max, square = false, type = 'image/jpeg') {
   return new Promise((res, rej) => {
     const reader = new FileReader();
     reader.onerror = rej;
@@ -228,12 +232,34 @@ function readImage(file, max, square = false) {
         cv.width = Math.round(sw * k);
         cv.height = Math.round(sh * k);
         cv.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
-        res({ url: cv.toDataURL('image/jpeg', 0.82), w: cv.width, h: cv.height });
+        res({ url: cv.toDataURL(type, 0.82), w: cv.width, h: cv.height });
       };
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
   });
+}
+
+const readDataURL = file => new Promise((res, rej) => {
+  const r = new FileReader();
+  r.onerror = rej;
+  r.onload = () => res(r.result);
+  r.readAsDataURL(file);
+});
+
+/* Imágenes propias para el mapa: se reducen a 256 px (con transparencia) y viajan con la partida. */
+async function addAssets(files) {
+  const added = [];
+  for (const f of files) {
+    if (!f.type.startsWith('image/')) continue;
+    try {
+      const url = f.type === 'image/svg+xml' && f.size < 150000 ? await readDataURL(f) : (await readImage(f, 256, false, 'image/webp')).url;
+      const a = { id: uid(), name: f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim().slice(0, 40) || 'Imagen', src: url };
+      (state.assets ||= []).push(a);
+      added.push(a);
+    } catch (e) { toast(`No se pudo leer «${f.name}».`, true); }
+  }
+  return added;
 }
 
 /* ---------- Probabilidades ---------- */
@@ -702,6 +728,7 @@ function onSceneDialog(e) {
    ========================================================= */
 
 function render() {
+  if (PLAYER) { renderChrome(); return renderMesa(); }
   renderChrome();
   const views = { aventuras: renderAventuras, mesa: renderMesa, personajes: renderPersonajes, relojes: renderRelojes, amenazas: renderAmenazas, reglas: renderReglas };
   (views[state.tab] || renderMesa)();
@@ -1024,13 +1051,12 @@ const DRAWER_TABS = [['fichas', '♟ Fichas'], ['anadir', '➕ Añadir'], ['esce
 const miniPips = (n, max, on, off) => on.repeat(n) + off.repeat(Math.max(0, max - n));
 
 function renderMesa(opts = {}) {
+  if (PLAYER) return renderPlayer(opts);
   const b = activeBoard();
   if (pendingFit) { state.ui.zoomMul = 1; view = { x: null, y: null }; }
   const cell = cellSize();
-  const bg = boardBG(b);
   // Se conserva el desplazamiento del mapa ampliado entre renders
   const mul = state.ui.zoomMul || 1;
-  const placingEl = findEl(placing);
   if (multi.size) {
     multi = new Set([...multi].filter(id => b.tokens.some(t => t.id === id)));
     if (multi.size === 1) { selectedToken = [...multi][0]; multi.clear(); }
@@ -1049,6 +1075,7 @@ function renderMesa(opts = {}) {
         <img src="${boardThumb(x)}" alt="">${esc(x.name)}</button>`).join('')}
       <select id="b-switch" aria-label="Escenario">${state.boards.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>🗺 ${esc(x.name)}</option>`).join('')}</select>
       <button class="btn ghost tiny" id="b-new" title="Crear una escena con terreno, tamaño y fichas">+ Escena</button>
+      <button class="btn ghost tiny" data-player-view title="Abre otra ventana solo con el mapa para los jugadores (tele, proyector, segunda pantalla)">📺 <span class="lbl">Vista de </span>jugadores</button>
       <button class="btn ghost tiny" id="b-blank" title="Añadir un tablero vacío">+ <span class="lbl">Tablero </span>vacío</button>
     </div>
     <div class="mesa-grid">
@@ -1056,6 +1083,7 @@ function renderMesa(opts = {}) {
         <div class="map-bar">
           <div class="map-tools" role="toolbar" aria-label="Herramientas del mapa">
             <button class="icon-btn ${tool === 'build' ? 'active' : ''}" data-tool="build" title="Construir: salas, paredes, pincel de suelo, relleno y goma (B)" aria-pressed="${tool === 'build'}">🔨</button>
+            <button class="icon-btn ${tool === 'fog' ? 'active' : ''}" data-tool="fog" title="Niebla de guerra: revelar y tapar zonas para los jugadores (N)" aria-pressed="${tool === 'fog'}">🌫</button>
             <button class="icon-btn ${tool === 'area' ? 'active' : ''}" data-tool="area" title="Seleccionar varias: arrastra un marco o toca piezas (con ratón, también Mayús + arrastrar)" aria-pressed="${tool === 'area'}">⬚</button>
             <button class="icon-btn ${tool === 'measure' ? 'active' : ''}" data-tool="measure" title="Medir distancias (M)" aria-pressed="${tool === 'measure'}">📏</button>
             <button class="icon-btn ${state.ui.snap !== false ? 'active' : ''}" data-snap title="Ajustar a la rejilla: ${state.ui.snap !== false ? 'sí' : 'no (posición libre)'}" aria-pressed="${state.ui.snap !== false}">🧲</button>
@@ -1071,16 +1099,7 @@ function renderMesa(opts = {}) {
             <button class="icon-btn" data-zoom="in" title="Acercar (+)" ${mul >= ZOOM_MAX ? 'disabled' : ''}>+</button>
           </div>
         </div>
-        <div class="board-wrap ${mul > 1 ? 'zoomed' : ''} ${tool === 'measure' ? 'measuring' : ''} ${tool === 'build' ? 'building' : ''} ${tool === 'area' ? 'selecting' : ''} ${placingEl ? 'placing' : ''}" id="board-wrap">
-          <div class="board ${state.ui.names ? 'names' : ''} ${bg ? '' : 'neutral'} ${!bg && ['pizarra', 'noche'].includes(b.tint) ? 'dark' : ''}" id="board" style="width:${b.cols * cell}px;height:${b.rows * cell}px;${bg ? `background-image:url('${bg}');` : `background-color:${tintColor(b.tint)};`}">
-            <div class="paint-layer" id="paint-layer" style="--cell:${cell}px">${paintHTML(b, cell)}</div>
-            ${b.showGrid ? `<div class="grid" style="background-size:${cell}px ${cell}px"></div>` : ''}
-            ${stackOrder(b).map(t => tokenHTML(t, cell)).join('')}
-            ${b.coords ? coordsHTML(b, cell) : ''}
-            <svg class="measure-layer" id="measure-layer" width="${b.cols * cell}" height="${b.rows * cell}">${measureSVG(b, cell)}</svg>
-            <div class="place-ghost" id="place-ghost" style="display:none"></div>
-          </div>
-        </div>
+        ${boardHTML(b, cell)}
       </div>
       <div class="mesa-dock">
         ${DRAWER_TABS.map(([k, l]) => `<button class="btn ghost" data-sheet="${k}">${l}</button>`).join('')}
@@ -1096,17 +1115,162 @@ function renderMesa(opts = {}) {
         ${state.ui.drawer === 'escenario' ? drawerEscenario(b) : state.ui.drawer === 'relojes' ? drawerRelojes() : state.ui.drawer === 'anadir' ? drawerAnadir() : drawerFichas(b)}
       </aside>
     </div>`;
+  if (finishBoard(opts) && ctxFor) renderCtx();
+}
+
+/* Marco y tablero: fondo, suelo pintado, rejilla, fichas, niebla, regla y vista previa.
+   En la vista de jugadores no aparece lo oculto ni lo que está bajo la niebla. */
+function boardHTML(b, cell) {
+  const bg = boardBG(b), mul = state.ui.zoomMul || 1, fog = b.fog?.on;
+  let toks = stackOrder(b);
+  if (PLAYER) toks = toks.filter(t => !t.hidden && (!fog || t.charId || isFloor(t) || fogOpenAt(b, t)));
+  // Con niebla, los personajes jugadores quedan por encima de ella
+  const under = fog ? toks.filter(t => !t.charId) : toks, over = fog ? toks.filter(t => t.charId) : [];
+  return `<div class="board-wrap ${mul > 1 ? 'zoomed' : ''} ${tool === 'measure' ? 'measuring' : ''} ${tool === 'build' || tool === 'fog' ? 'building' : ''} ${tool === 'area' ? 'selecting' : ''} ${findEl(placing) ? 'placing' : ''}" id="board-wrap">
+    <div class="board ${state.ui.names ? 'names' : ''} ${bg ? '' : 'neutral'} ${!bg && ['pizarra', 'noche'].includes(b.tint) ? 'dark' : ''}" id="board" style="width:${b.cols * cell}px;height:${b.rows * cell}px;${bg ? `background-image:url('${bg}');background-size:${(b.bgS || 1) * 100}% ${(b.bgS || 1) * 100}%;background-position:${(b.bgX || 0) * cell}px ${(b.bgY || 0) * cell}px;` : `background-color:${tintColor(b.tint)};`}">
+      <div class="paint-layer" id="paint-layer" style="--cell:${cell}px">${paintHTML(b, cell)}</div>
+      ${b.showGrid ? `<div class="grid" style="background-size:${cell}px ${cell}px"></div>` : ''}
+      ${under.map(t => tokenHTML(t, cell)).join('')}
+      ${fog ? fogSVG(b, cell) : ''}
+      ${over.map(t => tokenHTML(t, cell)).join('')}
+      ${b.coords ? coordsHTML(b, cell) : ''}
+      <svg class="measure-layer" id="measure-layer" width="${b.cols * cell}" height="${b.rows * cell}">${measureSVG(b, cell)}</svg>
+      <div class="place-ghost" id="place-ghost" style="display:none"></div>
+    </div>
+  </div>`;
+}
+
+/* Ajusta el zoom al marco y coloca el tablero. Devuelve false si ha hecho falta volver a pintar. */
+function finishBoard(opts) {
   // El zoom parte del mapa completo; si el marco cambia de tamaño, se vuelve a encajar
   pendingFit = false;
   const z = state.zoom;
   fitZoom();
-  if (Math.abs(state.zoom - z) > 0.001) { save(); return renderMesa(opts); }
+  if (Math.abs(state.zoom - z) > 0.001) { save(); renderMesa(opts); return false; }
   if (opts.anchor) {
     // Mantiene bajo el puntero (o los dedos) el mismo punto del mapa al acercar o alejar
+    const cell = cellSize();
     view = { x: opts.anchor.ox - opts.anchor.px * cell, y: opts.anchor.oy - opts.anchor.py * cell };
   }
   applyView();
-  if (ctxFor) renderCtx();
+  return true;
+}
+
+/* ---------- Vista de jugadores (segunda ventana o pantalla) ---------- */
+const pvCanMove = t => !!t.charId && !t.lock && state.ui.playersMove !== false;
+
+function renderPlayer(opts = {}) {
+  const b = activeBoard();
+  if (pendingFit) { state.ui.zoomMul = 1; view = { x: null, y: null }; }
+  const cell = cellSize(), mul = state.ui.zoomMul || 1;
+  document.body.classList.add('player-view');
+  $('#tab-mesa').innerHTML = `
+    <div class="pv-bar">
+      <b class="grow">${esc(b.name)}</b>
+      ${scaleRefHTML(b, cell)}
+      <button class="icon-btn ${tool === 'measure' ? 'active' : ''}" data-tool="measure" title="Medir distancias (M)">📏</button>
+      <div class="zoom-ctl" role="group" aria-label="Zoom">
+        <button class="icon-btn" data-zoom="out" title="Alejar (−)" ${mul <= 1 ? 'disabled' : ''}>−</button>
+        <button class="zoom-val" data-zoom="fit" title="Ver el mapa completo (0)">${mul > 1 ? Math.round(mul * 100) + ' %' : 'Completo'}</button>
+        <button class="icon-btn" data-zoom="in" title="Acercar (+)" ${mul >= ZOOM_MAX ? 'disabled' : ''}>+</button>
+      </div>
+      <button class="icon-btn" data-fullscreen title="Pantalla completa">⛶</button>
+    </div>
+    ${boardHTML(b, cell)}`;
+  finishBoard(opts);
+}
+
+/* Los jugadores solo mueven sus personajes: se escribe esa posición sobre lo último que guardó el DJ. */
+function pvSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const fresh = JSON.parse(localStorage.getItem(STORAGE_KEY)), mb = activeBoard();
+      const fb = fresh && fresh.boards.find(x => x.id === mb.id);
+      if (!fb) return;
+      let changed = false;
+      fb.tokens.forEach(t => {
+        const m = mb.tokens.find(x => x.id === t.id);
+        if (m && pvCanMove(t) && (m.x !== t.x || m.y !== t.y)) { t.x = m.x; t.y = m.y; changed = true; }
+      });
+      if (changed) localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+    } catch (e) { /* sin almacenamiento */ }
+  }, 100);
+}
+
+/* Las dos ventanas se mantienen al día: cada una escucha lo que guarda la otra. */
+let syncPending = null;
+function applyExternal(raw) {
+  if (drag || pinch) { syncPending = raw; return; }
+  syncPending = null;
+  const prev = state, next = normalize(JSON.parse(raw));
+  if (PLAYER) {
+    next.tab = 'mesa';
+    next.ui.zoomMul = prev.ui.zoomMul;
+    if (next.activeBoard !== prev.activeBoard) pendingFit = true;
+  }
+  state = next;
+  if (!PLAYER) trackUndo();
+  render();
+}
+
+/* ---------- Niebla de guerra ---------- */
+const FOG_MODES = [['reveal', '👁', 'Revelar'], ['hide', '🌫', 'Tapar'], ['rect', '⬚', 'Revelar zona']];
+const fogMode = () => (FOG_MODES.some(([k]) => k === state.ui.fogMode) ? state.ui.fogMode : 'reveal');
+const fogOpenAt = (b, t) => !!b.fog.open[Math.floor(t.x + tW(t) / 2) + ',' + Math.floor(t.y + tH(t) / 2)];
+
+/* Las casillas tapadas como un solo trazado (una tira por tramo de cada fila). */
+function fogSVG(b, cell) {
+  const open = b.fog.open || {};
+  let d = '';
+  for (let y = 0; y < b.rows; y++) {
+    for (let x = 0; x < b.cols;) {
+      if (open[x + ',' + y]) { x++; continue; }
+      let n = 1;
+      while (x + n < b.cols && !open[x + n + ',' + y]) n++;
+      d += `M${x} ${y}h${n}v1h${-n}z`;
+      x += n;
+    }
+  }
+  return `<svg class="fog-layer ${PLAYER ? 'opaque' : ''}" id="fog-layer" viewBox="0 0 ${b.cols} ${b.rows}" preserveAspectRatio="none" width="${b.cols * cell}" height="${b.rows * cell}"><path d="${d}"/></svg>`;
+}
+const drawFog = b => { const f = $('#fog-layer'); if (f) f.outerHTML = fogSVG(b, cellSize()); };
+
+function fogBarHTML(b) {
+  const m = fogMode();
+  return `<div class="build-bar" role="toolbar" aria-label="Niebla de guerra">
+    ${FOG_MODES.map(([k, ico, name]) => `<button class="tool-chip ${m === k ? 'on' : ''}" data-fog-mode="${k}" aria-pressed="${m === k}"><span>${ico}</span><span class="lbl">${name}</span></button>`).join('')}
+    <button class="btn ghost tiny" data-fog="all" title="Quitar la niebla de todo el mapa">Todo visible</button>
+    <button class="btn ghost tiny" data-fog="none" title="Volver a tapar todo el mapa">Todo tapado</button>
+    <button class="btn ghost tiny" data-fog="off" title="Desactivar la niebla en este escenario">Sin niebla</button>
+    <button class="btn tiny" data-build-done title="Volver a seleccionar y mover (Esc)">Hecho</button>
+  </div>`;
+}
+
+function fogCells(b, cells, reveal) {
+  const open = b.fog.open;
+  cells.forEach(k => { if (reveal) open[k] = 1; else delete open[k]; });
+}
+function fogStroke(b, p) {
+  const to = { x: Math.floor(p.x), y: Math.floor(p.y) }, from = drag.last || to, cells = [];
+  const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+  // Pincel de 3×3 casillas: revelar a mano es más rápido
+  for (let i = 0; i <= steps; i++) {
+    const cx = Math.round(from.x + (to.x - from.x) * (steps ? i / steps : 0)), cy = Math.round(from.y + (to.y - from.y) * (steps ? i / steps : 0));
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      const x = cx + dx, y = cy + dy;
+      if (x >= 0 && y >= 0 && x < b.cols && y < b.rows) cells.push(x + ',' + y);
+    }
+  }
+  drag.last = to;
+  fogCells(b, cells, fogMode() === 'reveal');
+  drawFog(b);
+}
+function fogEnd(b, d, p) {
+  if (fogMode() !== 'rect') return;
+  const r = rectSpan(b, d.a, p), cells = [];
+  for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) cells.push(x + ',' + y);
+  fogCells(b, cells, true);
 }
 
 /* Coloca el tablero en el marco. Sin zoom va centrado; con zoom se desplaza libremente
@@ -1140,6 +1304,7 @@ function coordsHTML(b, cell) {
    Mientras el menú del botón derecho está abierto no se repite aquí. */
 function mapSelHTML(b) {
   if (tool === 'build') return buildBarHTML();
+  if (tool === 'fog') return fogBarHTML(b);
   const el = findEl(placing);
   if (el) return `<div class="place-bar">
     <img class="${el.piece ? 'piece-ico' : 'face'}" src="${elementIcon(el, libSide())}" alt="">
@@ -1182,6 +1347,7 @@ function multiBarHTML(b) {
     <button class="icon-btn" data-multi="rot" title="Girar el grupo 90° (E)">↻</button>
     <button class="icon-btn" data-multi="dup" title="Duplicar (Ctrl+D)">⧉</button>
     <button class="icon-btn" data-multi="save" title="Guardar como conjunto en la biblioteca">⭐</button>
+    <button class="icon-btn" data-multi="hide" title="Ocultar o mostrar a los jugadores (H)">🙈</button>
     <button class="icon-btn" data-multi="lock" title="Bloquear o desbloquear">${toks.every(t => t.lock) ? '🔓' : '🔒'}</button>
     <button class="icon-btn" data-multi="del" title="Quitar (Supr)">🗑</button>
     <button class="icon-btn" data-multi="clear" title="Deseleccionar (Esc)">×</button>
@@ -1200,8 +1366,8 @@ const toneCSS = t => (t.tone && TONES[t.tone] ? `;filter:${TONES[t.tone][1]}${t.
 function tokenHTML(t, cell) {
   const sel = isSel(t.id);
   const op = t.op != null && t.op < 1 ? `;opacity:${t.op}` : '';
-  const flags = `${sel ? 'selected' : ''} ${t.lock ? 'locked' : ''} ${layerOf(t) === 'top' ? 'top' : ''}`;
-  const elev = t.elev ? `<span class="tk-elev" title="Altura">▲${fmtM(t.elev)}</span>` : '';
+  const flags = `${sel ? 'selected' : ''} ${t.lock ? 'locked' : ''} ${layerOf(t) === 'top' ? 'top' : ''} ${t.hidden ? 'secret' : ''}`;
+  const elev = (t.elev ? `<span class="tk-elev" title="Altura">▲${fmtM(t.elev)}</span>` : '') + (t.hidden ? '<span class="tk-secret" title="Oculto a los jugadores">🙈</span>' : '');
   if (t.tile) {
     // Suelo o camino: rectángulo estirable; su nombre lleva las medidas reales
     const sc = activeBoard().scale || DEFAULT_SCALE;
@@ -1480,11 +1646,27 @@ function drawerEscenario(b) {
         <label class="btn ghost tiny">📷 Imagen de fondo propia<input type="file" id="b-bg" accept="image/*" hidden></label>
         ${b.bg ? `<button class="btn ghost tiny" id="b-bg-clear">Quitar imagen</button>` : ''}
       </div>
+      ${b.bg ? `<div class="bg-fit stack">
+        <div class="sec-title">Ajustar la rejilla a la imagen</div>
+        <small class="muted">Si el mapa ya trae cuadrícula: pon tantas columnas como casillas tenga de ancho y afina con el desplazamiento y la escala.</small>
+        <div class="row">
+          <label>Columnas <input type="number" id="b-cols2" min="4" max="80" value="${b.cols}"></label>
+          ${b.bgW ? `<button class="btn ghost tiny" data-bg="rows" title="Calcula las filas para que la imagen no se deforme">↕ Filas según la imagen (${clamp(Math.round(b.cols * b.bgH / b.bgW), 4, 80)})</button>` : ''}
+        </div>
+        <div class="row"><span class="muted">Desplazar</span>
+          <button class="icon-btn" data-bg="x-" title="Izquierda">←</button><button class="icon-btn" data-bg="x+" title="Derecha">→</button>
+          <button class="icon-btn" data-bg="y-" title="Arriba">↑</button><button class="icon-btn" data-bg="y+" title="Abajo">↓</button>
+          <button class="btn ghost tiny" data-bg="reset">Restablecer</button>
+        </div>
+        <label class="inline">Escala <input type="range" id="b-bgs" min="50" max="200" step="1" value="${Math.round((b.bgS || 1) * 100)}"> <output id="b-bgs-v">${Math.round((b.bgS || 1) * 100)} %</output></label>
+      </div>` : ''}
       <div class="sec-title">Planos de ejemplo <small>se añaden al tablero</small></div>
       <div class="map-gallery small">
         ${Object.entries(LAYOUTS).map(([id, L]) => `<button class="map-thumb" data-apply-layout="${id}" title="Añadir: ${esc(L.name)}"><img src="${layoutThumb(id)}" alt=""><span>${esc(L.name)}</span></button>`).join('')}
       </div>
-      <small class="muted">Ríos, caminos, muros y suelos están en <button class="linklike" data-drawer="anadir">➕ Añadir</button>.</small>
+      <div class="sec-title">Generar plano <small>al azar, según el género</small></div>
+      <div class="gen-row">${GENERATORS.map(([k, ico, n]) => `<button class="btn ghost tiny" data-gen="${k}" title="Crea un mapa base de ${n.toLowerCase()} para retocar">${ico} ${n}</button>`).join('')}</div>
+      <small class="muted">Ríos, caminos, muros y suelos están en <button class="linklike" data-drawer="anadir">➕ Añadir</button>; salas y paredes, con 🔨.</small>
       ${b.tokens.length ? `<button class="btn ghost danger tiny" id="b-clear-items">Vaciar el tablero</button>` : ''}
     </div>
     <div class="card stack">
@@ -1499,15 +1681,31 @@ function drawerEscenario(b) {
       <label class="inline">1 casilla = <input type="number" id="b-scale" min="0.1" step="0.5" value="${b.scale || DEFAULT_SCALE}" style="width:5.5em"> metros</label>
       <small class="muted">El tablero mide ${fmtM(b.cols * (b.scale || DEFAULT_SCALE))} × ${fmtM(b.rows * (b.scale || DEFAULT_SCALE))}. La regla 📏 y las medidas de suelos y muros usan esta escala.</small>
     </div>
+    <div class="card stack">
+      <div class="sec-title">Jugadores</div>
+      <button class="btn tiny" data-player-view>📺 Abrir la vista de jugadores</button>
+      <label class="inline"><input type="checkbox" id="pv-move" ${state.ui.playersMove !== false ? 'checked' : ''}> Pueden mover sus personajes en esa vista</label>
+      <small class="muted">Otra ventana solo con el mapa, para la tele o un proyector. No muestra lo oculto (🙈) ni lo que tapa la niebla (🌫) y se actualiza sola.</small>
+      <div class="sec-title">Guardar y compartir</div>
+      <div class="row wrap">
+        <button class="btn ghost tiny" id="b-export" title="Guarda este escenario (con sus imágenes) en un archivo">💾 Exportar mapa</button>
+        <label class="btn ghost tiny" title="Añade un mapa exportado como escenario nuevo">📂 Importar mapa<input type="file" id="b-import" accept="application/json,.json" hidden></label>
+        <button class="btn ghost tiny" id="b-png" title="Descarga una imagen para imprimir o compartir">🖼 Imagen PNG</button>
+      </div>
+    </div>
     <div class="card stack map-help">
       <div class="sec-title">Manejo del mapa</div>
       <ul>
         <li><b>Botón derecho</b> (o <b>mantener pulsado</b>): girar, escalar, transparencia, capa, altura, duplicar, bloquear…</li>
         <li><b>Rueda</b> o <b>pellizco</b>: zoom hacia el puntero. Con zoom, arrastrar desplaza el mapa (también con dos dedos, el botón central o Espacio + arrastrar); para mover una pieza, tócala primero y luego arrástrala.</li>
         <li>Los suelos, ríos y muros también se tocan primero para moverlos, así no se arrastran sin querer.</li>
+        <li><b>🔨 Construir</b>: salas (con suelo y paredes), paredes rectas, pincel y relleno de suelo, y goma. Tocar una pared abre o cierra una puerta.</li>
+        <li><b>⬚</b> (o Mayús + arrastrar): varias piezas a la vez; se mueven, giran, duplican o guardan como <b>conjunto</b> en la biblioteca.</li>
+        <li><b>🌫 Niebla</b>: revela o tapa zonas para la vista de jugadores. <b>🙈</b> (menú o tecla H) oculta una pieza a los jugadores.</li>
+        <li><b>Recientes</b>: los últimos elementos usados están sobre el mapa (teclas 1–9). Marca ★ tus favoritos en ➕ Añadir.</li>
         <li><b>📏</b> mide en metros; al mover una ficha se ve la distancia recorrida.</li>
         <li><b>🧲</b> ajusta a la rejilla; sin él, posición libre.</li>
-        <li>Teclas: Supr quita · Ctrl+D duplica · Ctrl+C/V copia y pega · Ctrl+Z deshace · Q/E giran · [ ] cambian el orden · flechas mueven · + − 0 zoom · M regla.</li>
+        <li>Teclas: Supr quita · Ctrl+D duplica · Ctrl+C/V copia y pega · Ctrl+A todo · Ctrl+Z deshace · Q/E giran · [ ] cambian el orden · flechas mueven · + − 0 zoom · M regla · B construir · N niebla · H ocultar.</li>
       </ul>
     </div>
     ${state.boards.length > 1 ? `<button class="btn ghost danger tiny" id="b-del">Borrar este escenario</button>` : ''}`;
@@ -1659,6 +1857,12 @@ function onBoardPointerDown(e) {
     drag = { ...base, mode: 'measure' };
     return;
   }
+  if (tool === 'fog') {
+    if (!inBoard(b, p) || !b.fog?.on) return;
+    drag = { ...base, mode: 'fog', a: p };
+    if (fogMode() !== 'rect') fogStroke(b, p);
+    return;
+  }
   if (tool === 'build') {
     if (!inBoard(b, p)) return;
     drag = { ...base, mode: 'build', a: p, done: new Set() };
@@ -1668,9 +1872,9 @@ function onBoardPointerDown(e) {
   const tokEl = e.target.closest('.token');
   const t = tokEl && b.tokens.find(x => x.id === tokEl.dataset.token);
   // Selección de varias: marco al arrastrar, o tocar para añadir/quitar (herramienta ⬚ o Mayús)
-  if (tool === 'area' || (e.shiftKey && e.pointerType === 'mouse')) { drag = { ...base, mode: 'marquee', a: p, add: e.shiftKey || tool === 'area', tokId: t ? t.id : null }; return; }
+  if (!PLAYER && (tool === 'area' || (e.shiftKey && e.pointerType === 'mouse'))) { drag = { ...base, mode: 'marquee', a: p, add: e.shiftKey || tool === 'area', tokId: t ? t.id : null }; return; }
   // Mantener pulsado (táctil) abre el mismo menú que el botón derecho
-  if (e.pointerType !== 'mouse') longPress = setTimeout(() => {
+  if (e.pointerType !== 'mouse' && !PLAYER) longPress = setTimeout(() => {
     if (!drag || drag.moved) return;
     const d = drag;
     drag = null;
@@ -1679,7 +1883,8 @@ function onBoardPointerDown(e) {
   // Se arrastra directamente lo que no es suelo; los suelos y, con zoom, cualquier pieza
   // hay que seleccionarlos antes (un toque); si no, arrastrar desplaza el mapa
   const zoomed = (state.ui.zoomMul || 1) > 1;
-  if (!t || t.lock || (!isSel(t.id) && (isFloor(t) || zoomed))) { drag = pan({ tokId: t ? t.id : null }); return; }
+  if (PLAYER && t && !pvCanMove(t)) { drag = pan(); return; }
+  if (!t || t.lock || (!isSel(t.id) && !PLAYER && (isFloor(t) || zoomed))) { drag = pan({ tokId: t ? t.id : null }); return; }
   if (multi.has(t.id)) {
     drag = { ...base, mode: 'move-multi', id: t.id, els: selTokens(b).filter(x => !x.lock).map(x => {
       const el = $(`#board [data-token="${x.id}"]`);
@@ -1723,6 +1928,7 @@ function onBoardPointerMove(e) {
   if (drag.mode === 'measure') { measure.b = measurePoint(b, boardPoint(e)); drawMeasure(); return; }
   if (drag.mode === 'place') { showGhost(boardPoint(e), drag.a); return; }
   if (drag.mode === 'marquee') { showMarquee(drag.a, boardPoint(e)); return; }
+  if (drag.mode === 'fog') { if (fogMode() === 'rect') showMarquee(drag.a, boardPoint(e)); else fogStroke(b, boardPoint(e)); return; }
   if (drag.mode === 'move-multi') {
     drag.els.forEach(o => { if (o.el) { o.el.classList.add('dragging'); o.el.style.left = o.ox + dx + 'px'; o.el.style.top = o.oy + dy + 'px'; } });
     return;
@@ -1764,6 +1970,7 @@ function onBoardPointerUp(e) {
   clearTimeout(longPress);
   if (pinch) { if (pointers.size < 2) { pinch = null; save(); } return; }
   if (!drag) return;
+  if (syncPending) setTimeout(() => syncPending && !drag && applyExternal(syncPending), 300);
   const d = drag;
   drag = null;
   const b = activeBoard(), cell = cellSize();
@@ -1777,6 +1984,7 @@ function onBoardPointerUp(e) {
     return renderMesa();
   }
   if (d.mode === 'marquee') { endMarquee(b, d, boardPoint(e)); return renderMesa(); }
+  if (d.mode === 'fog') { fogEnd(b, d, boardPoint(e)); return commit(); }
   if (d.mode === 'move-multi') {
     if (!d.moved) { selectIds([d.id]); return renderMesa(); }
     moveGroup(b, b.tokens.filter(t => d.els.some(o => o.id === t.id)), snapV((e.clientX - d.sx) / cell), snapV((e.clientY - d.sy) / cell));
@@ -1808,6 +2016,7 @@ function onBoardPointerUp(e) {
 function selectTokenTap(t) {
   selectedToken = selectedToken === t.id ? null : t.id;
   multi.clear();
+  if (PLAYER) return renderMesa();
   if (selectedToken) {
     if (!['anadir', 'escenario'].includes(state.ui.drawer)) state.ui.drawer = 'fichas';
     if (t.charId) { state.roller.charId = t.charId; state.roller.aspect = ''; state.roller.estados = []; renderRoller(); }
@@ -1861,6 +2070,12 @@ function setTool(t) {
   placing = null;
   if (tool === 'measure') toast('Regla: arrastra sobre el mapa para medir. Sobre una ficha mide desde su centro y cuenta su altura.');
   if (tool === 'build') { clearSel(); toast(BUILD_HINTS[buildTool()]); }
+  if (tool === 'fog') {
+    const b = activeBoard();
+    clearSel();
+    if (!b.fog?.on) { b.fog = { on: true, open: b.fog?.open || {} }; save(); toast('Niebla activada: lo tapado no se ve en la vista de jugadores. Arrastra para revelar.'); }
+    else toast('Niebla: arrastra para revelar o tapar. Tú lo sigues viendo en semitransparente.');
+  }
   if (tool === 'area') toast('Selección: arrastra un marco para elegir varias piezas, o tócalas una a una. Luego arrastra una para mover todas.');
   renderMesa();
 }
@@ -2027,6 +2242,7 @@ function multiAction(b, a) {
   else if (a === 'dup') { const set = makeSet(toks); if (set) placeSet(b, set, x0 + 1, y0 + 1); }
   else if (a === 'rot' || a === 'rot-') rotateGroup(b, toks, a === 'rot' ? 90 : -90);
   else if (a === 'lock') { const lock = toks.some(t => !t.lock); toks.forEach(t => (t.lock = lock || undefined)); }
+  else if (a === 'hide') { const hide = toks.some(t => !t.hidden); toks.forEach(t => (t.hidden = hide || undefined)); }
   else if (a === 'copy') { clip = makeSet(toks); if (clip) toast('Copiado. Ctrl+V, o botón derecho en una casilla → Pegar.'); }
   else if (a === 'save') {
     const set = makeSet(toks);
@@ -2117,9 +2333,9 @@ function cutTile(b, t, cx, cy) {
 }
 
 /* Sala: suelo en todo el rectángulo y paredes en el borde, agrupados. */
-function buildRoom(b, x, y, w, h) {
-  const { floor, wall } = buildMats(), grp = uid();
-  if (state.ui.roomFloor !== false) addTile(b, floor, x, y, w, h, { grp });
+function buildRoom(b, x, y, w, h, { floor, wall } = buildMats(), withFloor = state.ui.roomFloor !== false) {
+  const grp = uid();
+  if (withFloor) addTile(b, floor, x, y, w, h, { grp });
   addTile(b, wall, x, y, w, 1, { grp });
   addTile(b, wall, x, y + h - 1, w, 1, { grp });
   addTile(b, wall, x, y + 1, 1, h - 2, { grp });
@@ -2255,6 +2471,318 @@ function showBuildGhost(p, a) {
   g.style.setProperty('--cell', cell + 'px');
 }
 
+/* ---------- Generador de planos: un mapa base listo para retocar ---------- */
+const GENERATORS = [['mazmorra', '🏰', 'Mazmorra'], ['taberna', '🍺', 'Taberna'], ['cueva', '🪨', 'Cueva'], ['calle', '🏙️', 'Calle'], ['nave', '🚀', 'Nave'], ['bosque', '🌲', 'Bosque']];
+const GEN_PROPS = {
+  fantasia: ['barril', 'caja', 'cofre', 'estanteria', 'mesa', 'silla', 'candelabro', 'estatua', 'sacos', 'columna', 'sarcofago'],
+  magia: ['altar', 'caldero', 'libro', 'pocion', 'cristal', 'runa', 'bola-cristal', 'candelabro', 'estanteria'],
+  futurista: ['contenedor', 'caja', 'terminal', 'servidor', 'consola', 'taquillas', 'generador', 'camilla'],
+  contemporaneo: ['caja', 'archivador', 'escritorio', 'silla-oficina', 'planta', 'estanteria', 'sofa', 'papelera', 'maquina'],
+  ciber: ['servidor', 'terminal', 'consola', 'holograma', 'camara', 'programa'],
+};
+const rnd = (a, z) => a + Math.floor(Math.random() * (z - a + 1));
+const genGenre = () => libGenre() || { noir: 'contemporaneo', scifi: 'futurista', fantasia: 'fantasia' }[state.tono] || 'fantasia';
+const genMats = () => { const [floor, wall] = GENRE_MATS[genGenre()]; return { floor, wall }; };
+
+/* Libre para poner algo: sin piezas, sin paredes y fuera de caminos y ríos (los suelos sí valen). */
+const rectFree = (b, x, y, w, h) => x >= 0 && y >= 0 && x + w <= b.cols && y + h <= b.rows
+  && !b.tokens.some(t => (!isFloor(t) || isWall(t) || (t.tile && !FLOOR_STYLES.includes(t.tile))) && x < t.x + tW(t) && t.x < x + w && y < t.y + tH(t) && t.y < y + h);
+
+function scatter(b, ids, n, area = { x: 0, y: 0, w: b.cols, h: b.rows }, extra = {}) {
+  for (let i = 0; i < n; i++) {
+    const el = ELEMENTS.find(e => e.id === (Array.isArray(ids) ? pick(ids) : ids));
+    if (!el) continue;
+    const sz = el.size || 1;
+    for (let k = 0; k < 60; k++) {
+      const x = area.x + rnd(0, Math.max(0, area.w - sz)), y = area.y + rnd(0, Math.max(0, area.h - sz));
+      if (!rectFree(b, x, y, sz, sz)) continue;
+      Object.assign(addElement(b, el, x, y), { rot: pick([0, 90, 180, 270]) }, extra);
+      break;
+    }
+  }
+}
+function genSet(b, id, area) {
+  const set = builtinSet(SETS.find(x => x.id === id));
+  for (let k = 0; k < 60; k++) {
+    const x = area.x + rnd(0, Math.max(0, area.w - set.w)), y = area.y + rnd(0, Math.max(0, area.h - set.h));
+    if (rectFree(b, x, y, set.w, set.h)) return placeSet(b, set, x, y);
+  }
+}
+const inner = r => ({ x: r.x + 1, y: r.y + 1, w: r.w - 2, h: r.h - 2 });
+
+/* Habitaciones en fila a lo largo de un pasillo (calle, nave): cada una con su puerta hacia él. */
+function rowOfRooms(b, y, h, doorY, mats, gap) {
+  const rooms = [];
+  for (let x = 1; x + 4 <= b.cols - 1;) {
+    const w = Math.min(rnd(4, 7), b.cols - 1 - x);
+    if (w < 4) break;
+    buildRoom(b, x, y, w, h, mats, true);
+    toggleDoor(b, x + Math.floor(w / 2), doorY);
+    rooms.push({ x, y, w, h });
+    x += w + gap;
+  }
+  return rooms;
+}
+
+const GEN = {
+  mazmorra(b, m) {
+    b.tint = 'pizarra';
+    const rooms = [], want = Math.max(4, Math.round(b.cols * b.rows / 75));
+    for (let i = 0; i < 300 && rooms.length < want; i++) {
+      const w = rnd(5, 9), h = rnd(4, 7), x = rnd(0, b.cols - w), y = rnd(0, b.rows - h);
+      if (!rooms.some(r => x < r.x + r.w + 1 && r.x < x + w + 1 && y < r.y + r.h + 1 && r.y < y + h + 1)) rooms.push({ x, y, w, h });
+    }
+    rooms.sort((a, c) => a.x + a.y / 2 - c.x - c.y / 2);
+    // Pasillos en L entre salas seguidas; donde cruzan una pared perpendicular, una puerta
+    const ch = new Set(), cv = new Set(), mid = r => [r.x + Math.floor(r.w / 2), r.y + Math.floor(r.h / 2)];
+    for (let i = 1; i < rooms.length; i++) {
+      const [ax, ay] = mid(rooms[i - 1]), [cx, cy] = mid(rooms[i]);
+      for (let x = Math.min(ax, cx); x <= Math.max(ax, cx); x++) ch.add(x + ',' + ay);
+      for (let y = Math.min(ay, cy); y <= Math.max(ay, cy); y++) cv.add(cx + ',' + y);
+    }
+    [...ch, ...cv].forEach(k => (b.paint[k] = m.floor));
+    rooms.forEach(r => buildRoom(b, r.x, r.y, r.w, r.h, m, true));
+    const doorAt = (k, vertical) => {
+      const [x, y] = k.split(',').map(Number);
+      const w = b.tokens.find(t => isWall(t) && covers(t, x, y));
+      if (w && (tH(w) > tW(w)) === vertical) toggleDoor(b, x, y);
+    };
+    ch.forEach(k => doorAt(k, true));
+    cv.forEach(k => doorAt(k, false));
+    const props = GEN_PROPS[genGenre()] || GEN_PROPS.fantasia;
+    rooms.forEach((r, i) => {
+      const a = inner(r);
+      scatter(b, props, rnd(2, 4), a);
+      if (Math.random() < 0.35) scatter(b, 'trampa', 1, a, { hidden: true });
+      if (Math.random() < 0.3) scatter(b, ['cofre', 'tesoro'], 1, a, { hidden: true });
+      if (i === 0) scatter(b, 'inicio', 1, a, { rot: 0 });
+      if (i === rooms.length - 1) scatter(b, 'objetivo', 1, a, { rot: 0 });
+    });
+  },
+  taberna(b, m) {
+    b.tint = 'piedra';
+    const r = { x: 1, y: 1, w: b.cols - 2, h: b.rows - 2 }, a = inner(r);
+    buildRoom(b, r.x, r.y, r.w, r.h, { floor: 'madera', wall: m.wall }, true);
+    toggleDoor(b, r.x + Math.floor(r.w / 2), r.y + r.h - 1);
+    placeSet(b, builtinSet(SETS.find(x => x.id === 'bar')), a.x + 1, a.y);
+    scatter(b, 'chimenea', 1, { x: a.x, y: a.y + a.h - 2, w: 2, h: 2 }, { rot: 0 });
+    const rest = { x: a.x, y: a.y + 3, w: a.w, h: a.h - 3 };
+    for (let i = 0; i < Math.max(3, Math.round(a.w * a.h / 40)); i++) genSet(b, pick(['taberna', 'taberna', 'comedor']), rest);
+    scatter(b, 'barril', 3, { x: a.x + a.w - 2, y: a.y, w: 2, h: 3 });
+    scatter(b, ['candelabro', 'planta', 'estanteria'], 2, a);
+  },
+  cueva(b) {
+    b.tint = 'noche';
+    const W = b.cols, H = b.rows;
+    let g = Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => x === 0 || y === 0 || x === W - 1 || y === H - 1 || Math.random() < 0.4));
+    const rock = (x, y) => x < 0 || y < 0 || x >= W || y >= H || g[y][x];
+    for (let it = 0; it < 3; it++) {
+      g = g.map((row, y) => row.map((_, x) => {
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) n += rock(x + dx, y + dy) ? 1 : 0;
+        return n >= 5;
+      }));
+    }
+    // Solo la cueva más grande, para que todo esté conectado
+    const seen = new Set();
+    let best = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (g[y][x] || seen.has(x + ',' + y)) continue;
+      const area = [], stack = [[x, y]];
+      seen.add(x + ',' + y);
+      while (stack.length) {
+        const [cx, cy] = stack.pop();
+        area.push([cx, cy]);
+        for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
+          if (rock(nx, ny) || seen.has(nx + ',' + ny)) continue;
+          seen.add(nx + ',' + ny);
+          stack.push([nx, ny]);
+        }
+      }
+      if (area.length > best.length) best = area;
+    }
+    best.forEach(([x, y]) => (b.paint[x + ',' + y] = 'arena'));
+    const open = new Set(best.map(([x, y]) => x + ',' + y));
+    // Rocas en la orilla de la cueva y algún detalle dentro
+    const edge = best.filter(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !open.has(x + dx + ',' + (y + dy))));
+    shuffle(edge).slice(0, Math.round(edge.length / 6)).forEach(([x, y]) => { if (rectFree(b, x, y, 1, 1)) { const id = pick(['roca', 'rocas']); addElement(b, ELEMENTS.find(e => e.id === id), x, y); } });
+    const inside = shuffle(best.filter(([x, y]) => !edge.some(([ex, ey]) => ex === x && ey === y)));
+    const deco = ['charco', 'seta', 'roca', 'cristal', 'hoguera', 'cofre', 'charco', 'seta'];
+    deco.forEach((id, i) => { const c = inside[i * 3]; if (c && rectFree(b, c[0], c[1], 1, 1)) addElement(b, ELEMENTS.find(e => e.id === id), c[0], c[1]); });
+    const trap = inside[inside.length - 1];
+    if (trap && rectFree(b, trap[0], trap[1], 1, 1)) addElement(b, ELEMENTS.find(e => e.id === 'trampa'), trap[0], trap[1]).hidden = true;
+  },
+  calle(b) {
+    b.tint = 'gris';
+    const ry = Math.floor(b.rows / 2) - 1, mats = { floor: 'baldosa', wall: 'muro_ladrillo' };
+    addTile(b, 'carretera', 0, ry, b.cols, 3);
+    for (let x = 0; x < b.cols; x++) { b.paint[x + ',' + (ry - 1)] = 'asfalto'; b.paint[x + ',' + (ry + 3)] = 'asfalto'; }
+    const top = ry - 1, bottom = b.rows - (ry + 4);
+    const rooms = [...(top >= 3 ? rowOfRooms(b, 0, top, top - 1, mats, 1) : []), ...(bottom >= 3 ? rowOfRooms(b, ry + 4, bottom, ry + 4, mats, 1) : [])];
+    rooms.forEach(r => scatter(b, GEN_PROPS[genGenre()] || GEN_PROPS.contemporaneo, rnd(1, 3), inner(r)));
+    [ry - 1, ry + 3].forEach(y => {
+      for (let x = 1; x < b.cols; x += 5) if (rectFree(b, x, y, 1, 1)) addElement(b, ELEMENTS.find(e => e.id === 'farola'), x, y);
+      scatter(b, ['contenedor-basura', 'buzon', 'hidrante', 'semaforo'], 3, { x: 0, y, w: b.cols, h: 1 }, { rot: 0 });
+    });
+    // Los coches van sobre la carretera (el resto de cosas la evita)
+    const coche = ELEMENTS.find(e => e.id === 'coche');
+    const half = Math.floor(b.cols / 2);
+    [rnd(0, half - 2), rnd(half, b.cols - 2)].forEach((x, i) => Object.assign(addElement(b, coche, x, ry + (i ? 1 : 0)), { rot: i ? 270 : 90 }));
+  },
+  nave(b) {
+    b.tint = 'noche';
+    const mats = { floor: 'metal', wall: 'pared_metal' }, cy = Math.floor(b.rows / 2) - 1;
+    for (let x = 1; x < b.cols - 1; x++) for (let y = cy; y < cy + 3; y++) b.paint[x + ',' + y] = 'metal';
+    const top = cy, bottom = b.rows - (cy + 3);
+    const rooms = [...(top >= 3 ? rowOfRooms(b, 0, top, top - 1, mats, -1) : []), ...(bottom >= 3 ? rowOfRooms(b, cy + 3, bottom, cy + 3, mats, -1) : [])];
+    shuffle(rooms).forEach((r, i) => {
+      const a = inner(r);
+      if (i === 0 && a.w >= 5 && a.h >= 3) genSet(b, 'mando', a);
+      else if (i === 1 && a.w >= 4 && a.h >= 3) genSet(b, 'laboratorio', a);
+      else scatter(b, ['reactor', 'consola', 'taquillas', 'criogenia', 'contenedor', 'generador', 'terminal', 'servidor'], rnd(2, 3), a);
+    });
+    scatter(b, ['contenedor', 'caja'], 3, { x: 1, y: cy, w: b.cols - 2, h: 3 });
+  },
+  bosque(b) {
+    b.tint = 'hierba';
+    const py = rnd(3, b.rows - 4);
+    addTile(b, 'sendero', 0, py, b.cols, 1);
+    if (Math.random() < 0.6) {
+      const rx = rnd(Math.floor(b.cols / 3), Math.floor(b.cols * 2 / 3));
+      addTile(b, 'rio', rx, 0, 2, b.rows);
+      addTile(b, 'puente', rx, py, 2, 1);
+    }
+    genSet(b, 'claro', { x: 0, y: 0, w: b.cols, h: b.rows });
+    scatter(b, ['arbol', 'pino', 'pino', 'arbol', 'arbusto'], Math.round(b.cols * b.rows / 9));
+    scatter(b, ['roca', 'flores', 'seta', 'tocon', 'tronco'], Math.round(b.cols * b.rows / 30));
+  },
+};
+
+async function generateMap(kind) {
+  const b = activeBoard(), name = GENERATORS.find(([k]) => k === kind)[2];
+  if (b.tokens.some(t => !t.charId) || Object.keys(b.paint || {}).length) {
+    const v = await choiceBox(`«${b.name}» ya tiene cosas. ¿Qué hago con el plano nuevo?`, [['replace', 'Sustituir lo que hay', 'danger'], ['add', 'Añadirlo encima']]);
+    if (!v) return;
+    if (v === 'replace') Object.assign(b, { tokens: b.tokens.filter(t => t.charId), paint: {}, fog: { on: false, open: {} }, bg: '' });
+  }
+  b.cols = Math.max(b.cols, 20);
+  b.rows = Math.max(b.rows, 14);
+  b.paint ||= {};
+  GEN[kind](b, genMats());
+  clearSel();
+  pendingFit = true;
+  if (/^(Escen|Tablero)/.test(b.name) || GENERATORS.some(([, , n]) => n === b.name)) b.name = name;
+  toast(`${name} generada. Todo se puede mover, cambiar o borrar; vuelve a pulsar para otra distinta. Lo marcado con 🙈 solo lo ves tú.`);
+  commit();
+}
+
+/* ---------- Exportar e importar un mapa, e imagen PNG ---------- */
+function downloadFile(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const fileSlug = t => (t || 'mapa').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'mapa';
+
+function exportBoard(b) {
+  // Los personajes son de la partida, no del mapa: se quedan fuera
+  const board = { ...b, tokens: b.tokens.filter(t => !t.charId) };
+  const used = new Set(board.tokens.map(t => t.img).filter(Boolean));
+  const data = { type: 'sd2d6-mapa', version: 1, board, assets: (state.assets || []).filter(a => used.has(a.id)) };
+  downloadFile(`mapa-${fileSlug(b.name)}.json`, new Blob([JSON.stringify(data)], { type: 'application/json' }));
+}
+
+function importBoard(data) {
+  if (data?.type !== 'sd2d6-mapa' || !data.board || !Array.isArray(data.board.tokens)) throw new Error('formato');
+  const have = new Set((state.assets || []).map(a => a.id));
+  state.assets = [...(state.assets || []), ...(data.assets || []).filter(a => a.id && a.src && !have.has(a.id))];
+  const nb = { ...newBoard(data.board.name || 'Mapa importado'), ...data.board, id: uid() };
+  nb.tokens = nb.tokens.filter(t => !t.charId).map(t => ({ ...t, id: uid() }));
+  nb.paint ||= {};
+  state.boards.push(nb);
+  state.activeBoard = nb.id;
+  clearSel();
+  pendingFit = true;
+  return nb;
+}
+
+/* Dibuja el mapa en un lienzo: suelos en color liso, piezas con su dibujo, rejilla y (para jugadores) niebla. */
+async function boardPNG(b, players) {
+  const px = clamp(Math.floor(4096 / Math.max(b.cols, b.rows)), 24, 96);
+  const cv = document.createElement('canvas');
+  cv.width = b.cols * px;
+  cv.height = b.rows * px;
+  const g = cv.getContext('2d');
+  const load = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  g.fillStyle = tintColor(b.tint);
+  g.fillRect(0, 0, cv.width, cv.height);
+  if (b.bg) { const im = await load(b.bg); if (im) g.drawImage(im, (b.bgX || 0) * px, (b.bgY || 0) * px, cv.width * (b.bgS || 1), cv.height * (b.bgS || 1)); }
+  Object.entries(b.paint || {}).forEach(([k, st]) => {
+    const [x, y] = k.split(',').map(Number);
+    g.fillStyle = (TILE_STYLES[st] || {}).color || '#888';
+    g.fillRect(x * px, y * px, px, px);
+  });
+  const grid = () => {
+    if (!b.showGrid) return;
+    g.strokeStyle = 'rgba(0,0,0,.18)';
+    g.lineWidth = 1;
+    for (let x = 0; x <= b.cols; x++) { g.beginPath(); g.moveTo(x * px + 0.5, 0); g.lineTo(x * px + 0.5, cv.height); g.stroke(); }
+    for (let y = 0; y <= b.rows; y++) { g.beginPath(); g.moveTo(0, y * px + 0.5); g.lineTo(cv.width, y * px + 0.5); g.stroke(); }
+  };
+  const fog = players && b.fog?.on;
+  const toks = stackOrder(b).filter(t => !(players && t.hidden) && !(fog && !t.charId && !isFloor(t) && !fogOpenAt(b, t)));
+  let gridDone = false;
+  for (const t of toks) {
+    if (!gridDone && !isFloor(t)) { grid(); gridDone = true; }
+    g.save();
+    g.globalAlpha = t.op ?? 1;
+    if (t.tone && TONES[t.tone]) g.filter = TONES[t.tone][1];
+    if (t.tile) {
+      const w = tW(t) * px, h = tH(t) * px;
+      g.translate(t.x * px + w / 2, t.y * px + h / 2);
+      if (t.rot) g.rotate(t.rot * Math.PI / 180);
+      g.fillStyle = (TILE_STYLES[t.tile] || {}).color || '#888';
+      g.fillRect(-w / 2, -h / 2, w, h);
+      if (isWall(t)) { g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.strokeRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2); }
+    } else if (t.note) {
+      const fs = px * 0.36 * (t.scale || 1);
+      g.font = `700 ${fs}px serif`;
+      g.translate(t.x * px, t.y * px);
+      if (t.rot) g.rotate(t.rot * Math.PI / 180);
+      const lines = String(t.label).split('\n'), w = Math.max(...lines.map(l => g.measureText(l).width)) + fs;
+      g.fillStyle = t.color || '#f2ead3';
+      g.fillRect(0, 0, w, lines.length * fs * 1.2 + fs * 0.3);
+      g.fillStyle = '#2a2418';
+      lines.forEach((l, i) => g.fillText(l, fs / 2, (i + 1) * fs * 1.2 - fs * 0.15));
+    } else {
+      const c = t.charId ? charById(t.charId) : null, sz0 = t.size || 1, sz = (px * sz0 - px / 6) * (t.scale || 1);
+      g.translate((t.x + sz0 / 2) * px, (t.y + sz0 / 2) * px);
+      if (t.rot) g.rotate(t.rot * Math.PI / 180);
+      const src = c ? faceOf(c) : tokenFace(t), round = !t.piece && !t.img && !t.emoji;
+      if (t.emoji) {
+        g.font = `${sz * 0.8}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(t.emoji, 0, sz * 0.05);
+      } else {
+        if (round) { g.beginPath(); g.arc(0, 0, sz / 2, 0, Math.PI * 2); g.fillStyle = (c ? c.color : t.color) || '#888'; g.fill(); g.clip(); }
+        const im = src && await load(src);
+        if (im) g.drawImage(im, -sz / 2, -sz / 2, sz, sz);
+        else if (round) { g.fillStyle = '#111'; g.font = `700 ${sz * 0.36}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(initials(c ? c.name : t.label), 0, 0); }
+      }
+    }
+    g.restore();
+  }
+  if (!gridDone) grid();
+  if (fog) {
+    g.fillStyle = '#0d0d13';
+    for (let x = 0; x < b.cols; x++) for (let y = 0; y < b.rows; y++) if (!b.fog.open[x + ',' + y]) g.fillRect(x * px, y * px, px, px);
+  }
+  return new Promise(res => cv.toBlob(res, 'image/png'));
+}
+
 /* ---------- Menú contextual (botón derecho o mantener pulsado) ---------- */
 let ctxFor = null;           // { id, p, cx, cy }: ficha (o casilla) del menú abierto
 const LAYERS = [['floor', 'Suelo'], ['obj', 'Objetos'], ['char', 'Personajes'], ['top', 'Por encima de todo']];
@@ -2321,6 +2849,7 @@ function ctxTokenHTML(t, b) {
       ${t.grp ? `<button class="btn ghost tiny" data-ctx="grp" title="Selecciona todas las piezas de la sala o del conjunto">⬚ Todo el grupo</button>` : ''}
       <button class="btn ghost tiny" data-ctx="measure">📏 Medir desde aquí</button>
       <button class="btn ghost tiny" data-ctx="lock">${t.lock ? '🔓 Desbloquear' : '🔒 Bloquear'}</button>
+      <button class="btn ghost tiny" data-ctx="hide" title="Oculto: solo lo ve el DJ (H)">${t.hidden ? '👁 Mostrar a los jugadores' : '🙈 Ocultar a los jugadores'}</button>
       <button class="btn ghost tiny" data-ctx="edit">✏️ Detalles</button>
       <button class="btn ghost danger tiny" data-ctx="remove" title="Supr">🗑 Quitar</button>
     </div>`;
@@ -2338,6 +2867,7 @@ function ctxMultiHTML(b) {
       <button class="btn ghost tiny" data-ctx="m-copy" title="Ctrl+C">📋 Copiar</button>
       <button class="btn ghost tiny" data-ctx="m-save">⭐ Guardar como conjunto</button>
       <button class="btn ghost tiny" data-ctx="m-lock">${toks.every(t => t.lock) ? '🔓 Desbloquear' : '🔒 Bloquear'}</button>
+      <button class="btn ghost tiny" data-ctx="m-hide">${toks.every(t => t.hidden) ? '👁 Mostrar' : '🙈 Ocultar'} a los jugadores</button>
       <button class="btn ghost danger tiny" data-ctx="m-del" title="Supr">🗑 Quitar</button>
     </div>`;
 }
@@ -2434,6 +2964,7 @@ function onCtxClick(e) {
   else if (['back', 'down', 'up', 'front'].includes(a)) restack(b, t, a);
   else if (a === 'dup') { const copy = duplicateToken(b, t); ctxFor.id = selectedToken = copy.id; }
   else if (a === 'copy') { clip = makeSet([t]); closeCtx(); return toast('Copiado. Botón derecho (o mantener pulsado) en una casilla → Pegar. También Ctrl+V.'); }
+  else if (a === 'hide') { t.hidden = !t.hidden || undefined; toast(t.hidden ? 'Oculto: no aparece en la vista de jugadores.' : 'Visible para los jugadores.'); }
   else if (a === 'lock') { t.lock = !t.lock || undefined; if (t.lock && selectedToken === t.id) toast('Bloqueado: ya no se mueve al arrastrar. Se desbloquea desde este menú.'); }
   else if (a === 'edit') { closeCtx(); selectedToken = t.id; return openDrawer('fichas'); }
   else if (a === 'remove') { b.tokens = b.tokens.filter(x => x.id !== t.id); selectedToken = null; closeCtx(); }
@@ -2445,6 +2976,7 @@ function mapKey(e) {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, mod = e.ctrlKey || e.metaKey;
   const b = activeBoard(), t = b.tokens.find(x => x.id === selectedToken), many = multi.size > 1;
   const done = () => { e.preventDefault(); return true; };
+  if (PLAYER && mod) return false;
   if (mod && k === 'z') { undo(e.shiftKey); return done(); }
   if (mod && k === 'y') { undo(true); return done(); }
   if (mod && k === 'a') { selectIds(b.tokens.filter(x => !x.lock).map(x => x.id)); renderMesa(); return done(); }
@@ -2456,7 +2988,10 @@ function mapKey(e) {
   if (k === '-') { setZoom((state.ui.zoomMul || 1) / 1.5); return done(); }
   if (k === '0') { setZoom(1); return done(); }
   if (k === 'm') { toggleMeasure(); return done(); }
+  if (PLAYER) return false;
   if (k === 'b') { setTool('build'); return done(); }
+  if (k === 'n') { setTool('fog'); return done(); }
+  if (k === 'h' && (t || many)) { multiAction(b, 'hide'); commit(); return done(); }
   if (/^[1-9]$/.test(k)) {
     if (tool === 'build' && BUILD_TOOLS[k - 1]) { state.ui.build = BUILD_TOOLS[k - 1][0]; toast(BUILD_HINTS[state.ui.build]); renderMesa(); return done(); }
     const el = findEl((state.ui.recent || [])[k - 1]);
@@ -2487,7 +3022,7 @@ function mapKey(e) {
 
 /* ---------- Deshacer y rehacer (cambios del tablero activo) ---------- */
 let undoStack = [], redoStack = [], undoBase = null, undoBoard = null, undoT = 0;
-const boardSnap = b => JSON.stringify({ name: b.name, cols: b.cols, rows: b.rows, tint: b.tint, showGrid: b.showGrid, scale: b.scale, coords: b.coords, paint: b.paint, tokens: b.tokens });
+const boardSnap = b => JSON.stringify({ name: b.name, cols: b.cols, rows: b.rows, tint: b.tint, showGrid: b.showGrid, scale: b.scale, coords: b.coords, paint: b.paint, fog: b.fog, bgS: b.bgS, bgX: b.bgX, bgY: b.bgY, tokens: b.tokens });
 
 /* Se llama en cada guardado: si el tablero ha cambiado, el estado anterior pasa a la pila.
    Los cambios seguidos (deslizar un control, varias teclas) cuentan como uno solo. */
@@ -3396,10 +3931,32 @@ function bind() {
     e.preventDefault();
     clearTimeout(longPress);
     drag = null;
+    if (PLAYER) return;
     if (placing) { placing = null; return renderMesa(); }
     if (tool === 'build') return setTool('select');
     const tokEl = e.target.closest('.token');
     openCtx(e.clientX, e.clientY, tokEl ? tokEl.dataset.token : null, boardPoint(e));
+  });
+  // Arrastrar imágenes desde el ordenador al mapa: se añaden a «Mis imágenes» y se colocan ahí
+  mesa.addEventListener('dragover', e => {
+    if (!e.target.closest('#board-wrap') || ![...e.dataTransfer.types].includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  });
+  mesa.addEventListener('drop', e => {
+    if (!e.target.closest('#board-wrap') || !e.dataTransfer.files.length) return;
+    e.preventDefault();
+    const b = activeBoard(), p = boardPoint(e);
+    addAssets([...e.dataTransfer.files]).then(added => {
+      if (!added.length) return toast('Solo se pueden soltar imágenes.', true);
+      const ids = added.map((a, i) => {
+        pushRecent('img:' + a.id);
+        return addElement(b, findEl('img:' + a.id), snapV(p.x - 0.5 + i), snapV(p.y - 0.5)).id;
+      });
+      selectIds(ids);
+      toast(`${added.length === 1 ? 'Imagen añadida' : added.length + ' imágenes añadidas'} al mapa y a «Mis imágenes».`);
+      commit();
+    });
   });
   // Rueda: zoom hacia el puntero
   mesa.addEventListener('wheel', e => {
@@ -3431,6 +3988,30 @@ function bind() {
     else if (d.zoom) return setZoom(d.zoom === 'fit' ? 1 : (state.ui.zoomMul || 1) * (d.zoom === 'in' ? 1.5 : 1 / 1.5));
     else if (d.tool) return setTool(d.tool);
     else if (d.build) { state.ui.build = d.build; toast(BUILD_HINTS[d.build]); }
+    else if (d.fogMode) state.ui.fogMode = d.fogMode;
+    else if (d.gen) return generateMap(d.gen);
+    else if (t.id === 'b-export') return exportBoard(b);
+    else if (t.id === 'b-png') {
+      choiceBox('¿Qué versión del mapa?', [['dj', 'Completa (DJ)'], ['pj', 'Como la ven los jugadores']]).then(v => {
+        if (!v) return;
+        toast('Preparando la imagen…');
+        boardPNG(b, v === 'pj').then(blob => downloadFile(`mapa-${fileSlug(b.name)}${v === 'pj' ? '-jugadores' : ''}.png`, blob));
+      });
+      return;
+    }
+    else if (d.fog) {
+      if (d.fog === 'off') { b.fog = { on: false, open: {} }; tool = 'select'; toast('Niebla quitada de este escenario.'); }
+      else if (d.fog === 'none') b.fog.open = {};
+      else { b.fog.open = {}; for (let x = 0; x < b.cols; x++) for (let y = 0; y < b.rows; y++) b.fog.open[x + ',' + y] = 1; }
+    } else if (d.playerView !== undefined) {
+      const w = open(location.pathname + '?vista=jugadores', 'sd2d6-jugadores');
+      if (!w) toast('El navegador ha bloqueado la ventana: permite las ventanas emergentes para esta web.', true);
+      else toast('Vista de jugadores abierta: llévala a la tele o al proyector. Se actualiza sola.');
+      return;
+    } else if (d.fullscreen !== undefined) {
+      if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
+      return;
+    }
     else if (d.buildDone !== undefined) return setTool('select');
     else if (d.snap !== undefined) { state.ui.snap = !snapOn(); toast(snapOn() ? 'Ajuste a la rejilla activado.' : 'Posición libre: se mueve en cuartos de casilla.'); }
     else if (d.undo !== undefined) return undo();
@@ -3477,6 +4058,23 @@ function bind() {
       });
       return;
     } else if (t.id === 'b-bg-clear') b.bg = '';
+    else if (d.bg) {
+      const st = 0.1;
+      if (d.bg === 'rows') b.rows = clamp(Math.round(b.cols * b.bgH / b.bgW), 4, 80);
+      else if (d.bg === 'reset') Object.assign(b, { bgS: 1, bgX: 0, bgY: 0 });
+      else if (d.bg[0] === 'x') b.bgX = Math.round(((b.bgX || 0) + (d.bg[1] === '+' ? st : -st)) * 100) / 100;
+      else b.bgY = Math.round(((b.bgY || 0) + (d.bg[1] === '+' ? st : -st)) * 100) / 100;
+    } else if (d.assetDel) {
+      const a = (state.assets || []).find(x => x.id === d.assetDel);
+      const used = state.boards.reduce((n, x) => n + x.tokens.filter(tk => tk.img === a.id).length, 0);
+      confirmBox(`¿Borrar la imagen «${a.name}»?${used ? ` También se quitarán las ${used} fichas que la usan.` : ''}`).then(ok => {
+        if (!ok) return;
+        state.assets = state.assets.filter(x => x !== a);
+        state.boards.forEach(x => (x.tokens = x.tokens.filter(tk => tk.img !== a.id)));
+        commit();
+      });
+      return;
+    }
     else if (t.id === 'b-del') {
       confirmBox(`¿Borrar el escenario «${b.name}» y sus fichas?`).then(ok => {
         if (!ok) return;
@@ -3554,18 +4152,34 @@ function bind() {
     const tok = b.tokens.find(x => x.id === selectedToken);
     if (t.id === 'b-switch') { state.activeBoard = t.value; selectedToken = null; pendingFit = true; }
     else if (t.id === 'b-name') b.name = t.value.trim() || b.name;
-    else if (t.id === 'b-cols') b.cols = clamp(Number(t.value) || 20, 4, 80);
+    else if (t.id === 'b-cols' || t.id === 'b-cols2') b.cols = clamp(Number(t.value) || 20, 4, 80);
     else if (t.id === 'b-rows') b.rows = clamp(Number(t.value) || 14, 4, 80);
     else if (t.id === 'b-grid') b.showGrid = t.checked;
     else if (t.id === 'b-coords') b.coords = t.checked;
     else if (t.id === 'b-scale') b.scale = clamp(Number(String(t.value).replace(',', '.')) || DEFAULT_SCALE, 0.1, 1000);
     else if (t.id === 'b-bg' && t.files[0]) {
       readImage(t.files[0], 2000).then(({ url, w, h }) => {
-        b.bg = url;
+        Object.assign(b, { bg: url, bgW: w, bgH: h, bgS: 1, bgX: 0, bgY: 0 });
         b.rows = clamp(Math.round(b.cols * h / w), 4, 80);
         toast(`Imagen cargada. Rejilla ajustada a ${b.cols}×${b.rows}.`);
         commit();
       }).catch(() => toast('No se pudo leer la imagen.', true));
+      return;
+    } else if (t.id === 'pv-move') state.ui.playersMove = t.checked;
+    else if (t.id === 'b-import' && t.files[0]) {
+      t.files[0].text().then(txt => {
+        try { const nb = importBoard(JSON.parse(txt)); toast(`Mapa «${nb.name}» importado como escenario nuevo.`); commit(); }
+        catch (err) { toast('El archivo no es un mapa exportado desde esta web.', true); }
+      });
+      return;
+    } else if (t.id === 'asset-up' && t.files.length) {
+      addAssets([...t.files]).then(added => {
+        if (!added.length) return toast('No se ha podido añadir ninguna imagen.', true);
+        added.forEach(a => pushRecent('img:' + a.id));
+        if (added.length === 1) { placing = 'img:' + added[0].id; tool = 'select'; if (isCompact()) sheetOpen = false; }
+        toast(added.length === 1 ? `Imagen añadida: pulsa en el mapa para colocarla.` : `${added.length} imágenes añadidas a «Mis imágenes».`);
+        commit();
+      });
       return;
     } else if (t.id === 'tk-size' && tok) tok.size = Number(t.value);
     else if (t.id === 'tk-w' && tok) tok.w = clamp(Number(t.value) || 1, 1, b.cols - tok.x);
@@ -3588,6 +4202,13 @@ function bind() {
   document.addEventListener('input', e => { if (e.target.matches('#tab-relojes textarea')) autoSize(e.target); });
   let libTimer = null;
   mesa.addEventListener('input', e => {
+    if (e.target.id === 'b-bgs') {
+      const b = activeBoard();
+      b.bgS = e.target.value / 100;
+      $('#b-bgs-v').textContent = e.target.value + ' %';
+      $('#board').style.backgroundSize = `${e.target.value}% ${e.target.value}%`;
+      return save();
+    }
     if (e.target.id !== 'lib-q') return;
     libQuery = e.target.value;
     clearTimeout(libTimer);
@@ -3749,6 +4370,9 @@ function bind() {
     });
   });
 
+  /* Otra ventana (la vista de jugadores o la del DJ) ha guardado cambios */
+  addEventListener('storage', e => { if (e.key === STORAGE_KEY && e.newValue) applyExternal(e.newValue); });
+
   /* Atajo: «R» para tirar (si no se está escribiendo) */
   addEventListener('keyup', e => { if (e.key === ' ') spaceDown = false; });
   addEventListener('blur', () => (spaceDown = false));
@@ -3768,7 +4392,7 @@ function bind() {
     }
     if (e.target.closest('input, textarea, select, dialog')) return;
     if (state.tab === 'mesa' && mapKey(e)) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || PLAYER) return;
     if (e.key === 'r' || e.key === 'R') { e.preventDefault(); doRoll(); }
   });
 }
