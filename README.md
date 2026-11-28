@@ -47,6 +47,7 @@ Atajos: **R** tira los dados y **Esc** cierra los menús. En la mesa: rueda o **
 | `pieces.js` | Naves, barcos, monstruos, objetos y kits de escena |
 | `mapas.md`, `ui.md` | Guías de uso: editor de mapas e interfaz por secciones |
 | `manual.js` | Manual completo para la web, **generado** desde `HOWTO.md` |
+| `tools/screenshots.mjs`, `docs/img/` | Capturas de las guías: `node tools/screenshots.mjs` las regenera (Node 22+ y Chromium) |
 | `tools/build-manual.py` | Regenera `manual.js`: `uv run --with markdown-it-py python tools/build-manual.py` |
 | `style.css`, `themes/` | Estilo base y los seis temas |
 
