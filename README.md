@@ -6,6 +6,8 @@ Web para dirigir y jugar partidas con el **Sistema Dinámico 2d6**, un juego de 
 
 📖 **Reglas, manual y aventuras completas:** dentro de la web, en **Reglas → 📚 Manual y aventuras**, o aquí en [HOWTO.md](HOWTO.md).
 
+🗺 **Guía para crear mapas:** [mapas.md](mapas.md) · 🧭 **Cómo funciona la interfaz, sección a sección:** [ui.md](ui.md)
+
 ## Cómo usarla
 
 Entra en **https://malbot042.github.io/sistema-2d6/** o, sin conexión, abre `index.html` en el navegador (doble clic o arrastrándolo a una pestaña). Funciona sin servidor y sin conexión; solo las tipografías se cargan de Google Fonts.
@@ -43,6 +45,7 @@ Atajos: **R** tira los dados y **Esc** cierra los menús. En la mesa: rueda o **
 | `portraits.js` | Rostros ilustrados en SVG |
 | `layouts.js` | Fondos neutros, suelos y caminos estirables, y planos de ejemplo hechos con elementos |
 | `pieces.js` | Naves, barcos, monstruos, objetos y kits de escena |
+| `mapas.md`, `ui.md` | Guías de uso: editor de mapas e interfaz por secciones |
 | `manual.js` | Manual completo para la web, **generado** desde `HOWTO.md` |
 | `tools/build-manual.py` | Regenera `manual.js`: `uv run --with markdown-it-py python tools/build-manual.py` |
 | `style.css`, `themes/` | Estilo base y los seis temas |

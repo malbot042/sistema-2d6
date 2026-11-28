@@ -1,0 +1,203 @@
+# Cómo funciona la interfaz
+
+Recorrido por la web, sección a sección. Las reglas del juego están en [HOWTO.md](HOWTO.md), y la guía detallada del editor de mapas, en [mapas.md](mapas.md).
+
+- [Vista general](#vista-general)
+- [Barra superior](#barra-superior)
+- [Mesa](#mesa)
+- [Panel de dados y registro](#panel-de-dados-y-registro)
+- [Aventuras](#aventuras)
+- [Personajes](#personajes)
+- [Relojes](#relojes)
+- [Amenazas](#amenazas)
+- [Reglas](#reglas)
+- [Móvil y tableta](#móvil-y-tableta)
+- [Guardado y copias](#guardado-y-copias)
+
+---
+
+## Vista general
+
+```
+┌ ⚅⚄ Sistema Dinámico 2d6 │ Mesa · Aventuras · Personajes · Relojes · Amenazas · Reglas │ 🎨 Estilo  🎲  ⋯
+├──────────────────────────────────────────────────────────────────┬──────────────────
+│                                                                  │  Tirada 2d6
+│                     sección activa                               │  (panel de dados)
+│                                                                  │  Registro
+└──────────────────────────────────────────────────────────────────┴──────────────────
+```
+
+- La **sección activa** ocupa el centro.
+- El **panel de dados** queda a la derecha en pantallas grandes. En el móvil y la tableta se abre con **🎲 Tirar**.
+- La web abre la **Mesa**, con tu partida en curso o limpia si es la primera vez.
+
+---
+
+## Barra superior
+
+| Elemento | Qué hace |
+|---|---|
+| Logotipo | Vuelve a la Mesa |
+| Pestañas | Mesa, Aventuras, Personajes, Relojes, Amenazas y Reglas. En el móvil van abajo |
+| **🎨 Estilo** | Elige uno de los seis estilos visuales: Expediente, Neón mutante, Puente holográfico, Terminal, Pergamino y Grimorio. Cada estilo pertenece a una **ambientación** (urbano-noir, ciencia ficción o fantasía), que fija los nombres de los Estados, los rostros generados y el género por defecto de la biblioteca |
+| **🎲** | Muestra u oculta el panel de dados |
+| **⋯** | Exportar partida, importar partida y reiniciar todo |
+
+---
+
+## Mesa
+
+Es la pantalla de juego. De arriba abajo:
+
+1. **Barra del grupo**: un botón por personaje con su rostro, Impulso (◆), Heridas (■) y Estados. Al pulsarlo, ese personaje queda listo para tirar y se selecciona su ficha en el mapa. **👥 Gestionar** lleva a Personajes.
+2. **Barra de escenarios**
+   - Una pestaña por mapa.
+   - **+ Escena** abre el creador de escenas: ambiente, tamaño, terreno y unidades por bando.
+   - **📺 Vista de jugadores** abre el mapa para la tele o el proyector.
+   - **+ Tablero vacío** crea un mapa en blanco.
+3. **Franja del mapa**: herramientas (🔨 construir, 🌫 niebla, ⬚ selección, 📏 regla, 🧲 rejilla, ↶ ↷, Aa, escala), lo seleccionado o los elementos recientes, y el zoom.
+4. **Tablero**: el mapa en sí.
+5. **Panel lateral**, con cuatro pestañas:
+
+| Pestaña | Contenido |
+|---|---|
+| **♟ Fichas** | Detalles de la ficha seleccionada. En un personaje: Impulso, Heridas, Estados, 🎲 Tirar. En un PNJ o un objeto: nombre, color, rostro, tamaño y pasarlo a otro escenario. Además: rostros de personajes y amenazas para colocarlos, y la lista de quién está en el mapa |
+| **➕ Añadir** | Biblioteca: favoritos, recientes, conjuntos, mis imágenes, 212 elementos por categoría, emoji y ficha personalizada |
+| **🗺 Mapa** | Nombre, fondo e imagen propia (con ajuste de rejilla), planos de ejemplo, generador de planos, tamaño N×M, rejilla, coordenadas, escala en metros, vista de jugadores, exportar/importar/PNG y ayuda de manejo |
+| **⏱ Relojes** | Los Relojes de la partida, para avanzarlos sin salir de la Mesa, y crear uno rápido |
+
+**Usar el mapa**
+- **Tocar** una pieza la selecciona y **arrastrar** la mueve.
+- El **botón derecho** o **mantener pulsado** abre su menú: girar, escalar, opacidad, altura, tono, capa, orden, duplicar, ocultar…
+- **Rueda o pellizco** hace zoom.
+
+Todo lo demás está en [mapas.md](mapas.md).
+
+**Desde la Mesa al dado**
+
+Seleccionar la ficha de un personaje lo pone como «quién actúa» en el panel de dados. El botón **🎲 Tirar** de la franja tira directamente con él.
+
+---
+
+## Panel de dados y registro
+
+La tirada se construye en tres pasos y se ven las probabilidades en vivo (barra roja, ámbar y verde para 6−, 7–9 y 10+).
+
+1. **¿Quién actúa?** Elige un personaje o **Libre**, para una tirada sin hoja.
+2. **¿Cómo lo hace?**
+   - Elige el Atributo: Fuerza, Agilidad, Intelecto o Presencia. Su valor se toma de la hoja (en una tirada libre lo escribes tú).
+   - Marca un **Aspecto** que ayude: +1, como máximo uno por tirada.
+   - Usa **⚡** si un Aspecto complica: no cambia la tirada, pero da +1 de Impulso.
+3. **Ayudas y trabas**
+   - **Estados** que chocan con la acción: −1 cada uno.
+   - **Otros modificadores**.
+
+Pulsa **Tirar 2d6** (o la tecla **R**). Después, en el resultado:
+
+- **Gastar 1 Impulso: +2** antes de fijar, para subir de banda. **Deshacer +2** lo devuelve.
+- **✓ Fijar resultado**: queda en el registro.
+- **Aplicar coste / consecuencia**: en un 7–9 o un 6−, aplica un Estado, una Herida o avanza un Reloj al personaje o a la escena.
+
+El **Registro** guarda las tiradas y los cambios importantes. **Limpiar** lo vacía.
+
+---
+
+## Aventuras
+
+- **Aventuras listas para jugar**: *El último tren de Cota Cero* (noir), *La última lanzadera del Sector Cero* (ciencia ficción) y *El eco de las catacumbas* (fantasía). **Jugar esta aventura** carga sus personajes pregenerados, mapas, Relojes y amenazas.
+- **Escenas sueltas**: **Añadir escena** suma el mapa de una escena a tu partida actual.
+- **Planos de ejemplo**: **Abrir como escenario nuevo**.
+- **🎬 Crear escena** abre el creador de escenas a medida: ambiente, terreno, tamaño y unidades.
+- **📖 Guía del DJ** y **📚 Manual** llevan a las secciones correspondientes de Reglas.
+
+Cuando hay una partida en curso aparece un resumen («Partida en curso: N personajes · N escenarios · N relojes») con un botón para volver a la Mesa.
+
+---
+
+## Personajes
+
+**Crear**
+- **+ Crear personaje** abre el editor:
+  1. **Atributos**: reparto con comprobación («✓ Reparto válido»).
+  2. **Aspectos**: frases de doble filo.
+  3. **Maniobras especiales**.
+  4. Nombre, concepto, color de ficha, casillas de Heridas, Impulso máximo y notas.
+- **Rostro**: ilustración personalizable (**Personalizar rostro**: especie, pelo, ropa, rasgos; **🎲 Otra cara**) o **📷 Subir foto**. **🎲 Rellenar al azar** completa lo que falte.
+- **📚 Pregenerados** añade personajes ya hechos de las aventuras, y **🎲 Aleatorio** crea uno al instante.
+
+**La hoja**
+- **Impulso**: los rombos se pulsan para marcarlo.
+- **Heridas**: las casillas. **✚ Curar** quita una. Al llenarse aparece el aviso «⚠ Fuera de combate».
+- **Estados**: se activan y desactivan.
+- **Maniobras**: **Activar (−1)** gasta 1 de Impulso.
+- **Notas y equipo**.
+- **✎ Editar**, **♟ A la mesa** (coloca la ficha en el escenario activo) y **Borrar**.
+- **★ Cierre de aventura**: avance al terminar. Ajusta un Atributo, cambia o afina un Aspecto, o gana una Maniobra.
+
+**Botones de escena**
+- **🌅 Nueva escena**: todos empiezan con 1 de Impulso.
+- **🛡 Escena segura**: limpia los Estados de todos.
+
+---
+
+## Relojes
+
+- **Crear reloj**: nombre, 4, 6 u 8 segmentos, tipo y la consecuencia al llenarse.
+- **+ Par de persecución**: crea de una vez *Ruta / Huida* y *Cerco / Acoso*, de 6 segmentos.
+- **Pulsa un segmento** para marcarlo o desmarcarlo. Los botones +1 y +2 avanzan según el resultado: +1 en 7–9 y +2 en 6−.
+- Al llenarse muestra **¡Completado!** con su consecuencia. **Vaciar** lo reinicia y **Borrar** lo quita.
+- También se manejan desde **Mesa → ⏱ Relojes** y desde el resultado de una tirada.
+
+---
+
+## Amenazas
+
+Las amenazas son PNJ sin hoja: concepto, un Reloj y dos o tres consecuencias.
+
+- **Crear amenaza**: nombre, rasgo («qué es, qué quiere, por qué es peligroso») y Reloj (ninguno, uno nuevo o uno existente).
+- **En cada amenaza**:
+  - qué paga el jugador en un 7–9;
+  - qué hace la amenaza en un 6−;
+  - qué ocurre al llenarse su Reloj.
+- **♟ A la mesa** pone su ficha en el escenario activo, y también se colocan desde **Mesa → ♟ Fichas**. **Otro rostro** cambia la ilustración.
+
+---
+
+## Reglas
+
+- **⚡ Hoja rápida**: todo el sistema en una página (tirada, bandas, Impulso, Estados, Heridas, Relojes).
+- **📚 Manual y aventuras**: el manual completo con **buscador** (reglas, módulos 1–5, apéndices, aventuras y pregenerados) y un índice lateral.
+- **📖 Guía del DJ**.
+
+---
+
+## Móvil y tableta
+
+**Distribución**
+- Las pestañas pasan a una barra inferior.
+- El panel de la Mesa (Fichas, Añadir, Mapa, Relojes) se abre desde los botones bajo el mapa, como una hoja que sube. Se cierra con × o tocando fuera.
+- El panel de dados se abre con **🎲 Tirar**.
+- La franja del mapa ocupa dos filas: herramientas y zoom arriba, y la selección debajo. Las herramientas se desplazan de lado si no caben.
+- El menú contextual sale como una hoja desde abajo.
+
+**Gestos**
+
+| Gesto | Acción |
+|---|---|
+| Tocar | Seleccionar |
+| Arrastrar una pieza seleccionada | Moverla |
+| Mantener pulsado medio segundo | Menú contextual (como el botón derecho) |
+| Pellizcar | Zoom |
+| Dos dedos, o un dedo en zona vacía con zoom | Desplazar el mapa |
+
+> En iPhone y iPad, mantener pulsado puede abrir el menú del sistema en vez del de la web.
+
+---
+
+## Guardado y copias
+
+- La partida se **guarda sola** en el navegador de quien la abre: no hace falta cuenta ni conexión.
+- **⋯ → Exportar partida** descarga un `.json` con todo (personajes, relojes, amenazas, mapas, conjuntos e imágenes). **⋯ → Importar partida** lo carga en otro equipo o navegador.
+- Para pasar **un solo mapa**: **Mesa → 🗺 Mapa → 💾 Exportar mapa / 📂 Importar mapa**.
+- **⋯ → Reiniciar todo** borra la partida y conserva el estilo elegido. Exporta antes si quieres conservarla.
+- El navegador limita el espacio a unos 5 MB. Si aparece «No se pudo guardar», exporta la partida y reduce las imágenes grandes.
