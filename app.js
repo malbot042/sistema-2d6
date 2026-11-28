@@ -1033,12 +1033,22 @@ function renderMesa(opts = {}) {
     </div>
     <div class="mesa-grid">
       <div class="board-area">
-        ${placingEl ? `<div class="place-bar">
-          <img class="${placingEl.piece ? 'piece-ico' : 'face'}" src="${elementIcon(placingEl, libSide())}" alt="">
-          <span class="grow"><b>Colocando: ${esc(placingEl.name)}</b><small>${placingEl.tile ? 'Pulsa en el tablero, o arrastra para dibujar la zona o el tramo' : 'Pulsa en el tablero para poner uno; puedes poner varios'}</small></span>
-          <button class="btn ghost tiny" data-place-center>Al centro</button>
-          <button class="btn tiny" data-place-done>Hecho</button>
-        </div>` : selBarHTML(b)}
+        <div class="map-bar">
+          <div class="map-tools" role="toolbar" aria-label="Herramientas del mapa">
+            <button class="icon-btn ${tool === 'measure' ? 'active' : ''}" data-tool="measure" title="Medir distancias (M)" aria-pressed="${tool === 'measure'}">📏</button>
+            <button class="icon-btn ${state.ui.snap !== false ? 'active' : ''}" data-snap title="Ajustar a la rejilla: ${state.ui.snap !== false ? 'sí' : 'no (posición libre)'}" aria-pressed="${state.ui.snap !== false}">🧲</button>
+            <button class="icon-btn" data-undo title="Deshacer (Ctrl+Z)" ${undoStack.length ? '' : 'disabled'}>↶</button>
+            <button class="icon-btn" data-redo title="Rehacer (Ctrl+Y)" ${redoStack.length ? '' : 'disabled'}>↷</button>
+            <button class="icon-btn ${state.ui.names ? 'active' : ''}" data-names title="Mostrar siempre los nombres" aria-pressed="${!!state.ui.names}">Aa</button>
+            ${scaleRefHTML(b, cell)}
+          </div>
+          <div class="map-sel" id="map-sel">${mapSelHTML(b)}</div>
+          <div class="zoom-ctl" role="group" aria-label="Zoom">
+            <button class="icon-btn" data-zoom="out" title="Alejar (−)" ${mul <= 1 ? 'disabled' : ''}>−</button>
+            <button class="zoom-val" data-zoom="fit" title="Ver el mapa completo (0)">${mul > 1 ? Math.round(mul * 100) + ' %' : 'Completo'}</button>
+            <button class="icon-btn" data-zoom="in" title="Acercar (+)" ${mul >= ZOOM_MAX ? 'disabled' : ''}>+</button>
+          </div>
+        </div>
         <div class="board-wrap ${mul > 1 ? 'zoomed' : ''} ${tool === 'measure' ? 'measuring' : ''} ${placingEl ? 'placing' : ''}" id="board-wrap">
           <div class="board ${state.ui.names ? 'names' : ''} ${bg ? '' : 'neutral'} ${!bg && ['pizarra', 'noche'].includes(b.tint) ? 'dark' : ''}" id="board" style="width:${b.cols * cell}px;height:${b.rows * cell}px;${bg ? `background-image:url('${bg}');` : `background-color:${tintColor(b.tint)};`}">
             ${b.showGrid ? `<div class="grid" style="background-size:${cell}px ${cell}px"></div>` : ''}
@@ -1047,19 +1057,6 @@ function renderMesa(opts = {}) {
             <svg class="measure-layer" id="measure-layer" width="${b.cols * cell}" height="${b.rows * cell}">${measureSVG(b, cell)}</svg>
             <div class="place-ghost" id="place-ghost" style="display:none"></div>
           </div>
-        </div>
-        <div class="map-tools" role="toolbar" aria-label="Herramientas del mapa">
-          <button class="icon-btn ${tool === 'measure' ? 'active' : ''}" data-tool="measure" title="Medir distancias (M)" aria-pressed="${tool === 'measure'}">📏</button>
-          <button class="icon-btn ${state.ui.snap !== false ? 'active' : ''}" data-snap title="Ajustar a la rejilla: ${state.ui.snap !== false ? 'sí' : 'no (posición libre)'}" aria-pressed="${state.ui.snap !== false}">🧲</button>
-          <button class="icon-btn" data-undo title="Deshacer (Ctrl+Z)" ${undoStack.length ? '' : 'disabled'}>↶</button>
-          <button class="icon-btn" data-redo title="Rehacer (Ctrl+Y)" ${redoStack.length ? '' : 'disabled'}>↷</button>
-          <button class="icon-btn ${state.ui.names ? 'active' : ''}" data-names title="Mostrar siempre los nombres" aria-pressed="${!!state.ui.names}">Aa</button>
-          ${scaleRefHTML(b, cell)}
-        </div>
-        <div class="zoom-ctl" role="group" aria-label="Zoom">
-          <button class="icon-btn" data-zoom="out" title="Alejar (−)" ${mul <= 1 ? 'disabled' : ''}>−</button>
-          <button class="zoom-val" data-zoom="fit" title="Ver el mapa completo (0)">${mul > 1 ? Math.round(mul * 100) + ' %' : 'Completo'}</button>
-          <button class="icon-btn" data-zoom="in" title="Acercar (+)" ${mul >= ZOOM_MAX ? 'disabled' : ''}>+</button>
         </div>
       </div>
       <div class="mesa-dock">
@@ -1116,7 +1113,22 @@ function coordsHTML(b, cell) {
   return s;
 }
 
-/* Barra flotante con lo esencial de la ficha seleccionada, visible sin bajar al panel. */
+/* Franja sobre el mapa: lo que se está colocando, la ficha seleccionada o una pista.
+   Mientras el menú del botón derecho está abierto no se repite aquí. */
+function mapSelHTML(b) {
+  const el = placing && ELEMENTS.find(e => e.id === placing);
+  if (el) return `<div class="place-bar">
+    <img class="${el.piece ? 'piece-ico' : 'face'}" src="${elementIcon(el, libSide())}" alt="">
+    <span class="grow"><b>Colocando: ${esc(el.name)}</b><small>${el.tile ? 'Pulsa en el tablero, o arrastra para dibujar la zona o el tramo' : 'Pulsa en el tablero para poner uno; puedes poner varios'}</small></span>
+    <button class="btn ghost tiny" data-place-center>Al centro</button>
+    <button class="btn tiny" data-place-done>Hecho</button>
+  </div>`;
+  if (selectedToken && !(ctxFor && ctxFor.id === selectedToken)) return selBarHTML(b);
+  return `<span class="map-hint">${tool === 'measure' ? 'Regla: arrastra sobre el mapa para medir · Esc para salir' : 'Toca una pieza para seleccionarla · botón derecho o mantener pulsado: opciones'}</span>`;
+}
+const renderMapSel = () => { const m = $('#map-sel'); if (m) m.innerHTML = mapSelHTML(activeBoard()); };
+
+/* Lo esencial de la ficha seleccionada, visible sin bajar al panel. */
 function selBarHTML(b) {
   const t = b.tokens.find(x => x.id === selectedToken);
   if (!t) return '';
@@ -1765,6 +1777,7 @@ function closeCtx() {
   ctxFor = null;
   const m = $('#ctx');
   if (m) m.hidden = true;
+  renderMapSel();
 }
 
 function renderCtx() {

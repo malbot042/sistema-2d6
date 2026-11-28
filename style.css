@@ -1176,3 +1176,28 @@ body[data-tab="mesa"] { overflow: hidden; }
     border-radius: 14px 14px 0 0; border-width: 2px 0 0; padding-bottom: calc(.8em + env(safe-area-inset-bottom));
   }
 }
+
+/* =========================================================
+   Franja sobre el mapa: herramientas, selección y zoom.
+   Va fuera del tablero para no tapar nada; su alto es fijo
+   para que el mapa no cambie de tamaño al seleccionar.
+   ========================================================= */
+.map-bar {
+  flex: none; display: grid; gap: .4em; align-items: center; margin-bottom: .4em; min-height: 46px;
+  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "tools sel zoom";
+}
+.map-bar .map-tools, .map-bar .zoom-ctl { position: static; box-shadow: none; flex-direction: row; }
+.map-bar .map-tools { grid-area: tools; }
+.map-bar .zoom-ctl { grid-area: zoom; }
+.map-sel { grid-area: sel; min-width: 0; height: 44px; display: flex; align-items: center; }
+.map-sel .sel-bar, .map-sel .place-bar { position: static; flex: 1; min-width: 0; height: 100%; box-shadow: none; padding: .15em .35em .15em .25em; }
+.map-sel img { width: 30px !important; height: 30px !important; flex: none; }
+.map-sel small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-sel .grow { min-width: 0; }
+.map-hint { color: var(--muted); font-size: .8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .3em; }
+@media (max-width: 760px) {
+  .map-bar { grid-template-columns: auto 1fr auto; grid-template-areas: "tools . zoom" "sel sel sel"; gap: .3em; margin-bottom: .3em; }
+  .map-bar .zoom-ctl { flex-direction: row; }
+  .map-sel { height: 40px; }
+  .map-hint { white-space: normal; font-size: .75em; line-height: 1.2; }
+}
