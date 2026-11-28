@@ -17,15 +17,17 @@ La partida se guarda sola en el navegador de quien la abre. Para pasarla a otro 
 - **Mesa limpia al abrir** (o tu partida en curso).
 - **Aventuras listas para jugar** (pestaña Aventuras): *El último tren de Cota Cero* (urbano-noir), *La última lanzadera del Sector Cero* (ciencia ficción) y *El eco de las catacumbas* (fantasía), cada una con 4 personajes pregenerados, mapas, Relojes y amenazas.
 - **Escenas a medida**: eliges ambiente (fantasía, batalla espacial, batalla naval o calles noir), terreno y tamaño del tablero N×M, y cuántos elfos, orcos, enanos, naves, barcos o coches pone cada bando.
-- **Tablero virtual**: el mapa se ve siempre completo, sobre un fondo neutro. Ríos, senderos, carreteras, muros y suelos son elementos que se colocan y se estiran; los escenarios de las aventuras son planos editables hechos con ellos. Fichas con rostro o piezas vistas desde arriba que se arrastran, se giran y se pasan de un escenario a otro; varios frentes a la vez y mapas propios.
-- **Biblioteca de elementos** (panel ➕ Añadir): 136 elementos: suelos, caminos, ríos y muros, personajes, criaturas, vehículos, estructuras, mobiliario, naturaleza, tecnología, magia, ciberespacio y marcadores, filtrables por género (fantasía, magia, futurista, contemporáneo, ciberespacio) y con buscador.
+- **Tablero virtual**: el mapa se abre completo, sobre un fondo neutro, y se acerca con la rueda, los botones + / − o dos dedos. Ríos, senderos, carreteras, muros y suelos son elementos que se colocan y se estiran; los escenarios de las aventuras son planos editables hechos con ellos. Fichas con rostro o piezas vistas desde arriba que se arrastran, se giran y se pasan de un escenario a otro; varios frentes a la vez y mapas propios.
+- **Composición del mapa**: eliges un elemento y lo colocas con clic (varios seguidos; en suelos, ríos y muros, arrastrar dibuja el tramo). Con el botón derecho (o manteniendo pulsado en el móvil) cada elemento se gira libremente, se escala, se hace transparente, se le da altura en metros, se cambia de capa (suelo, objetos, personajes, por encima de todo) y de orden, se duplica, se copia o se bloquea. Ajuste a la rejilla activable, deshacer y rehacer.
+- **Medidas reales**: escala configurable (por defecto 1 casilla = 1,5 m), regla 📏 en metros que tiene en cuenta la altura, distancia recorrida al mover una ficha, barra de escala, medidas de suelos y muros y coordenadas A1, B2… en los bordes.
+- **Biblioteca de elementos** (panel ➕ Añadir): 212 elementos: suelos, caminos, ríos y muros, personajes, criaturas, vehículos, estructuras, mobiliario, naturaleza, tecnología, magia, ciberespacio y marcadores, filtrables por género (fantasía, magia, futurista, contemporáneo, ciberespacio) y con buscador.
 - **Tirador de dados guiado**: quién actúa, con qué Atributo, Aspecto favorable y Estados; probabilidades en vivo, gasto de Impulso antes de fijar el resultado y aplicación del coste (Estado, Herida o Reloj).
 - **Personajes**: creación con comprobación del reparto de Atributos, Aspectos, Maniobras, Impulso, Heridas y avance al cerrar la aventura; editor de rostro (especie, pelo, ropa, rasgos) o foto propia.
 - **Relojes y amenazas** de 4, 6 u 8 segmentos.
 - **Reglas**: hoja rápida de una página y el manual completo con buscador (reglas, módulos 1–5, apéndices, aventuras y pregenerados).
 - **Seis estilos visuales** agrupados por ambientación: Expediente, Neón mutante, Puente holográfico, Terminal, Pergamino y Grimorio.
 
-Atajos: **R** tira los dados, **Ctrl + rueda** hace zoom en el tablero y **Esc** cierra los menús.
+Atajos: **R** tira los dados y **Esc** cierra los menús. En la mesa: rueda o **+ − 0** para el zoom, **M** regla, **Supr** quita, **Ctrl+D** duplica, **Ctrl+C / Ctrl+V** copia y pega, **Ctrl+Z / Ctrl+Y** deshace y rehace, **Q / E** giran, **[ ]** cambian el orden y las flechas mueven la ficha seleccionada.
 
 ## Estructura
 

@@ -21,10 +21,11 @@ const STORAGE_KEY = 'sd2d6-state-v2';
 const ASSET_V = new URL(document.currentScript.src).searchParams.get('v') || '';
 const OLD_STORAGE_KEY = 'sd2d6-state-v1';
 const CELL = 48;
+const DEFAULT_SCALE = 1.5;  // metros por casilla
 
 /* ---------- Estado ---------- */
 
-const newBoard = name => ({ id: uid(), name, cols: 20, rows: 14, bg: '', tint: 'gris', showGrid: true, tokens: [] });
+const newBoard = name => ({ id: uid(), name, cols: 20, rows: 14, bg: '', tint: 'gris', showGrid: true, scale: DEFAULT_SCALE, coords: false, tokens: [] });
 const newClock = (name, segments = 4, type = 'amenaza', consequence = '') => ({ id: uid(), name, segments, filled: 0, type, consequence });
 
 function defaultState() {
@@ -57,6 +58,7 @@ function normalize(s) {
   s.boards.forEach(b => {
     b.bg ??= '';
     b.tint ??= 'gris';
+    b.scale ??= DEFAULT_SCALE;
     // Los antiguos mapas dibujados se convierten en su plano de elementos editables
     if (b.map && LAYOUTS[b.map] && !b.tokens.some(isFloor)) applyLayout(b, b.map, true);
     delete b.map; delete b.terrain; delete b.seed;
@@ -83,6 +85,12 @@ let draft = null;           // personaje en edición
 let pendingFit = true;      // ajustar el zoom en el próximo render de la mesa (también al abrir la web)
 let diceOpen = false;       // panel de dados desplegado en móvil/tableta
 let sheetOpen = false;      // panel de la mesa (Fichas/Escenario/Relojes) desplegado en móvil/tableta
+let tool = 'select';        // herramienta del mapa: seleccionar/mover o medir
+let measure = null;         // regla en pantalla: { a, b } en casillas (con z = altura en metros)
+let placing = null;         // elemento de la biblioteca que se está colocando con clic
+let addAt = null;           // casilla elegida con «Añadir aquí…»
+let clip = null;            // ficha copiada
+let lastPt = null;          // último punto del tablero bajo el puntero (para pegar)
 
 /* En pantallas estrechas el panel de dados se abre por encima en lugar de ocupar columna. */
 const isCompact = () => matchMedia('(max-width: 1100px)').matches;
@@ -114,6 +122,7 @@ function setDiceOpen(v) {
 
 let saveTimer = null;
 function save() {
+  trackUndo();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try {
@@ -343,6 +352,21 @@ function addWound(c, n = 1) {
 function tW(t) { return t.w || t.size || 1; }
 function tH(t) { return t.h || t.size || 1; }
 function isFloor(t) { return t.layer === 'floor'; }
+
+/* Capas (de abajo arriba): suelo, objetos, personajes y «por encima de todo» (niebla, luz…).
+   Dentro de cada capa manda «z»: lo último colocado queda encima. */
+const LAYER_RANK = { floor: 0, obj: 1, char: 2, top: 3 };
+const layerOf = t => (LAYER_RANK[t.layer] !== undefined ? t.layer : t.kind === 'marker' ? 'obj' : 'char');
+function stackOrder(b) {
+  return b.tokens.map((t, i) => [t, i])
+    .sort(([p, i], [q, j]) => LAYER_RANK[layerOf(p)] - LAYER_RANK[layerOf(q)] || (p.z || 0) - (q.z || 0) || i - j)
+    .map(([t]) => t);
+}
+const topZ = (b, layer) => Math.max(0, ...b.tokens.filter(t => layerOf(t) === layer).map(t => t.z || 0)) + 1;
+
+const fmtM = m => (Math.round(m * 10) / 10).toLocaleString('es-ES') + ' m';
+const colName = i => (i >= 26 ? colName(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
+const cellName = (x, y) => colName(Math.floor(x)) + (Math.floor(y) + 1);
 
 /* ¿Cabe una ficha de lado «s» en (x, y) sin pisar a otra? Los suelos no cuentan como ocupados. */
 function fits(b, x, y, s = 1) {
@@ -980,10 +1004,16 @@ const cellSize = () => Math.round(CELL * state.zoom);
 const DRAWER_TABS = [['fichas', '♟ Fichas'], ['anadir', '➕ Añadir'], ['escenario', '🗺 Mapa'], ['relojes', '⏱ Relojes']];
 const miniPips = (n, max, on, off) => on.repeat(n) + off.repeat(Math.max(0, max - n));
 
-function renderMesa() {
+function renderMesa(opts = {}) {
   const b = activeBoard();
+  if (pendingFit) state.ui.zoomMul = 1;
   const cell = cellSize();
   const bg = boardBG(b);
+  // Se conserva el desplazamiento del mapa ampliado entre renders
+  const oldWrap = $('#board-wrap');
+  const scroll = oldWrap ? [oldWrap.scrollLeft, oldWrap.scrollTop] : [0, 0];
+  const mul = state.ui.zoomMul || 1;
+  const placingEl = placing && ELEMENTS.find(e => e.id === placing);
 
   $('#tab-mesa').innerHTML = `
     <div class="party-bar">
@@ -1002,15 +1032,33 @@ function renderMesa() {
     </div>
     <div class="mesa-grid">
       <div class="board-area">
-        ${selBarHTML(b)}
-        <div class="board-wrap" id="board-wrap">
+        ${placingEl ? `<div class="place-bar">
+          <img class="${placingEl.piece ? 'piece-ico' : 'face'}" src="${elementIcon(placingEl, libSide())}" alt="">
+          <span class="grow"><b>Colocando: ${esc(placingEl.name)}</b><small>${placingEl.tile ? 'Pulsa en el tablero, o arrastra para dibujar la zona o el tramo' : 'Pulsa en el tablero para poner uno; puedes poner varios'}</small></span>
+          <button class="btn ghost tiny" data-place-center>Al centro</button>
+          <button class="btn tiny" data-place-done>Hecho</button>
+        </div>` : selBarHTML(b)}
+        <div class="board-wrap ${mul > 1 ? 'zoomed' : ''} ${tool === 'measure' ? 'measuring' : ''} ${placingEl ? 'placing' : ''}" id="board-wrap">
           <div class="board ${state.ui.names ? 'names' : ''} ${bg ? '' : 'neutral'} ${!bg && ['pizarra', 'noche'].includes(b.tint) ? 'dark' : ''}" id="board" style="width:${b.cols * cell}px;height:${b.rows * cell}px;${bg ? `background-image:url('${bg}');` : `background-color:${tintColor(b.tint)};`}">
             ${b.showGrid ? `<div class="grid" style="background-size:${cell}px ${cell}px"></div>` : ''}
-            ${[...b.tokens].sort((p, q) => isFloor(q) - isFloor(p)).map(t => tokenHTML(t, cell)).join('')}
+            ${stackOrder(b).map(t => tokenHTML(t, cell)).join('')}
+            ${b.coords ? coordsHTML(b, cell) : ''}
+            <svg class="measure-layer" id="measure-layer" width="${b.cols * cell}" height="${b.rows * cell}">${measureSVG(b, cell)}</svg>
+            <div class="place-ghost" id="place-ghost" style="display:none"></div>
           </div>
         </div>
-        <div class="zoom-ctl">
+        <div class="map-tools" role="toolbar" aria-label="Herramientas del mapa">
+          <button class="icon-btn ${tool === 'measure' ? 'active' : ''}" data-tool="measure" title="Medir distancias (M)" aria-pressed="${tool === 'measure'}">📏</button>
+          <button class="icon-btn ${state.ui.snap !== false ? 'active' : ''}" data-snap title="Ajustar a la rejilla: ${state.ui.snap !== false ? 'sí' : 'no (posición libre)'}" aria-pressed="${state.ui.snap !== false}">🧲</button>
+          <button class="icon-btn" data-undo title="Deshacer (Ctrl+Z)" ${undoStack.length ? '' : 'disabled'}>↶</button>
+          <button class="icon-btn" data-redo title="Rehacer (Ctrl+Y)" ${redoStack.length ? '' : 'disabled'}>↷</button>
           <button class="icon-btn ${state.ui.names ? 'active' : ''}" data-names title="Mostrar siempre los nombres" aria-pressed="${!!state.ui.names}">Aa</button>
+          ${scaleRefHTML(b, cell)}
+        </div>
+        <div class="zoom-ctl" role="group" aria-label="Zoom">
+          <button class="icon-btn" data-zoom="out" title="Alejar (−)" ${mul <= 1 ? 'disabled' : ''}>−</button>
+          <button class="zoom-val" data-zoom="fit" title="Ver el mapa completo (0)">${mul > 1 ? Math.round(mul * 100) + ' %' : 'Completo'}</button>
+          <button class="icon-btn" data-zoom="in" title="Acercar (+)" ${mul >= ZOOM_MAX ? 'disabled' : ''}>+</button>
         </div>
       </div>
       <div class="mesa-dock">
@@ -1027,11 +1075,33 @@ function renderMesa() {
         ${state.ui.drawer === 'escenario' ? drawerEscenario(b) : state.ui.drawer === 'relojes' ? drawerRelojes() : state.ui.drawer === 'anadir' ? drawerAnadir() : drawerFichas(b)}
       </aside>
     </div>`;
-  // El mapa se muestra siempre completo: si el marco cambia de tamaño, se vuelve a encajar
+  // El zoom parte del mapa completo; si el marco cambia de tamaño, se vuelve a encajar
   pendingFit = false;
   const z = state.zoom;
   fitZoom();
-  if (Math.abs(state.zoom - z) > 0.001) { save(); renderMesa(); }
+  if (Math.abs(state.zoom - z) > 0.001) { save(); return renderMesa(opts); }
+  const wrap = $('#board-wrap'), board = $('#board');
+  if (opts.anchor) {
+    // Mantiene bajo el puntero el mismo punto del mapa al acercar o alejar
+    wrap.scrollLeft = board.offsetLeft + opts.anchor.px * cell - opts.anchor.ox;
+    wrap.scrollTop = board.offsetTop + opts.anchor.py * cell - opts.anchor.oy;
+  } else [wrap.scrollLeft, wrap.scrollTop] = scroll;
+  if (ctxFor) renderCtx();
+}
+
+/* Barra de escala con una medida redonda (0,5 m, 1 m, 5 m…) de entre 40 y 100 px. */
+function scaleRefHTML(b, cell) {
+  const pxPerM = cell / (b.scale || DEFAULT_SCALE);
+  const m = [0.25, 0.5, 1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000, 5000].find(v => v * pxPerM >= 40) || 5000;
+  return `<span class="scale-ref" title="Escala: 1 casilla = ${fmtM(b.scale || DEFAULT_SCALE)} (cámbiala en 🗺 Mapa)"><i style="width:${Math.round(m * pxPerM)}px"></i>${fmtM(m)}</span>`;
+}
+
+/* Letras de columna y números de fila en los bordes, como referencia (A1, B2…). */
+function coordsHTML(b, cell) {
+  let s = '';
+  for (let i = 0; i < b.cols; i++) s += `<span class="coord col" style="left:${i * cell}px;width:${cell}px">${colName(i)}</span>`;
+  for (let j = 0; j < b.rows; j++) s += `<span class="coord row" style="top:${j * cell}px;height:${cell}px">${j + 1}</span>`;
+  return s;
 }
 
 /* Barra flotante con lo esencial de la ficha seleccionada, visible sin bajar al panel. */
@@ -1039,38 +1109,76 @@ function selBarHTML(b) {
   const t = b.tokens.find(x => x.id === selectedToken);
   if (!t) return '';
   const c = t.charId ? charById(t.charId) : null;
-  const face = c ? faceOf(c) : tokenFace(t);
+  const face = c ? faceOf(c) : t.tile ? '' : tokenFace(t);
   return `<div class="sel-bar" style="--c:${esc(c ? c.color : t.color)}">
     ${face ? `<img class="${t.piece ? 'piece-ico' : 'face'}" src="${face}" alt="">` : ''}
-    <span class="grow"><b>${esc(c ? c.name : t.label)}</b>${c ? `<small>Impulso ${c.impulso}/${c.impulsoMax} · Heridas ${c.heridas}/${c.heridasMax}</small>` : ''}</span>
-    ${c ? `<button class="btn tiny" data-tk="roll">🎲 Tirar</button>` : `<button class="btn ghost tiny" data-tk="rot" title="Girar">Girar</button>`}
+    <span class="grow"><b>${esc(c ? c.name : t.label)}</b>${c ? `<small>Impulso ${c.impulso}/${c.impulsoMax} · Heridas ${c.heridas}/${c.heridasMax}</small>` : `<small>${cellName(t.x, t.y)}${t.elev ? ` · altura ${fmtM(t.elev)}` : ''}${t.lock ? ' · 🔒 bloqueado' : ''}</small>`}</span>
+    ${c ? `<button class="btn tiny" data-tk="roll">🎲 Tirar</button>` : ''}
+    <button class="btn tiny" data-sel-ctx title="Girar, escalar, transparencia, capa, altura…">⋯ Opciones</button>
     <button class="btn ghost tiny" data-sel-more>Detalles</button>
     <button class="icon-btn" data-tk="deselect" title="Deseleccionar">×</button>
   </div>`;
 }
 
 function tokenHTML(t, cell) {
+  const sel = t.id === selectedToken;
+  const op = t.op != null && t.op < 1 ? `;opacity:${t.op}` : '';
+  const flags = `${sel ? 'selected' : ''} ${t.lock ? 'locked' : ''} ${layerOf(t) === 'top' ? 'top' : ''}`;
+  const elev = t.elev ? `<span class="tk-elev" title="Altura">▲${fmtM(t.elev)}</span>` : '';
   if (t.tile) {
-    // Suelo o camino: rectángulo estirable, por debajo de las fichas
-    const sel = t.id === selectedToken;
-    return `<div class="token tile tile-${t.tile} ${tH(t) > tW(t) ? 'v' : 'h'} ${sel ? 'selected' : ''}" data-token="${t.id}" title="${esc(t.label)}"
-      style="left:${t.x * cell}px;top:${t.y * cell}px;width:${tW(t) * cell}px;height:${tH(t) * cell}px;--cell:${cell}px">
-      <span class="tk-name">${esc(t.label)} · ${tW(t)}×${tH(t)}</span>${sel ? '<span class="tk-resize" title="Arrastra para estirar"></span>' : ''}</div>`;
+    // Suelo o camino: rectángulo estirable; su nombre lleva las medidas reales
+    const sc = activeBoard().scale || DEFAULT_SCALE;
+    return `<div class="token tile tile-${t.tile} ${tH(t) > tW(t) ? 'v' : 'h'} ${flags}" data-token="${t.id}" title="${esc(t.label)}"
+      style="left:${t.x * cell}px;top:${t.y * cell}px;width:${tW(t) * cell}px;height:${tH(t) * cell}px;--cell:${cell}px${t.rot ? `;transform:rotate(${t.rot}deg)` : ''}${op}">
+      <span class="tk-name">${esc(t.label)} · ${fmtM(tW(t) * sc)} × ${fmtM(tH(t) * sc)}</span>${elev}${sel && !t.lock ? '<span class="tk-resize" title="Arrastra para estirar"></span>' : ''}</div>`;
+  }
+  if (t.note) {
+    const fs = Math.max(8, cell * 0.36 * (t.scale || 1));
+    return `<div class="token note ${flags}" data-token="${t.id}" title="${esc(t.label)}"
+      style="--c:${esc(t.color)};left:${t.x * cell}px;top:${t.y * cell}px;font-size:${fs}px${t.rot ? `;transform:rotate(${t.rot}deg)` : ''}${op}">${esc(t.label)}${elev}</div>`;
   }
   const c = t.charId ? charById(t.charId) : null;
   if (t.charId && !c) return '';
   const name = c ? c.name : t.label;
   const color = c ? c.color : t.color;
   const face = c ? faceOf(c) : tokenFace(t);
-  const size = cell * (t.size || 1) - 8;
-  const cls = ['token', t.piece ? 'piece' : '', t.kind === 'npc' ? 'npc' : '', t.kind === 'marker' ? 'marker' : '', t.id === selectedToken ? 'selected' : '', c && isDown(c) ? 'down' : ''].join(' ');
-  return `<div class="${cls}" data-token="${t.id}" title="${esc(name)}" style="--c:${esc(color)};left:${t.x * cell + 4}px;top:${t.y * cell + 4}px;width:${size}px;height:${size}px;font-size:${Math.max(10, size * 0.36)}px">
-    ${face ? `<img src="${face}" alt=""${t.rot ? ` style="transform:rotate(${t.rot}deg)"` : ''}>` : `<span>${esc(initials(name))}</span>`}
-    <span class="tk-name">${esc(name)}</span>
+  // La huella es de «size» casillas; la escala agranda o encoge el dibujo alrededor de su centro
+  const s = t.size || 1;
+  const size = (cell * s - 8) * (t.scale || 1);
+  const left = (t.x + s / 2) * cell - size / 2, top = (t.y + s / 2) * cell - size / 2;
+  const cls = ['token', t.piece ? 'piece' : '', t.kind === 'npc' ? 'npc' : '', t.kind === 'marker' ? 'marker' : '', flags, c && isDown(c) ? 'down' : ''].join(' ');
+  return `<div class="${cls}" data-token="${t.id}" title="${esc(name)}" style="--c:${esc(color)};left:${left}px;top:${top}px;width:${size}px;height:${size}px;font-size:${Math.max(10, size * 0.36)}px">
+    ${face ? `<img src="${face}" alt="" style="${t.rot ? `transform:rotate(${t.rot}deg)` : ''}${op}">` : `<span style="${op.slice(1)}">${esc(initials(name))}</span>`}
+    <span class="tk-name">${esc(name)}</span>${elev}
     ${c ? `<span class="tk-hp"><i style="width:${(c.heridas / c.heridasMax) * 100}%"></i></span>` : ''}
     ${c && c.estados.length ? `<span class="tk-st" title="${esc(c.estados.map(estadoName).join(', '))}">${c.estados.length}</span>` : ''}
+    ${sel && !t.lock && !c && size >= 40 ? '<span class="tk-resize" title="Arrastra para cambiar la escala"></span>' : ''}
   </div>`;
 }
+
+/* Regla: línea, radio y distancia en metros (con la diferencia de altura si la hay). */
+function measureSVG(b, cell) {
+  if (!measure) return '';
+  const { a, b: e } = measure;
+  const sc = b.scale || DEFAULT_SCALE;
+  const dx = e.x - a.x, dy = e.y - a.y;
+  const flat = Math.hypot(dx, dy) * sc;
+  const dz = (e.z || 0) - (a.z || 0);
+  const cells = Math.max(Math.abs(Math.round(dx)), Math.abs(Math.round(dy)));
+  const txt = `${fmtM(flat)}${dz ? ` · ${fmtM(Math.hypot(flat, dz))} con altura` : ''}`;
+  const sub = `${cells} ${cells === 1 ? 'casilla' : 'casillas'}${measure.label ? ' · ' + measure.label : ''}`;
+  const [x1, y1, x2, y2] = [a.x * cell, a.y * cell, e.x * cell, e.y * cell];
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  const w = Math.max(txt.length, sub.length) * 7 + 16;
+  return `<circle cx="${x1}" cy="${y1}" r="${Math.hypot(x2 - x1, y2 - y1)}" class="m-radius"/>
+    <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="m-line"/>
+    <circle cx="${x1}" cy="${y1}" r="5" class="m-end"/><circle cx="${x2}" cy="${y2}" r="5" class="m-end"/>
+    <g transform="translate(${clamp(mx, w / 2, b.cols * cell - w / 2)},${clamp(my - 26, 4, b.rows * cell - 40)})">
+      <rect x="${-w / 2}" y="0" width="${w}" height="36" rx="6" class="m-box"/>
+      <text y="15" class="m-txt">${esc(txt)}</text><text y="29" class="m-sub">${esc(sub)}</text>
+    </g>`;
+}
+const drawMeasure = () => { const l = $('#measure-layer'); if (l) l.innerHTML = measureSVG(activeBoard(), cellSize()); };
 
 function drawerFichas(b) {
   const sel = b.tokens.find(t => t.id === selectedToken);
@@ -1104,6 +1212,7 @@ const libGenre = () => (GENRES.some(([g]) => g === state.ui.libGenre) || state.u
 const _elementFaces = new Map();
 /* Icono fijo para cada elemento de la biblioteca (los rostros se generan una vez). */
 function elementIcon(e, side) {
+  if (e.note) return svgURL('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="6" y="26" width="88" height="48" rx="8" fill="#f2ead3" stroke="#5a4a2c" stroke-width="3"/><text x="50" y="61" font-family="serif" font-size="30" font-weight="700" fill="#3a2e1c" text-anchor="middle">Aa</text></svg>');
   if (e.tile) return thumbURL({ cols: 3, rows: 2, tint: 'gris', tiles: [[e.tile, 0, 0, 3, 2]] });
   if (e.piece) return pieceURL(e.piece, elementHasSide(e) ? SIDES[side][1] : '#8d8a80');
   if (!_elementFaces.has(e.id)) _elementFaces.set(e.id, portraitURL(unitPortrait({ tono: GENRE_TONO[e.g[0]] || 'noir' }, e)));
@@ -1117,6 +1226,8 @@ function elementToken(e, side) {
     kind: !withSide || side === 'n' ? 'marker' : side === 'a' ? 'ally' : 'npc',
     color: withSide ? SIDES[side][1] : '#8d8a80',
   };
+  // Etiqueta de texto libre, por encima de todo
+  if (e.note) return { ...tok, label: 'Texto', note: true, size: 1, color: '#f2ead3', layer: 'top' };
   // Suelos y caminos: rectángulo estirable que va por debajo de las fichas
   if (e.tile) return { ...tok, tile: e.tile, w: e.w, h: e.h, layer: 'floor' };
   tok.size = e.size || 1;
@@ -1146,6 +1257,7 @@ function drawerAnadir() {
       <button class="chip ${g === '' ? 'on good' : ''}" data-lib-genre="" aria-pressed="${g === ''}">Todos</button>
       ${GENRES.map(([id, ico, name]) => `<button class="chip ${g === id ? 'on good' : ''}" data-lib-genre="${id}" aria-pressed="${g === id}">${ico} ${name}</button>`).join('')}
     </div>
+    <small class="muted">${addAt ? `Elige un elemento para la casilla <b>${cellName(addAt.x, addAt.y)}</b>.` : 'Elige un elemento y pulsa en el tablero para colocarlo (puedes poner varios). En suelos, ríos y muros, arrastra para dibujar el tramo.'}</small>
     ${q ? '<small class="muted">Buscando en todos los géneros.</small>' : ''}
     <input type="search" id="lib-q" placeholder="🔍 Buscar: puerta, orco, terminal…" value="${esc(libQuery)}" aria-label="Buscar elemento">
     <div class="lib-side" role="group" aria-label="Bando de personajes y vehículos">
@@ -1156,7 +1268,7 @@ function drawerAnadir() {
       const list = items.filter(e => e.cat === cat);
       return list.length ? `<section class="lib-cat" aria-label="${catName}">
         <div class="sec-title">${catName} <small>${list.length}</small></div>
-        <div class="lib-grid">${list.map(e => `<button class="lib-item" data-el="${e.id}" title="Añadir ${esc(e.name)}${(e.size || 1) > 1 ? ` (${e.size}×${e.size})` : ''}">
+        <div class="lib-grid">${list.map(e => `<button class="lib-item ${placing === e.id ? 'on' : ''}" data-el="${e.id}" title="Colocar ${esc(e.name)}${(e.size || 1) > 1 ? ` (${e.size}×${e.size})` : ''}">
           <img class="${e.piece ? 'piece-ico' : 'face'}" src="${elementIcon(e, side)}" alt=""><span>${esc(e.name)}</span></button>`).join('')}</div>
       </section>` : '';
     }).join('') || '<p class="muted">Nada coincide con la búsqueda.</p>'}
@@ -1203,6 +1315,7 @@ function tokenPanelHTML(t, b) {
     </div>
     <small class="muted">También puedes estirarlo con el tirador de la esquina.</small>
     <div class="row">
+      <button class="btn ghost tiny" data-sel-ctx>⋯ Más opciones</button>
       <button class="btn ghost tiny" data-tk="rot" title="Girar 90°"><span class="glyph">↻</span> Girar</button>
       <button class="btn ghost tiny" data-tk="dup">⧉ Duplicar</button>
       <button class="btn ghost danger tiny" data-tk="remove">Quitar</button>
@@ -1231,7 +1344,10 @@ function tokenPanelHTML(t, b) {
       <label class="inline">Tamaño <select id="tk-size">${[1, 2, 3, 4].map(s => `<option value="${s}" ${(t.size || 1) === s ? 'selected' : ''}>${s}×${s}</option>`).join('')}</select></label>
       ${state.boards.length > 1 ? `<label class="inline">Mover a <select id="tk-move"><option value="">—</option>${state.boards.filter(x => x.id !== b.id).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>` : ''}
     </div>
-    <button class="btn ghost danger tiny" data-tk="remove">Quitar del tablero</button>
+    <div class="row">
+      <button class="btn ghost tiny" data-sel-ctx title="Girar libre, escala, transparencia, capa y altura">⋯ Más opciones</button>
+      <button class="btn ghost danger tiny" data-tk="remove">Quitar del tablero</button>
+    </div>
   </div>`;
 }
 
@@ -1259,8 +1375,22 @@ function drawerEscenario(b) {
         <label>Filas <input type="number" id="b-rows" min="4" max="80" value="${b.rows}"></label>
       </div>
       <label class="inline"><input type="checkbox" id="b-grid" ${b.showGrid ? 'checked' : ''}> Mostrar rejilla</label>
-      ${state.boards.length > 1 ? `<button class="btn ghost danger tiny" id="b-del">Borrar este escenario</button>` : ''}
-    </div>`;
+      <label class="inline"><input type="checkbox" id="b-coords" ${b.coords ? 'checked' : ''}> Mostrar coordenadas (A1, B2…)</label>
+      <div class="sec-title">Escala</div>
+      <label class="inline">1 casilla = <input type="number" id="b-scale" min="0.1" step="0.5" value="${b.scale || DEFAULT_SCALE}" style="width:5.5em"> metros</label>
+      <small class="muted">El tablero mide ${fmtM(b.cols * (b.scale || DEFAULT_SCALE))} × ${fmtM(b.rows * (b.scale || DEFAULT_SCALE))}. La regla 📏 y las medidas de suelos y muros usan esta escala.</small>
+    </div>
+    <div class="card stack map-help">
+      <div class="sec-title">Manejo del mapa</div>
+      <ul>
+        <li><b>Botón derecho</b> (o <b>mantener pulsado</b>): girar, escalar, transparencia, capa, altura, duplicar, bloquear…</li>
+        <li><b>Rueda</b> o <b>dos dedos</b>: zoom. Con zoom, arrastra el fondo para moverte.</li>
+        <li><b>📏</b> mide en metros; al mover una ficha se ve la distancia recorrida.</li>
+        <li><b>🧲</b> ajusta a la rejilla; sin él, posición libre.</li>
+        <li>Teclas: Supr quita · Ctrl+D duplica · Ctrl+C/V copia y pega · Ctrl+Z deshace · Q/E giran · [ ] cambian el orden · flechas mueven · + − 0 zoom · M regla.</li>
+      </ul>
+    </div>
+    ${state.boards.length > 1 ? `<button class="btn ghost danger tiny" id="b-del">Borrar este escenario</button>` : ''}`;
 }
 
 function drawerRelojes() {
@@ -1272,68 +1402,528 @@ function drawerRelojes() {
     </div>`;
 }
 
-/* Arrastre de fichas con pointer events */
-let drag = null;
+/* ---------- Mapa: arrastre, zoom, regla, colocación y menú contextual ---------- */
+const ZOOM_MAX = 8;          // hasta 8 veces el mapa completo
+let drag = null;             // arrastre en curso: mover, estirar, desplazar, medir o colocar
+let pinch = null;            // pellizco con dos dedos
+const pointers = new Map();
+let longPress = null;
+
+const snapOn = () => state.ui.snap !== false;
+/* Con la rejilla, casillas enteras; sin ella, cuartos de casilla. */
+const snapV = v => (snapOn() ? Math.round(v) : Math.round(v * 4) / 4);
+const libSide = () => (SIDES[state.ui.side] ? state.ui.side : 'b');
+
+/* Punto del tablero (en casillas, con decimales) bajo el puntero. */
+function boardPoint(e) {
+  const r = $('#board').getBoundingClientRect(), cell = cellSize();
+  return { x: (e.clientX - r.left) / cell, y: (e.clientY - r.top) / cell };
+}
+const inBoard = (b, p) => p && p.x >= 0 && p.y >= 0 && p.x < b.cols && p.y < b.rows;
+
+/* La ficha más alta (no suelo) cuya huella contiene el punto. */
+function tokenAt(b, p) {
+  return stackOrder(b).reverse().find(t => !isFloor(t) && p.x >= t.x && p.x < t.x + tW(t) && p.y >= t.y && p.y < t.y + tH(t));
+}
+
+/* Extremo de la regla: el centro de una ficha (con su altura) o el centro de la casilla. */
+function measurePoint(b, p) {
+  const t = tokenAt(b, p);
+  if (t) return { x: t.x + tW(t) / 2, y: t.y + tH(t) / 2, z: t.elev || 0 };
+  return snapOn() ? { x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5, z: 0 } : { ...p, z: 0 };
+}
+
+function clampToBoard(b, t) {
+  t.x = clamp(t.x, 0, Math.max(0, b.cols - tW(t)));
+  t.y = clamp(t.y, 0, Math.max(0, b.rows - tH(t)));
+}
+
+/* Pone un elemento de la biblioteca en (x, y), encima de lo que haya en su capa. */
+function addElement(b, el, x, y, w, h) {
+  const tok = elementToken(el, libSide());
+  if (tok.tile) { tok.w = clamp(w || tok.w, 1, b.cols); tok.h = clamp(h || tok.h, 1, b.rows); }
+  tok.x = x; tok.y = y;
+  clampToBoard(b, tok);
+  tok.z = topZ(b, layerOf(tok));
+  b.tokens.push(tok);
+  return tok;
+}
+
+function addElementCentered(b, el) {
+  const tok = elementToken(el, libSide());
+  if (tok.tile) return addElement(b, el, Math.floor((b.cols - tok.w) / 2), Math.floor((b.rows - tok.h) / 2));
+  const c = freeCellCenter(b, tok.size);
+  return addElement(b, el, c.x, c.y);
+}
+
+/* Colocación con clic: un clic pone una pieza; en suelos y muros, arrastrar dibuja el rectángulo. */
+function placeAt(b, a, e2) {
+  const el = ELEMENTS.find(x => x.id === placing);
+  if (!el || !inBoard(b, a)) return;
+  let tok;
+  if (el.tile && e2) {
+    const x0 = Math.floor(Math.min(a.x, e2.x)), y0 = Math.floor(Math.min(a.y, e2.y));
+    const x1 = Math.ceil(Math.max(a.x, e2.x)), y1 = Math.ceil(Math.max(a.y, e2.y));
+    tok = addElement(b, el, x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+  } else if (el.tile) tok = addElement(b, el, Math.floor(a.x), Math.floor(a.y));
+  else {
+    const s = el.note ? 1 : el.size || 1;
+    tok = addElement(b, el, snapV(a.x - s / 2), snapV(a.y - s / 2));
+  }
+  selectedToken = tok.id;
+}
+
+/* Vista previa semitransparente de lo que se va a colocar. */
+function showGhost(p, a) {
+  const g = $('#place-ghost'), el = ELEMENTS.find(x => x.id === placing), b = activeBoard(), cell = cellSize();
+  if (!g || !el) return;
+  if (!inBoard(b, p)) { g.style.display = 'none'; return; }
+  let x, y, w, h;
+  if (el.tile) {
+    if (a) {
+      x = Math.floor(Math.min(a.x, p.x)); y = Math.floor(Math.min(a.y, p.y));
+      w = Math.max(1, Math.ceil(Math.max(a.x, p.x)) - x); h = Math.max(1, Math.ceil(Math.max(a.y, p.y)) - y);
+    } else { x = Math.floor(p.x); y = Math.floor(p.y); w = Math.min(el.w, b.cols - x); h = Math.min(el.h, b.rows - y); }
+    const sc = b.scale || DEFAULT_SCALE;
+    g.className = `place-ghost token tile tile-${el.tile} ${h > w ? 'v' : 'h'}`;
+    g.innerHTML = `<span class="tk-name">${fmtM(w * sc)} × ${fmtM(h * sc)}</span>`;
+  } else {
+    const s = el.note ? 1 : el.size || 1;
+    x = snapV(p.x - s / 2); y = snapV(p.y - s / 2); w = h = s;
+    g.className = 'place-ghost';
+    g.innerHTML = el.note ? '<span class="ghost-note">Texto</span>' : `<img src="${elementIcon(el, libSide())}" alt="">`;
+  }
+  Object.assign(g.style, { display: '', left: x * cell + 'px', top: y * cell + 'px', width: w * cell + 'px', height: h * cell + 'px' });
+  g.style.setProperty('--cell', cell + 'px');
+}
+
 function onBoardPointerDown(e) {
-  const tokEl = e.target.closest('.token');
-  if (!tokEl) {
-    if (e.target.closest('#board') && selectedToken) { selectedToken = null; renderMesa(); }
+  const wrap = e.target.closest('#board-wrap');
+  if (!wrap || e.button === 2) return;   // el botón derecho abre el menú (contextmenu)
+  closeCtx();
+  // Un primer dedo nuevo significa que no queda ninguno de antes (por si se perdió alguna suelta)
+  if (e.isPrimary) { pointers.clear(); pinch = null; }
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    // Dos dedos: pellizco para el zoom; se anula lo que hiciera el primero
+    clearTimeout(longPress);
+    const wasMoving = drag && drag.el;
+    drag = null;
+    if (measure?.temp) measure = null;
+    if (wasMoving) renderMesa();
+    const [p1, p2] = [...pointers.values()];
+    pinch = { d0: Math.hypot(p1.x - p2.x, p1.y - p2.y) || 1, mul0: state.ui.zoomMul || 1 };
     return;
   }
+  if (pointers.size > 2) return;
   e.preventDefault();
-  tokEl.setPointerCapture(e.pointerId);
-  drag = { el: tokEl, id: tokEl.dataset.token, sx: e.clientX, sy: e.clientY, ox: tokEl.offsetLeft, oy: tokEl.offsetTop, moved: false,
-    resize: !!e.target.closest('.tk-resize'), ow: tokEl.offsetWidth, oh: tokEl.offsetHeight };
+  const b = activeBoard(), p = boardPoint(e);
+  lastPt = p;
+  try { wrap.setPointerCapture(e.pointerId); } catch (err) { /* puntero ya liberado */ }
+  const base = { sx: e.clientX, sy: e.clientY, moved: false };
+  if (e.button === 1) { drag = { ...base, mode: 'pan', sl: wrap.scrollLeft, st: wrap.scrollTop }; return; }
+  if (placing) { drag = { ...base, mode: 'place', a: p }; return; }
+  if (tool === 'measure') {
+    // «Medir desde aquí» deja el origen fijo: el siguiente toque marca el destino
+    if (measure?.follow) { measure.b = measurePoint(b, p); measure.follow = false; drawMeasure(); return; }
+    measure = { a: measurePoint(b, p), b: measurePoint(b, p) };
+    drawMeasure();
+    drag = { ...base, mode: 'measure' };
+    return;
+  }
+  const tokEl = e.target.closest('.token');
+  const t = tokEl && b.tokens.find(x => x.id === tokEl.dataset.token);
+  // Mantener pulsado (táctil) abre el mismo menú que el botón derecho
+  if (e.pointerType !== 'mouse') longPress = setTimeout(() => {
+    if (!drag || drag.moved) return;
+    const d = drag;
+    drag = null;
+    openCtx(d.sx, d.sy, t ? t.id : null, p);
+  }, 550);
+  if (!t || t.lock) { drag = { ...base, mode: 'pan', sl: wrap.scrollLeft, st: wrap.scrollTop, tokId: t ? t.id : null }; return; }
+  drag = { ...base, mode: e.target.closest('.tk-resize') ? 'resize' : 'move', el: tokEl, id: t.id,
+    ox: tokEl.offsetLeft, oy: tokEl.offsetTop, ow: tokEl.offsetWidth, oh: tokEl.offsetHeight, x0: t.x, y0: t.y };
 }
+
 function onBoardPointerMove(e) {
-  if (!drag) return;
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch) {
+    if (pointers.size < 2) return;
+    const [p1, p2] = [...pointers.values()];
+    queueZoom(pinch.mul0 * Math.hypot(p1.x - p2.x, p1.y - p2.y) / pinch.d0, (p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
+    return;
+  }
+  if (!$('#board')) return;
+  const b = activeBoard();
+  if (!drag) {
+    if (!e.target.closest?.('#board-wrap')) return;
+    lastPt = boardPoint(e);
+    if (placing && e.pointerType === 'mouse') showGhost(lastPt);
+    if (tool === 'measure' && measure?.follow) { measure.b = measurePoint(b, lastPt); drawMeasure(); }
+    return;
+  }
   const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
   if (!drag.moved && Math.hypot(dx, dy) < 4) return;
   drag.moved = true;
+  clearTimeout(longPress);
+  const cell = cellSize();
+  if (drag.mode === 'pan') { const w = $('#board-wrap'); w.scrollLeft = drag.sl - dx; w.scrollTop = drag.st - dy; return; }
+  if (drag.mode === 'measure') { measure.b = measurePoint(b, boardPoint(e)); drawMeasure(); return; }
+  if (drag.mode === 'place') { showGhost(boardPoint(e), drag.a); return; }
+  const t = b.tokens.find(x => x.id === drag.id);
+  if (!t) return;
   drag.el.classList.add('dragging');
-  if (drag.resize) {
-    // Estirar un suelo o camino: ajusta a casillas enteras mientras se arrastra
-    const cell = cellSize();
-    drag.el.style.width = Math.max(1, Math.round((drag.ow + dx) / cell)) * cell + 'px';
-    drag.el.style.height = Math.max(1, Math.round((drag.oh + dy) / cell)) * cell + 'px';
+  if (drag.mode === 'resize') {
+    if (t.tile) {
+      // Estirar un suelo o camino: casillas enteras (o cuartos sin rejilla)
+      const q = v => Math.max(snapOn() ? 1 : 0.25, snapV(v));
+      drag.el.style.width = q((drag.ow + dx) / cell) * cell + 'px';
+      drag.el.style.height = q((drag.oh + dy) / cell) * cell + 'px';
+    } else {
+      // Escalar una pieza desde su centro
+      const sc = t.scale || 1;
+      drag.k = clamp((drag.ow + (dx + dy) / 2) / drag.ow, 0.2 / sc, 6 / sc);
+      const nw = drag.ow * drag.k;
+      Object.assign(drag.el.style, { width: nw + 'px', height: nw + 'px', left: drag.ox + (drag.ow - nw) / 2 + 'px', top: drag.oy + (drag.oh - nw) / 2 + 'px' });
+    }
     return;
   }
   drag.el.style.left = drag.ox + dx + 'px';
   drag.el.style.top = drag.oy + dy + 'px';
+  if (t.tile) return;
+  // Regla de movimiento: cuánto se desplaza la ficha, en metros
+  const nx = clamp(snapV(drag.x0 + dx / cell), 0, b.cols - tW(t)), ny = clamp(snapV(drag.y0 + dy / cell), 0, b.rows - tH(t));
+  measure = { a: { x: drag.x0 + tW(t) / 2, y: drag.y0 + tH(t) / 2 }, b: { x: nx + tW(t) / 2, y: ny + tH(t) / 2 }, label: 'movimiento', temp: true };
+  drawMeasure();
 }
-function onBoardPointerUp() {
+
+function onBoardPointerUp(e) {
+  pointers.delete(e.pointerId);
+  clearTimeout(longPress);
+  if (pinch) { if (pointers.size < 2) { pinch = null; save(); } return; }
   if (!drag) return;
-  const b = activeBoard();
-  const t = b.tokens.find(x => x.id === drag.id);
-  if (t) {
-    if (drag.moved && drag.resize) {
-      const cell = cellSize();
-      t.w = clamp(Math.round(drag.el.offsetWidth / cell), 1, b.cols - t.x);
-      t.h = clamp(Math.round(drag.el.offsetHeight / cell), 1, b.rows - t.y);
-      save();
-    } else if (drag.moved) {
-      const cell = cellSize(), pad = t.tile ? 0 : 4;
-      t.x = clamp(Math.round((drag.el.offsetLeft - pad) / cell), 0, b.cols - tW(t));
-      t.y = clamp(Math.round((drag.el.offsetTop - pad) / cell), 0, b.rows - tH(t));
-      save();
-    } else {
-      selectedToken = selectedToken === t.id ? null : t.id;
-      if (selectedToken) {
-        state.ui.drawer = 'fichas';
-        if (t.charId) { state.roller.charId = t.charId; state.roller.aspect = ''; state.roller.estados = []; renderRoller(); }
-      }
+  const d = drag;
+  drag = null;
+  const b = activeBoard(), cell = cellSize();
+  if (d.mode === 'pan') {
+    if (d.moved) return;
+    // Toque sin arrastrar en el fondo o en algo bloqueado: selecciona o deselecciona
+    const next = d.tokId && selectedToken !== d.tokId ? d.tokId : null;
+    if (next === selectedToken) return;
+    selectedToken = next;
+    return renderMesa();
+  }
+  if (d.mode === 'measure') return;
+  if (d.mode === 'place') { placeAt(b, d.a, d.moved ? boardPoint(e) : null); return commit(); }
+  const t = b.tokens.find(x => x.id === d.id);
+  if (measure?.temp) measure = null;
+  if (!t) return renderMesa();
+  if (d.moved && d.mode === 'resize') {
+    if (t.tile) {
+      const q = v => Math.max(snapOn() ? 1 : 0.25, snapV(v));
+      t.w = Math.min(q(d.el.offsetWidth / cell), b.cols - t.x);
+      t.h = Math.min(q(d.el.offsetHeight / cell), b.rows - t.y);
+    } else t.scale = clamp(Math.round((t.scale || 1) * (d.k || 1) * 100) / 100, 0.2, 6);
+    save();
+  } else if (d.moved) {
+    t.x = snapV(d.x0 + (e.clientX - d.sx) / cell);
+    t.y = snapV(d.y0 + (e.clientY - d.sy) / cell);
+    clampToBoard(b, t);
+    save();
+  } else {
+    selectedToken = selectedToken === t.id ? null : t.id;
+    if (selectedToken) {
+      if (!['anadir', 'escenario'].includes(state.ui.drawer)) state.ui.drawer = 'fichas';
+      if (t.charId) { state.roller.charId = t.charId; state.roller.aspect = ''; state.roller.estados = []; renderRoller(); }
     }
   }
-  drag = null;
   renderMesa();
 }
 
+/* Zoom relativo al mapa completo (1 = todo el mapa a la vista). */
 function fitZoom() {
   const wrap = $('#board-wrap'), b = activeBoard();
   if (!wrap) return;
-  // El marco ocupa el resto de la pantalla; el tablero entero cabe dentro (con dos dedos se amplía)
-  const z = Math.min((wrap.clientWidth - 4) / (b.cols * CELL), (wrap.clientHeight - 4) / (b.rows * CELL));
-  state.zoom = clamp(Math.floor(z * 100) / 100, 0.1, 3);
+  // Se mide la caja (no el área sin barras de desplazamiento) para no oscilar al aparecer las barras
+  const r = wrap.getBoundingClientRect();
+  const fit = Math.min((r.width - 6) / (b.cols * CELL), (r.height - 6) / (b.rows * CELL));
+  state.zoom = clamp(Math.floor(fit * (state.ui.zoomMul || 1) * 100) / 100, 0.1, 8);
+}
+
+function setZoom(mul, cx, cy) {
+  const wrap = $('#board-wrap'), board = $('#board');
+  if (!wrap) return;
+  mul = clamp(mul, 1, ZOOM_MAX);
+  if (Math.abs(mul - (state.ui.zoomMul || 1)) < 0.01) return;
+  const wr = wrap.getBoundingClientRect(), br = board.getBoundingClientRect(), cell = cellSize();
+  if (cx == null) { cx = wr.left + wr.width / 2; cy = wr.top + wr.height / 2; }
+  const anchor = { px: (cx - br.left) / cell, py: (cy - br.top) / cell, ox: cx - wr.left - wrap.clientLeft, oy: cy - wr.top - wrap.clientTop };
+  state.ui.zoomMul = mul;
+  save();
+  renderMesa({ anchor });
+}
+
+/* La rueda y el pellizco piden muchos zooms seguidos: se aplica uno por fotograma. */
+let zoomQueued = null, zoomRaf = 0;
+function queueZoom(mul, cx, cy) {
+  zoomQueued = [mul, cx, cy];
+  if (!zoomRaf) zoomRaf = requestAnimationFrame(() => { zoomRaf = 0; setZoom(...zoomQueued); zoomQueued = null; });
+}
+
+function toggleMeasure(on = tool !== 'measure') {
+  tool = on ? 'measure' : 'select';
+  measure = null;
+  placing = null;
+  if (on) toast('Regla: arrastra sobre el mapa para medir. Sobre una ficha mide desde su centro y cuenta su altura.');
+  renderMesa();
+}
+
+function duplicateToken(b, t) {
+  const copy = { ...t, id: uid(), x: t.x + 1, y: t.y + 1, z: topZ(b, layerOf(t)) };
+  delete copy.lock;
+  clampToBoard(b, copy);
+  b.tokens.push(copy);
+  return copy;
+}
+
+function pasteAt(b, p) {
+  const copy = { ...clip, id: uid(), z: topZ(b, layerOf(clip)) };
+  copy.x = snapV(p.x - tW(copy) / 2);
+  copy.y = snapV(p.y - tH(copy) / 2);
+  clampToBoard(b, copy);
+  b.tokens.push(copy);
+  selectedToken = copy.id;
+}
+
+/* Cambia el orden dentro de la capa: al fondo, bajar, subir o al frente. */
+function restack(b, t, op) {
+  const L = layerOf(t);
+  const same = stackOrder(b).filter(x => layerOf(x) === L);
+  const i = same.indexOf(t);
+  same.splice(i, 1);
+  const j = op === 'front' ? same.length : op === 'back' ? 0 : clamp(i + (op === 'up' ? 1 : -1), 0, same.length);
+  same.splice(j, 0, t);
+  same.forEach((x, k) => (x.z = k + 1));
+}
+
+function openDrawer(k) {
+  if (isCompact()) return setSheet(true, k);
+  state.ui.drawer = k;
+  commit();
+}
+
+/* ---------- Menú contextual (botón derecho o mantener pulsado) ---------- */
+let ctxFor = null;           // { id, p, cx, cy }: ficha (o casilla) del menú abierto
+const LAYERS = [['floor', 'Suelo'], ['obj', 'Objetos'], ['char', 'Personajes'], ['top', 'Por encima de todo']];
+
+function openCtx(cx, cy, id, p) {
+  ctxFor = { id, p, cx, cy };
+  if (id) selectedToken = id;
+  if (isCompact()) sheetOpen = false;
+  renderChrome();
+  renderMesa();
+}
+
+function closeCtx() {
+  if (!ctxFor) return;
+  ctxFor = null;
+  const m = $('#ctx');
+  if (m) m.hidden = true;
+}
+
+function renderCtx() {
+  const b = activeBoard();
+  const t = ctxFor.id && b.tokens.find(x => x.id === ctxFor.id);
+  if (ctxFor.id && !t) return closeCtx();
+  let m = $('#ctx');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'ctx';
+    m.className = 'ctx';
+    m.setAttribute('role', 'dialog');
+    m.setAttribute('aria-label', 'Opciones del elemento');
+    document.body.append(m);
+    m.addEventListener('click', onCtxClick);
+    m.addEventListener('input', onCtxInput);
+    m.addEventListener('change', onCtxChange);
+  }
+  m.innerHTML = t ? ctxTokenHTML(t, b) : ctxCellHTML(b, ctxFor.p);
+  m.hidden = false;
+  // En el móvil es una hoja inferior; en pantallas grandes aparece junto al puntero
+  if (matchMedia('(max-width: 700px)').matches) { m.style.left = m.style.top = ''; return; }
+  const r = m.getBoundingClientRect();
+  m.style.left = clamp(ctxFor.cx, 8, innerWidth - r.width - 8) + 'px';
+  m.style.top = clamp(ctxFor.cy, 8, innerHeight - r.height - 8) + 'px';
+}
+
+function ctxTokenHTML(t, b) {
+  const c = t.charId ? charById(t.charId) : null;
+  const sc = b.scale || DEFAULT_SCALE;
+  const pct = v => Math.round(v * 100);
+  const size = t.tile ? `${fmtM(tW(t) * sc)} × ${fmtM(tH(t) * sc)}` : `${fmtM(tW(t) * (t.scale || 1) * sc)} de lado`;
+  return `<div class="ctx-head"><div class="grow"><b>${esc(c ? c.name : t.label)}</b><small>${cellName(t.x, t.y)} · ${size}</small></div><button class="icon-btn" data-ctx="close" title="Cerrar (Esc)">×</button></div>
+    ${c ? '' : `<label class="ctx-line"><span>Nombre</span><input id="ctx-label" value="${esc(t.label)}"></label>`}
+    <div class="ctx-line"><span>Girar</span><button class="icon-btn" data-ctx="rot-" title="−15° (Q)">↺</button><input type="range" id="ctx-rot" min="0" max="355" step="5" value="${t.rot || 0}" aria-label="Rotación"><output id="ctx-rot-v">${t.rot || 0}°</output><button class="icon-btn" data-ctx="rot+" title="+15° (E)">↻</button></div>
+    ${t.tile ? `<div class="ctx-line"><span>Tamaño</span><input type="number" id="ctx-w" min="0.25" max="${b.cols}" step="${snapOn() ? 1 : 0.25}" value="${tW(t)}" aria-label="Ancho en casillas"> × <input type="number" id="ctx-h" min="0.25" max="${b.rows}" step="${snapOn() ? 1 : 0.25}" value="${tH(t)}" aria-label="Alto en casillas"><button class="icon-btn" data-ctx="swap" title="Intercambiar ancho y alto">⇄</button></div>`
+      : `<div class="ctx-line"><span>Escala</span><input type="range" id="ctx-scale" min="20" max="400" step="5" value="${pct(t.scale || 1)}" aria-label="Escala"><output id="ctx-scale-v">${pct(t.scale || 1)} %</output></div>
+      ${t.note ? '' : `<div class="ctx-line"><span>Casillas</span>${[1, 2, 3, 4].map(s => `<button class="chip ${(t.size || 1) === s ? 'on good' : ''}" data-ctx="size" data-v="${s}">${s}×${s}</button>`).join('')}</div>`}`}
+    <div class="ctx-line"><span>Opacidad</span><input type="range" id="ctx-op" min="10" max="100" step="5" value="${pct(t.op ?? 1)}" aria-label="Opacidad"><output id="ctx-op-v">${pct(t.op ?? 1)} %</output></div>
+    <div class="ctx-line"><span>Altura</span><button class="icon-btn" data-ctx="elev-" title="−0,5 m">−</button><input type="number" id="ctx-elev" step="0.5" value="${t.elev || 0}" aria-label="Altura en metros"><small>m</small><button class="icon-btn" data-ctx="elev+" title="+0,5 m">+</button></div>
+    <div class="ctx-line"><span>Capa</span><select id="ctx-layer" aria-label="Capa">${LAYERS.map(([k, n]) => `<option value="${k}" ${k === layerOf(t) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+    <div class="ctx-line"><span>Orden</span><button class="btn ghost tiny" data-ctx="back" title="Al fondo de la capa">⤓</button><button class="btn ghost tiny" data-ctx="down" title="Bajar ( [ )">↓ Bajar</button><button class="btn ghost tiny" data-ctx="up" title="Subir ( ] )">↑ Subir</button><button class="btn ghost tiny" data-ctx="front" title="Al frente de la capa">⤒</button></div>
+    <div class="ctx-acts">
+      ${c ? '' : `<button class="btn ghost tiny" data-ctx="dup" title="Ctrl+D">⧉ Duplicar</button><button class="btn ghost tiny" data-ctx="copy" title="Ctrl+C">📋 Copiar</button>`}
+      <button class="btn ghost tiny" data-ctx="measure">📏 Medir desde aquí</button>
+      <button class="btn ghost tiny" data-ctx="lock">${t.lock ? '🔓 Desbloquear' : '🔒 Bloquear'}</button>
+      <button class="btn ghost tiny" data-ctx="edit">✏️ Detalles</button>
+      <button class="btn ghost danger tiny" data-ctx="remove" title="Supr">🗑 Quitar</button>
+    </div>`;
+}
+
+function ctxCellHTML(b, p) {
+  const sc = b.scale || DEFAULT_SCALE, x = Math.floor(p.x), y = Math.floor(p.y);
+  return `<div class="ctx-head"><div class="grow"><b>Casilla ${cellName(x, y)}</b><small>a ${fmtM(x * sc)} de la izquierda y ${fmtM(y * sc)} de arriba</small></div><button class="icon-btn" data-ctx="close" title="Cerrar (Esc)">×</button></div>
+    <div class="ctx-acts col">
+      <button class="btn ghost tiny" data-ctx="add-here">➕ Añadir aquí…</button>
+      ${clip ? `<button class="btn ghost tiny" data-ctx="paste">📋 Pegar «${esc(clip.label || 'ficha')}» aquí</button>` : ''}
+      <button class="btn ghost tiny" data-ctx="measure">📏 Medir desde aquí</button>
+      ${(state.ui.zoomMul || 1) > 1 ? '<button class="btn ghost tiny" data-ctx="fit">⤢ Ver el mapa completo</button>' : '<button class="btn ghost tiny" data-ctx="zoom-here">🔍 Acercar aquí</button>'}
+      <button class="btn ghost tiny" data-ctx="map">🗺 Fondo, tamaño y escala…</button>
+    </div>`;
+}
+
+function ctxToken() {
+  const b = activeBoard();
+  return ctxFor && ctxFor.id ? b.tokens.find(x => x.id === ctxFor.id) : null;
+}
+function refreshToken(t) {
+  const el = $(`#board [data-token="${t.id}"]`);
+  if (el) el.outerHTML = tokenHTML(t, cellSize());
+}
+
+function onCtxInput(e) {
+  const t = ctxToken(), el = e.target;
+  if (!t) return;
+  const v = Number(el.value);
+  if (el.id === 'ctx-rot') { t.rot = v; $('#ctx-rot-v').textContent = v + '°'; }
+  else if (el.id === 'ctx-scale') { t.scale = v / 100; $('#ctx-scale-v').textContent = v + ' %'; }
+  else if (el.id === 'ctx-op') { t.op = v / 100; $('#ctx-op-v').textContent = v + ' %'; }
+  else return;
+  refreshToken(t);
+  save();
+}
+
+function onCtxChange(e) {
+  const t = ctxToken(), el = e.target, b = activeBoard();
+  if (!t) return;
+  if (el.id === 'ctx-label') t.label = el.value.trim() || t.label;
+  else if (el.id === 'ctx-w') t.w = clamp(Number(el.value) || 1, 0.25, b.cols - t.x);
+  else if (el.id === 'ctx-h') t.h = clamp(Number(el.value) || 1, 0.25, b.rows - t.y);
+  else if (el.id === 'ctx-elev') t.elev = Math.round((Number(el.value) || 0) * 10) / 10 || undefined;
+  else if (el.id === 'ctx-layer') { t.layer = el.value; t.z = topZ(b, el.value); }
+  else return;
+  commit();
+}
+
+function onCtxClick(e) {
+  const btn = e.target.closest('[data-ctx]');
+  if (!btn || !ctxFor) return;
+  const a = btn.dataset.ctx, b = activeBoard(), t = ctxToken(), p = ctxFor.p;
+  if (a === 'close') return closeCtx();
+  if (a === 'fit') { closeCtx(); return setZoom(1); }
+  if (a === 'zoom-here') { const { cx, cy } = ctxFor; closeCtx(); return setZoom(2.5, cx, cy); }
+  if (a === 'map') { closeCtx(); return openDrawer('escenario'); }
+  if (a === 'add-here') {
+    addAt = { x: Math.floor(p.x), y: Math.floor(p.y) };
+    closeCtx();
+    toast(`Elige un elemento: se pondrá en ${cellName(addAt.x, addAt.y)}.`);
+    return openDrawer('anadir');
+  }
+  if (a === 'paste') { pasteAt(b, p); closeCtx(); return commit(); }
+  if (a === 'measure') {
+    const from = t ? { x: t.x + tW(t) / 2, y: t.y + tH(t) / 2, z: t.elev || 0 } : measurePoint(b, p);
+    closeCtx();
+    tool = 'measure';
+    placing = null;
+    measure = { a: from, b: { ...from }, follow: true };
+    toast('Mueve el puntero (o toca el destino) para medir. Esc para salir.');
+    return renderMesa();
+  }
+  if (!t) return;
+  if (a === 'rot-' || a === 'rot+') t.rot = ((t.rot || 0) + (a === 'rot+' ? 15 : -15) + 360) % 360;
+  else if (a === 'swap') { [t.w, t.h] = [tH(t), tW(t)]; clampToBoard(b, t); }
+  else if (a === 'size') { t.size = Number(btn.dataset.v); clampToBoard(b, t); }
+  else if (a === 'elev-' || a === 'elev+') t.elev = Math.round(((t.elev || 0) + (a === 'elev+' ? 0.5 : -0.5)) * 10) / 10 || undefined;
+  else if (['back', 'down', 'up', 'front'].includes(a)) restack(b, t, a);
+  else if (a === 'dup') { const copy = duplicateToken(b, t); ctxFor.id = selectedToken = copy.id; }
+  else if (a === 'copy') { clip = { ...t }; delete clip.lock; closeCtx(); return toast('Copiado. Botón derecho (o mantener pulsado) en una casilla → Pegar. También Ctrl+V.'); }
+  else if (a === 'lock') { t.lock = !t.lock || undefined; if (t.lock && selectedToken === t.id) toast('Bloqueado: ya no se mueve al arrastrar. Se desbloquea desde este menú.'); }
+  else if (a === 'edit') { closeCtx(); selectedToken = t.id; return openDrawer('fichas'); }
+  else if (a === 'remove') { b.tokens = b.tokens.filter(x => x.id !== t.id); selectedToken = null; closeCtx(); }
+  commit();
+}
+
+/* Atajos de teclado del mapa. Devuelve true si la tecla se ha usado. */
+function mapKey(e) {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, mod = e.ctrlKey || e.metaKey;
+  const b = activeBoard(), t = b.tokens.find(x => x.id === selectedToken);
+  const done = () => { e.preventDefault(); return true; };
+  if (mod && k === 'z') { undo(e.shiftKey); return done(); }
+  if (mod && k === 'y') { undo(true); return done(); }
+  if (mod && k === 'c' && t && !t.charId) { clip = { ...t }; delete clip.lock; toast('Copiado: Ctrl+V lo pega donde esté el puntero.'); return done(); }
+  if (mod && k === 'v' && clip) { pasteAt(b, inBoard(b, lastPt) ? lastPt : { x: clip.x + 1 + tW(clip) / 2, y: clip.y + 1 + tH(clip) / 2 }); commit(); return done(); }
+  if (mod && k === 'd' && t && !t.charId) { selectedToken = duplicateToken(b, t).id; commit(); return done(); }
+  if (mod || e.altKey) return false;
+  if (k === '+' || k === '=') { setZoom((state.ui.zoomMul || 1) * 1.5); return done(); }
+  if (k === '-') { setZoom((state.ui.zoomMul || 1) / 1.5); return done(); }
+  if (k === '0') { setZoom(1); return done(); }
+  if (k === 'm') { toggleMeasure(); return done(); }
+  if (!t) return false;
+  const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  if (arrows[k] && !t.lock) {
+    const step = snapOn() && !e.shiftKey ? 1 : 0.25;
+    t.x += arrows[k][0] * step; t.y += arrows[k][1] * step;
+    clampToBoard(b, t);
+  } else if (k === 'Delete' || k === 'Backspace') { b.tokens = b.tokens.filter(x => x.id !== t.id); selectedToken = null; }
+  else if (k === 'q' || k === 'e') t.rot = ((t.rot || 0) + (k === 'e' ? 15 : -15) + 360) % 360;
+  else if (k === '[' || k === ']') restack(b, t, k === ']' ? 'up' : 'down');
+  else return false;
+  commit();
+  return done();
+}
+
+/* ---------- Deshacer y rehacer (cambios del tablero activo) ---------- */
+let undoStack = [], redoStack = [], undoBase = null, undoBoard = null, undoT = 0;
+const boardSnap = b => JSON.stringify({ name: b.name, cols: b.cols, rows: b.rows, tint: b.tint, showGrid: b.showGrid, scale: b.scale, coords: b.coords, tokens: b.tokens });
+
+/* Se llama en cada guardado: si el tablero ha cambiado, el estado anterior pasa a la pila.
+   Los cambios seguidos (deslizar un control, varias teclas) cuentan como uno solo. */
+function trackUndo() {
+  const b = activeBoard();
+  if (!b) return;
+  const snap = boardSnap(b);
+  if (b.id !== undoBoard) { undoBoard = b.id; undoBase = snap; undoStack = []; redoStack = []; return; }
+  if (snap === undoBase) return;
+  if (Date.now() - undoT > 400 || !undoStack.length) {
+    undoStack.push(undoBase);
+    if (undoStack.length > 80) undoStack.shift();
+  }
+  undoT = Date.now();
+  redoStack = [];
+  undoBase = snap;
+}
+
+function undo(redo = false) {
+  const b = activeBoard();
+  const from = redo ? redoStack : undoStack, to = redo ? undoStack : redoStack;
+  if (b.id !== undoBoard || !from.length) return toast(redo ? 'Nada que rehacer.' : 'Nada que deshacer.');
+  to.push(undoBase);
+  undoBase = from.pop();
+  Object.assign(b, JSON.parse(undoBase));
+  if (!b.tokens.some(t => t.id === selectedToken)) selectedToken = null;
+  undoT = 0;
+  closeCtx();
+  commit();
 }
 
 /* ---------- Personajes ---------- */
@@ -2202,9 +2792,28 @@ function bind() {
     fitTimer = setTimeout(() => { if (state.tab === 'mesa') renderMesa(); }, 120);
   }).observe(mesa);
   mesa.addEventListener('pointerdown', onBoardPointerDown);
-  mesa.addEventListener('pointermove', onBoardPointerMove);
-  mesa.addEventListener('pointerup', onBoardPointerUp);
-  mesa.addEventListener('pointercancel', onBoardPointerUp);
+  // Mover y soltar se escuchan en toda la ventana: un dedo puede salir de la pantalla durante un pellizco
+  addEventListener('pointermove', onBoardPointerMove);
+  addEventListener('pointerup', onBoardPointerUp);
+  addEventListener('pointercancel', onBoardPointerUp);
+  // Botón derecho: menú de la ficha o de la casilla; durante la colocación, termina de colocar
+  mesa.addEventListener('contextmenu', e => {
+    if (!e.target.closest('#board-wrap')) return;
+    e.preventDefault();
+    clearTimeout(longPress);
+    drag = null;
+    if (placing) { placing = null; return renderMesa(); }
+    const tokEl = e.target.closest('.token');
+    openCtx(e.clientX, e.clientY, tokEl ? tokEl.dataset.token : null, boardPoint(e));
+  });
+  // Rueda: zoom hacia el puntero
+  mesa.addEventListener('wheel', e => {
+    if (!e.target.closest('#board-wrap')) return;
+    e.preventDefault();
+    const from = zoomQueued ? zoomQueued[0] : state.ui.zoomMul || 1;
+    queueZoom(from * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0025), e.clientX, e.clientY);
+  }, { passive: false });
+  document.addEventListener('pointerdown', e => { if (ctxFor && !e.target.closest('#ctx')) closeCtx(); }, true);
   mesa.addEventListener('click', e => {
     const t = e.target.closest('button');
     if (!t) return;
@@ -2224,6 +2833,17 @@ function bind() {
     else if (d.diceOpen !== undefined) return setDiceOpen(true);
     else if (d.sheetClose !== undefined) return setSheet(false);
     else if (d.names !== undefined) state.ui.names = !state.ui.names;
+    else if (d.zoom) return setZoom(d.zoom === 'fit' ? 1 : (state.ui.zoomMul || 1) * (d.zoom === 'in' ? 1.5 : 1 / 1.5));
+    else if (d.tool) return toggleMeasure();
+    else if (d.snap !== undefined) { state.ui.snap = !snapOn(); toast(snapOn() ? 'Ajuste a la rejilla activado.' : 'Posición libre: se mueve en cuartos de casilla.'); }
+    else if (d.undo !== undefined) return undo();
+    else if (d.redo !== undefined) return undo(true);
+    else if (d.placeDone !== undefined) { placing = null; return renderMesa(); }
+    else if (d.placeCenter !== undefined) { const el = ELEMENTS.find(x => x.id === placing); if (el) selectedToken = addElementCentered(b, el).id; }
+    else if (d.selCtx !== undefined && tok) {
+      const el = $(`#board [data-token="${tok.id}"]`), r = (el || t).getBoundingClientRect();
+      return openCtx(r.right + 6, r.top, tok.id, { x: tok.x, y: tok.y });
+    }
  else if (t.id === 'b-new') return openSceneDialog();
     else if (t.id === 'b-blank') {
       const nb = newBoard(`Escenario ${state.boards.length + 1}`);
@@ -2264,13 +2884,17 @@ function bind() {
       b.tokens.push({ id: uid(), label, kind, color: $('#tk-color').value, portrait, size: 1, ...freeCellCenter(b) });
     } else if (d.el) {
       const e = ELEMENTS.find(x => x.id === d.el);
-      const tok = elementToken(e, SIDES[state.ui.side] ? state.ui.side : 'b');
-      if (tok.tile) {
-        tok.w = Math.min(tok.w, b.cols); tok.h = Math.min(tok.h, b.rows);
-        b.tokens.push({ ...tok, x: Math.floor((b.cols - tok.w) / 2), y: Math.floor((b.rows - tok.h) / 2) });
-      } else b.tokens.push({ ...tok, ...freeCellCenter(b, tok.size) });
-      selectedToken = tok.id;
-      if (isCompact()) { sheetOpen = false; toast(`Añadido al tablero: ${e.name}.`); }
+      if (isCompact()) sheetOpen = false;
+      if (addAt) {
+        // «Añadir aquí…» desde el menú contextual: va directo a esa casilla
+        selectedToken = addElement(b, e, addAt.x, addAt.y).id;
+        addAt = null;
+      } else {
+        // Modo colocación: cada clic en el tablero pone uno (en suelos y muros, arrastrar dibuja)
+        placing = e.id;
+        tool = 'select';
+        measure = null;
+      }
     } else if (d.libGenre !== undefined) state.ui.libGenre = d.libGenre;
     else if (d.libSide) state.ui.side = d.libSide;
     else if (d.addUnit || d.addProp) {
@@ -2302,11 +2926,7 @@ function bind() {
         tok.x = clamp(tok.x, 0, b.cols - tW(tok));
         tok.y = clamp(tok.y, 0, b.rows - tH(tok));
       } else if (a === 'rot' && tok) tok.rot = ((tok.rot || 0) + 45) % 360;
-      else if (a === 'dup' && tok) {
-        const copy = { ...tok, id: uid(), x: clamp(tok.x + 1, 0, b.cols - tW(tok)), y: clamp(tok.y + 1, 0, b.rows - tH(tok)) };
-        b.tokens.push(copy);
-        selectedToken = copy.id;
-      }
+      else if (a === 'dup' && tok) selectedToken = duplicateToken(b, tok).id;
     } else return;
     commit();
   });
@@ -2319,6 +2939,8 @@ function bind() {
     else if (t.id === 'b-cols') b.cols = clamp(Number(t.value) || 20, 4, 80);
     else if (t.id === 'b-rows') b.rows = clamp(Number(t.value) || 14, 4, 80);
     else if (t.id === 'b-grid') b.showGrid = t.checked;
+    else if (t.id === 'b-coords') b.coords = t.checked;
+    else if (t.id === 'b-scale') b.scale = clamp(Number(String(t.value).replace(',', '.')) || DEFAULT_SCALE, 0.1, 1000);
     else if (t.id === 'b-bg' && t.files[0]) {
       readImage(t.files[0], 2000).then(({ url, w, h }) => {
         b.bg = url;
@@ -2509,12 +3131,26 @@ function bind() {
 
   /* Atajo: «R» para tirar (si no se está escribiendo) */
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { closePopovers(); if (diceOpen) setDiceOpen(false); if (sheetOpen) setSheet(false); }
-    if (e.target.closest('input, textarea, select, dialog') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') {
+      closePopovers();
+      if (ctxFor) return closeCtx();
+      if (diceOpen) setDiceOpen(false);
+      if (sheetOpen) setSheet(false);
+      if (state.tab === 'mesa' && !e.target.closest('input, textarea, select, dialog')) {
+        if (placing) placing = null;
+        else if (tool === 'measure' || measure) { tool = 'select'; measure = null; }
+        else selectedToken = null;
+        return renderMesa();
+      }
+    }
+    if (e.target.closest('input, textarea, select, dialog')) return;
+    if (state.tab === 'mesa' && mapKey(e)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'r' || e.key === 'R') { e.preventDefault(); doRoll(); }
   });
 }
 
 bind();
 bindReglas();
+trackUndo();
 render();
