@@ -562,6 +562,7 @@ async function aiTurn() {
 }
 
 function aiErrorText(e) {
+  if (/credit balance/i.test(e.message)) return 'La cuenta de Anthropic no tiene saldo. Añade crédito en console.anthropic.com → Plans & Billing y vuelve a intentarlo.';
   if (e.status === 401) return 'La clave no es válida. Revísala en ⚙️ Opciones.';
   if (e.status === 403) return 'Esta clave no tiene permiso para ese modelo.';
   if (e.status === 429) return 'Demasiadas peticiones o sin saldo en la cuenta. Espera un momento o revisa tu cuenta de Anthropic.';
