@@ -12,6 +12,8 @@ Web para dirigir y jugar partidas con el **Sistema Dinámico 2d6**, un juego de 
 
 Entra en **https://malbot042.github.io/sistema-2d6/** o, sin conexión, abre `index.html` en el navegador (doble clic o arrastrándolo a una pestaña). Funciona sin servidor y sin conexión; solo las tipografías se cargan de Google Fonts.
 
+**Sin conexión**: la web publicada se puede **instalar como aplicación** (en Chrome/Edge, el icono de instalar de la barra de direcciones; en Android, *Añadir a pantalla de inicio*; en iPhone/iPad, *Compartir → Añadir a pantalla de inicio*). Tras abrirla una vez con conexión funciona sin ella y se actualiza sola al volver la conexión. También funciona sin conexión abriendo `index.html` directamente. Las tipografías van incluidas, así que no se carga nada de fuera.
+
 La partida se guarda sola en el navegador de quien la abre. Para pasarla a otro equipo, o hacer copia de seguridad, usa **⋯ → Exportar / Importar** (archivo JSON).
 
 ## Qué incluye
@@ -49,8 +51,10 @@ Atajos: **R** tira los dados y **Esc** cierra los menús. En la mesa: rueda o **
 | `manual.js` | Manual completo para la web, **generado** desde `HOWTO.md` |
 | `tools/screenshots.mjs`, `docs/img/` | Capturas de las guías: `node tools/screenshots.mjs` las regenera (Node 22+ y Chromium) |
 | `tools/build-manual.py` | Regenera `manual.js`: `uv run --with markdown-it-py python tools/build-manual.py` |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Uso sin conexión y aplicación instalable |
+| `fonts/` | Tipografías incluidas (licencias en `fonts/LICENCIAS.md`) |
 | `style.css`, `themes/` | Estilo base y los seis temas |
 
 Si editas `HOWTO.md`, vuelve a generar `manual.js` con el comando de la tabla para que la web muestre los cambios.
 
-Al publicar cambios, sube el número `?v=` de los `<link>` y `<script>` de `index.html` para que los navegadores (sobre todo en el móvil) no mezclen archivos nuevos con otros viejos guardados en caché.
+Al publicar cambios, sube el número `?v=` de los `<link>` y `<script>` de `index.html` para que los navegadores (sobre todo en el móvil) no mezclen archivos nuevos con otros viejos guardados en caché. Ese mismo número renueva la copia sin conexión (`sw.js` se registra con él); si añades un archivo nuevo a la web, añádelo también a la lista de `sw.js`.

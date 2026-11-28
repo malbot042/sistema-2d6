@@ -4397,6 +4397,15 @@ function bind() {
   });
 }
 
+/* Sin conexión: la web se guarda en el navegador (solo servida por http/https; desde un archivo local ya funciona sin red) */
+if (/^https?:$/.test(location.protocol)) {
+  // El manifiesto (para instalarla como aplicación) solo sirve por http/https; desde un archivo daría error
+  document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="manifest.webmanifest">');
+}
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  addEventListener('load', () => navigator.serviceWorker.register(`sw.js?v=${ASSET_V}`).catch(() => { /* sin soporte: se sigue usando con conexión */ }));
+}
+
 bind();
 bindReglas();
 trackUndo();
