@@ -131,6 +131,7 @@ let selectedToken = null;   // ficha seleccionada en el tablero
 let draft = null;           // personaje en edición
 let pendingFit = true;      // ajustar el zoom en el próximo render de la mesa (también al abrir la web)
 let diceOpen = false;       // panel de dados desplegado en móvil/tableta
+let pcHold = null, pcHeld = false;   // pulsación larga en un retrato del grupo
 let sheetOpen = false;      // panel de la mesa (Fichas/Escenario/Relojes) desplegado en móvil/tableta
 let tool = 'select';        // herramienta del mapa: seleccionar/mover o medir
 let measure = null;         // regla en pantalla: { a, b } en casillas (con z = altura en metros)
@@ -1091,11 +1092,13 @@ function renderLog() {
 /* ---------- Mesa ---------- */
 
 const cellSize = () => Math.round(CELL * state.zoom);
-const DRAWER_TABS = [['fichas', '♟ Fichas'], ['anadir', '➕ Añadir'], ['escenario', '🗺 Mapa'], ['relojes', '⏱ Relojes'], ['narrador', '🎭 IA']];
+const DRAWER_TABS = [['fichas', '♟ Fichas'], ['anadir', '➕ Añadir'], ['escenario', '🗺 Mapa'], ['relojes', '⏱ Relojes']];
 const miniPips = (n, max, on, off) => on.repeat(n) + off.repeat(Math.max(0, max - n));
 
 function renderMesa(opts = {}) {
   if (PLAYER) return renderPlayer(opts);
+  // El narrador era una pestaña del panel: ahora es una franja propia bajo el tablero
+  if (state.ui.drawer === 'narrador') { state.ui.drawer = 'fichas'; state.ui.ai = true; }
   const b = activeBoard();
   if (pendingFit) { state.ui.zoomMul = 1; view = { x: null, y: null }; }
   const cell = cellSize();
@@ -1108,21 +1111,23 @@ function renderMesa(opts = {}) {
 
   $('#tab-mesa').innerHTML = `
     <div class="party-bar">
-      ${state.characters.map(c => `<button class="pc-chip ${c.id === state.roller.charId ? 'active' : ''} ${isDown(c) ? 'down' : ''}" style="--c:${esc(c.color)}" data-pc="${c.id}" title="Seleccionar a ${esc(c.name)} para tirar">
+      ${state.characters.map(c => `<button class="pc-chip ${c.id === state.roller.charId ? 'active' : ''} ${isDown(c) ? 'down' : ''} ${state.ui.ai && c.id === aiSpeaker ? 'speaking' : ''}" style="--c:${esc(c.color)}" data-pc="${c.id}" title="${state.ui.ai ? `${esc(c.name)}: habla con el narrador y tira` : `Seleccionar a ${esc(c.name)} para tirar`} (mantén pulsado para abrir su hoja)">
         <img class="face" src="${faceOf(c)}" alt="">
         <span><b>${esc(c.name)}</b><span class="mini"><span class="i">${miniPips(c.impulso, c.impulsoMax, '◆', '◇')}</span> <span class="h">${miniPips(c.heridas, c.heridasMax, '■', '□')}</span>${c.estados.length ? ` · ${c.estados.map(estadoName).join(', ')}` : ''}</span></span>
       </button>`).join('') || '<small class="muted">Sin personajes todavía.</small>'}
       <button class="btn ghost tiny" data-goto="personajes" title="Gestionar personajes">${state.characters.length ? '👥 <span class="lbl">Gestionar</span>' : '+ Añadir personajes'}</button>
+      ${state.ui.ai && state.clocks.length ? `<span class="party-clocks">${state.clocks.map(k => `<button class="clock-chip ${k.filled >= k.segments ? 'done' : ''}" data-drawer="relojes" title="${esc(k.name)}: ${k.filled}/${k.segments}">${clockSVG(k, 26)}<span class="lbl">${esc(k.name)}</span></button>`).join('')}</span>` : ''}
     </div>
     <div class="scene-bar">
       ${state.boards.map(x => `<button class="scene-tab ${x.id === b.id ? 'active' : ''}" data-board="${x.id}" title="${x.tokens.length} fichas">
         <img src="${boardThumb(x)}" alt="">${esc(x.name)}</button>`).join('')}
       <select id="b-switch" aria-label="Escenario">${state.boards.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>🗺 ${esc(x.name)}</option>`).join('')}</select>
       <button class="btn ghost tiny" id="b-new" title="Crear una escena con terreno, tamaño y fichas">+ Escena</button>
+      <button class="btn ghost tiny ${state.ui.ai ? 'active' : ''}" data-ai-dock title="Narrador IA: la conversación bajo el tablero" aria-pressed="${!!state.ui.ai}">🎭 <span class="lbl">Narrador</span></button>
       <button class="btn ghost tiny" data-player-view title="Abre otra ventana solo con el mapa para los jugadores (tele, proyector, segunda pantalla)">📺 <span class="lbl">Vista de </span>jugadores</button>
       <button class="btn ghost tiny" id="b-blank" title="Añadir un tablero vacío">+ <span class="lbl">Tablero </span>vacío</button>
     </div>
-    <div class="mesa-grid ${state.ui.drawer === 'narrador' ? 'wide-drawer' : ''}">
+    <div class="mesa-grid">
       <div class="board-area">
         <div class="map-bar">
           <div class="map-tools" role="toolbar" aria-label="Herramientas del mapa">
@@ -1144,6 +1149,7 @@ function renderMesa(opts = {}) {
           </div>
         </div>
         ${boardHTML(b, cell)}
+        ${aiDockHTML()}
       </div>
       <div class="mesa-dock">
         ${DRAWER_TABS.map(([k, l]) => `<button class="btn ghost" data-sheet="${k}">${l}</button>`).join('')}
@@ -1156,9 +1162,10 @@ function renderMesa(opts = {}) {
           </div>
           <button class="icon-btn sheet-close" data-sheet-close title="Cerrar el panel">×</button>
         </div>
-        ${state.ui.drawer === 'narrador' ? drawerNarrador() : state.ui.drawer === 'escenario' ? drawerEscenario(b) : state.ui.drawer === 'relojes' ? drawerRelojes() : state.ui.drawer === 'anadir' ? drawerAnadir() : drawerFichas(b)}
+        ${state.ui.drawer === 'escenario' ? drawerEscenario(b) : state.ui.drawer === 'relojes' ? drawerRelojes() : state.ui.drawer === 'anadir' ? drawerAnadir() : drawerFichas(b)}
       </aside>
     </div>`;
+  if (state.ui.ai) aiScroll();
   if (finishBoard(opts) && ctxFor) renderCtx();
 }
 
@@ -1177,6 +1184,7 @@ function boardHTML(b, cell) {
       ${under.map(t => tokenHTML(t, cell)).join('')}
       ${fog ? fogSVG(b, cell) : ''}
       ${over.map(t => tokenHTML(t, cell)).join('')}
+      ${PLAYER ? '' : aiBoardHTML(b, cell)}
       ${b.coords ? coordsHTML(b, cell) : ''}
       <svg class="measure-layer" id="measure-layer" width="${b.cols * cell}" height="${b.rows * cell}">${measureSVG(b, cell)}</svg>
       <div class="place-ghost" id="place-ghost" style="display:none"></div>
@@ -1868,7 +1876,7 @@ function showGhost(p, a) {
 
 function onBoardPointerDown(e) {
   const wrap = e.target.closest('#board-wrap');
-  if (!wrap || e.button === 2) return;   // el botón derecho abre el menú (contextmenu)
+  if (!wrap || e.button === 2 || e.target.closest('.ai-roll')) return;   // el botón derecho abre el menú (contextmenu)
   closeCtx();
   // Un primer dedo nuevo significa que no queda ninguno de antes (por si se perdió alguna suelta)
   if (e.isPrimary) { pointers.clear(); pinch = null; }
@@ -3819,7 +3827,7 @@ function boardSlug(b) {
 
 function routeOf() {
   if (diceOpen || diceFocus) return 'dados';
-  if (state.tab === 'mesa' && state.ui.drawer === 'narrador') return 'narrador';
+  if (state.tab === 'mesa' && (state.ui.ai || state.ui.drawer === 'narrador')) return 'narrador';
   if (state.tab === 'mesa') return 'mapa/' + boardSlug(activeBoard());
   if (state.tab === 'reglas') return state.ui.rules === 'manual' ? 'reglas/manual/' + manualSection().id : 'reglas';
   if (state.tab === 'personajes' && charFocus) return 'personajes/' + charFocus;
@@ -3855,8 +3863,7 @@ function applyRoute(hash) {
   }
   if (head === 'narrador') {
     state.tab = 'mesa';
-    state.ui.drawer = 'narrador';
-    if (isCompact()) sheetOpen = true;
+    state.ui.ai = true;
     routeTab = [state.tab, state.activeBoard, state.ui.rules, state.ui.manual].join('|');
     return;
   }
@@ -3864,6 +3871,7 @@ function applyRoute(hash) {
   if (!tab) return;
   diceOpen = false;
   state.tab = tab;
+  if (tab === 'mesa') state.ui.ai = false;   // #mapa es la mesa sin el narrador; #narrador, con él
   if (tab === 'mesa' && rest[0]) {
     const b = state.boards.find(x => boardSlug(x) === rest[0]);
     if (b && b.id !== state.activeBoard) { state.activeBoard = b.id; clearSel(); pendingFit = true; }
@@ -4054,6 +4062,22 @@ function bind() {
     fitTimer = setTimeout(() => { if (state.tab === 'mesa') renderMesa(); }, 120);
   }).observe(mesa);
   mesa.addEventListener('pointerdown', onBoardPointerDown);
+  // Mantener pulsado un retrato del grupo abre la hoja de ese personaje
+  mesa.addEventListener('pointerdown', e => {
+    const chip = e.target.closest('.pc-chip');
+    if (!chip) return;
+    clearTimeout(pcHold);
+    pcHeld = false;
+    pcHold = setTimeout(() => {
+      const c = charById(chip.dataset.pc);
+      if (c) { pcHeld = true; location.hash = '#personajes/' + fileSlug(c.name); }
+    }, 550);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => mesa.addEventListener(ev, () => clearTimeout(pcHold)));
+  mesa.addEventListener('dblclick', e => {
+    const c = charById(e.target.closest('.pc-chip')?.dataset.pc);
+    if (c) location.hash = '#personajes/' + fileSlug(c.name);
+  });
   // Mover y soltar se escuchan en toda la ventana: un dedo puede salir de la pantalla durante un pellizco
   addEventListener('pointermove', onBoardPointerMove);
   addEventListener('pointerup', onBoardPointerUp);
@@ -4110,7 +4134,9 @@ function bind() {
 
     if (d.board) { state.activeBoard = d.board; clearSel(); pendingFit = true; }
     else if (d.pc) {
+      if (pcHeld) { pcHeld = false; return; }
       state.roller = { ...state.roller, charId: d.pc, aspect: '', estados: [] };
+      if (state.ui.ai) aiSpeaker = d.pc;
       const pt = b.tokens.find(x => x.charId === d.pc);
       selectedToken = pt ? pt.id : null;
       if (pt) state.ui.drawer = 'fichas';
@@ -4284,7 +4310,7 @@ function bind() {
     const b = activeBoard();
     const t = e.target;
     const tok = b.tokens.find(x => x.id === selectedToken);
-    if (t.id === 'ai-who') { aiSpeaker = t.value; return; }
+    if (t.id === 'ai-who') { aiSpeaker = t.value; $$('#tab-mesa .pc-chip').forEach(x => x.classList.toggle('speaking', x.dataset.pc === aiSpeaker)); return; }
     if (t.id === 'b-switch') { state.activeBoard = t.value; selectedToken = null; pendingFit = true; }
     else if (t.id === 'b-name') b.name = t.value.trim() || b.name;
     else if (t.id === 'b-cols' || t.id === 'b-cols2') b.cols = clamp(Number(t.value) || 20, 4, 80);
@@ -4526,7 +4552,7 @@ function bind() {
         return renderMesa();
       }
     }
-    if (e.target.id === 'ai-in' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('[data-ai-send]')?.click(); return; }
+    if (e.target.id === 'ai-in' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('[data-ai-send]')?.click(); return; }
     if (e.target.closest('input, textarea, select, dialog')) return;
     if (state.tab === 'mesa' && mapKey(e)) return;
     if (e.ctrlKey || e.metaKey || e.altKey || PLAYER) return;

@@ -48,14 +48,16 @@ Recorrido por la web, sección a sección. Las reglas del juego están en [manua
 
 Es la pantalla de juego. De arriba abajo:
 
-1. **Barra del grupo**: un botón por personaje con su rostro, Impulso (◆), Heridas (■) y Estados. Al pulsarlo, ese personaje queda listo para tirar y se selecciona su ficha en el mapa. **👥 Gestionar** lleva a Personajes.
+1. **Barra del grupo**: un botón por personaje con su rostro, Impulso (◆), Heridas (■) y Estados. Al pulsarlo, ese personaje queda listo para tirar y se selecciona su ficha en el mapa; con el narrador abierto, además pasa a ser **quién habla** (🗣). **Mantenerlo pulsado** (o doble clic) abre su hoja. **👥 Gestionar** lleva a Personajes. Con el narrador abierto, a la derecha salen los **Relojes** en miniatura (al tocarlos se abre ⏱ Relojes).
 2. **Barra de escenarios**
    - Una pestaña por mapa.
    - **+ Escena** abre el creador de escenas: ambiente, tamaño, terreno y unidades por bando.
+   - **🎭 Narrador** abre o cierra el narrador IA bajo el tablero (ver [Narrador IA](#narrador-ia)).
    - **📺 Vista de jugadores** abre el mapa para la tele o el proyector.
    - **+ Tablero vacío** crea un mapa en blanco.
 3. **Franja del mapa**: herramientas (🔨 construir, 🌫 niebla, ⬚ selección, 📏 regla, 🧲 rejilla, ↶ ↷, Aa, escala), lo seleccionado o los elementos recientes, y el zoom.
 4. **Tablero**: el mapa en sí.
+   - Con el narrador abierto, debajo va su **franja de conversación**.
 5. **Panel lateral**, con cuatro pestañas:
 
 | Pestaña | Contenido |
@@ -64,7 +66,6 @@ Es la pantalla de juego. De arriba abajo:
 | **➕ Añadir** | Biblioteca: favoritos, recientes, conjuntos, mis imágenes, 212 elementos por categoría, emoji y ficha personalizada |
 | **🗺 Mapa** | Nombre, fondo e imagen propia (con ajuste de rejilla), planos de ejemplo, generador de planos, tamaño N×M, rejilla, coordenadas, escala en metros, vista de jugadores, exportar/importar/PNG y ayuda de manejo |
 | **⏱ Relojes** | Los Relojes de la partida, para avanzarlos sin salir de la Mesa, y crear uno rápido |
-| **🎭 IA** | El narrador IA (ver [Narrador IA](#narrador-ia)) |
 
 **Usar el mapa**
 - **Tocar** una pieza la selecciona y **arrastrar** la mueve.
@@ -187,7 +188,7 @@ Las amenazas son PNJ sin hoja: concepto, un Reloj y dos o tres consecuencias.
 
 ## Narrador IA
 
-Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 IA**. Necesita tu clave de la API de Anthropic, que se pone en [⚙️ Opciones](#opciones). Funciona con conexión a internet; lo demás de la web sigue funcionando sin ella.
+Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 Narrador**. Se abre como una franja **bajo el tablero**, así el mapa, el grupo y los Relojes siguen a la vista mientras habláis. Necesita tu clave de la API de Anthropic, que se pone en [⚙️ Opciones](#opciones). Funciona con conexión a internet; lo demás de la web sigue funcionando sin ella.
 
 **Dos modos** (se cambian arriba del panel o en Opciones):
 
@@ -208,12 +209,14 @@ Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje o un escena
 **Qué sabe**: las reglas del manual, la guía de la aventura que estéis jugando (si es una de las incluidas) y, en cada mensaje, el estado de la partida: personajes, Relojes, amenazas, lo que hay en el mapa (incluido lo oculto, que en modo DJ no revela) y las últimas tiradas.
 
 **Cómo se usa**
-- Escribe en el cuadro y pulsa **Enviar** (o **Ctrl+Intro**). El desplegable indica **quién habla**: el DJ / la mesa, o un personaje (útil en grupo). **🎤** dicta, si el navegador lo permite.
+- **Plegada**, la franja muestra solo la última respuesta y el cuadro para escribir. **▲** la despliega con toda la conversación, el uso de tokens y **🧹 Nueva**; **▼** la vuelve a plegar. **×** la cierra.
+- Escribe en el cuadro y pulsa **Intro** o **➤** (**Mayús+Intro** salta de línea). Quién habla se elige **tocando su retrato** en la barra del grupo o en el desplegable: el DJ / la mesa, o un personaje (útil en grupo). **🎤** dicta, si el navegador lo permite.
+- **Tiradas pedidas**: cuando el narrador pide una tirada, aparece una tarjeta **«Personaje · Atributo · 🎲 Tirar»** junto a su ficha en el mapa (o en la franja, si no está en el mapa). Al pulsarla se tira con lo pedido; aún puedes gastar Impulso o activar Maniobras en el panel de dados antes de **✓ Fijar**. El resultado se ve unos segundos sobre la ficha y, en modo DJ, le llega solo al narrador.
 - Los botones rápidos lanzan peticiones habituales: *Describe la escena*, *Complicación 7–9*, *Voz de PNJ*, *Ideas* (asistente) o *Empezar*, *Continuar*, *¿Dónde estamos?* (DJ).
 - En cada respuesta: **🔊** la lee en voz alta y **📺** la muestra en la vista de jugadores. En modo DJ completo, la narración puede aparecer sola en la vista de jugadores (Opciones).
 - En modo asistente, al fijar una tirada aparece en el chat con **🎭 Sugerir consecuencias**.
 - **■ Detener** corta la respuesta. **🧹 Nueva** empieza otra conversación, con un resumen de lo jugado o desde cero: las conversaciones muy largas son más lentas y caras.
-- Abajo se ve cuánto se ha usado (tokens enviados, cuántos salieron de la caché, más baratos, y generados).
+- Desplegada, arriba se ve cuánto se ha usado (tokens enviados, cuántos salieron de la caché, más baratos, y generados).
 
 ---
 

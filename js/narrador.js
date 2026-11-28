@@ -26,6 +26,11 @@
       Los resultados vuelven a Claude y el turno sigue (máx. 8 vueltas).
    4. Los dados los tira siempre la aplicación. Al fijar una tirada,
       en modo DJ completo el resultado se envía solo a Claude.
+
+   En pantalla vive en la Mesa, como una franja bajo el tablero
+   (aiDockHTML): el mapa y el grupo siguen a la vista. La tirada que
+   pide el narrador sale como tarjeta «🎲 Tirar» junto a la ficha del
+   personaje en el mapa (aiBoardHTML).
    El historial solo crece (nunca se editan turnos anteriores), como
    pide la API para conservar el razonamiento; «Nueva conversación»
    empieza otra con un resumen.
@@ -330,6 +335,7 @@ function aiApply(name, inp) {
     const c = need(aiChar(inp.personaje), `al personaje «${inp.personaje}»`);
     const asp = inp.aspecto ? c.aspects.findIndex(a => a && aiNorm(a).includes(aiNorm(inp.aspecto).slice(0, 12))) : -1;
     state.roller = { ...state.roller, charId: c.id, attr: inp.atributo, aspect: asp >= 0 ? String(asp) : '', estados: [], mod: 0 };
+    aiState().roll = { charId: c.id, attr: inp.atributo, aspect: asp >= 0 ? c.aspects[asp] : '', motivo: inp.motivo };
     return `Panel de dados preparado: ${c.name} tira ${ATTR[inp.atributo].name}${asp >= 0 ? ` con el Aspecto «${c.aspects[asp]}»` : ''} (${inp.motivo}). Espera al resultado.`;
   }
   if (name === 'aplicar_consecuencia') {
@@ -814,8 +820,15 @@ function aiAddUsage(u) {
 
 /* Tirada fijada en la mesa: en modo DJ completo se cuenta al narrador; en modo asistente se anota en el chat. */
 function aiOnRoll(cur) {
-  if (!aiKey() || !state.ai?.messages.length) return;
   const total = rollTotal(cur), band = bandOf(total);
+  if (state.ai) {
+    // El resultado se ve un momento sobre la ficha y la tarjeta de la tirada pedida desaparece
+    if (cur.charId) state.ai.lastRoll = { charId: cur.charId, total, band, at: Date.now() };
+    if (state.ai.roll?.charId === cur.charId) state.ai.roll = null;
+    save();
+    if (state.ui.ai && state.tab === 'mesa') render();
+  }
+  if (!aiKey() || !state.ai?.messages.length) return;
   const text = `[Tirada] ${cur.who} · ${ATTR[cur.attr].name}${cur.aspect ? ` con «${cur.aspect}»` : ''}: ${cur.dice.join('+')} → ${total} — ${BANDS[band].range} ${BANDS[band].label}${cur.impulsoSpent ? ' (gastó Impulso: +2)' : ''}${cur.maniobras.length ? ` · Maniobras: ${cur.maniobras.join(', ')}` : ''}`;
   if (aiCfg().mode === 'dj') return aiSend(text, { kind: 'evento' });
   aiState().chat.push({ kind: 'evento', text, ask: true });
@@ -852,6 +865,7 @@ async function aiReset(summarize) {
     aiLive = null;
   }
   ai.messages = [];
+  ai.roll = null;
   ai.chat = summary ? [{ kind: 'evento', text: 'Nueva conversación. Resumen de lo anterior:\n\n' + summary }] : [];
   ai.summary = summary;
   if (summary) ai.messages.push({ role: 'user', content: [{ type: 'text', text: aiContext() }, { type: 'text', text: `Seguimos una partida empezada. Resumen de lo jugado:\n\n${summary}\n\nRetoma desde aquí cuando te hablen.` }] }, { role: 'assistant', content: [{ type: 'text', text: 'Entendido: retomo la partida desde ese punto.' }] });
@@ -883,7 +897,7 @@ function aiListen() {
   renderAiPanel();
 }
 
-/* ---------- Panel del narrador (Mesa → 🎭 Narrador) ---------- */
+/* ---------- Narrador en la mesa: franja bajo el tablero (Mesa → 🎭) ---------- */
 
 function aiMarkdown(t) {
   return esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, '$1<i>$2</i>')
@@ -905,46 +919,81 @@ const AI_QUICK = {
   dj: [['Empezar', 'Empieza la partida: presenta la situación inicial a los personajes y pregúntales qué hacen.'], ['Continuar', 'Continúa la escena.'], ['¿Dónde estamos?', 'Recuérdanos brevemente dónde estamos, qué sabemos y qué está en juego.']],
 };
 
-function drawerNarrador() {
-  const cfg = aiCfg(), ai = aiState(), u = ai.usage;
-  if (!aiKey()) return `<div class="card stack ai-panel">
-    <h3>🎭 Narrador IA</h3>
-    <p class="muted">Un narrador con Claude que te ayuda a dirigir (asistente del DJ) o dirige la partida él solo (DJ completo).</p>
-    <p class="muted">Necesita tu clave de la API de Anthropic. Se guarda solo en este navegador.</p>
-    <button class="btn" data-options>⚙️ Configurar en Opciones</button>
-  </div>`;
-  const speakers = [['', cfg.mode === 'dj' ? 'Mesa' : 'DJ'], ...state.characters.map(c => [c.id, c.name])];
-  return `<div class="card stack ai-panel">
-    <div class="row between"><h3>🎭 Narrador</h3>
-      <div class="seg ai-mode"><button class="${cfg.mode === 'asistente' ? 'active' : ''}" data-ai-mode="asistente" title="Ayuda a un DJ humano: propone, no aplica">Asistente</button><button class="${cfg.mode === 'dj' ? 'active' : ''}" data-ai-mode="dj" title="La IA dirige la partida">DJ</button></div>
-    </div>
-    <div class="ai-log" id="ai-log">${ai.chat.map(aiEntryHTML).join('') || `<p class="muted">${cfg.mode === 'dj' ? 'Pulsa «Empezar» o escribe qué hacéis. El narrador pedirá tiradas y aplicará consecuencias en la mesa.' : 'Pregunta lo que necesites: describir, complicar, dar voz a un PNJ… Sus acciones en la mesa llegan como propuestas.'}</p>`}
-      ${aiLive ? `<div class="ai-msg ai-ia live"><div id="ai-live">${aiMarkdown(aiLive.text)}</div><small class="muted" id="ai-status">${esc(aiLive.status)}</small></div>` : ''}
-    </div>
-    <div class="ai-quick">${AI_QUICK[cfg.mode === 'dj' ? 'dj' : 'asistente'].map(([l, p]) => `<button class="chip" data-ai-quick="${esc(p)}">${l}</button>`).join('')}</div>
-    <div class="ai-compose">
-      <select id="ai-who" aria-label="Quién habla">${speakers.map(([id, n]) => `<option value="${id}" ${id === aiSpeaker ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-      <textarea id="ai-in" rows="2" placeholder="${cfg.mode === 'dj' ? 'Qué hace tu personaje…' : 'Pregunta o pide algo…'}" aria-label="Mensaje">${esc(aiDraft)}</textarea>
-      <div class="ai-send">
-        ${aiAbort ? '<button class="btn danger tiny" data-ai-stop>■ Detener</button>' : '<button class="btn tiny" data-ai-send title="Enviar (Ctrl+Intro)">Enviar ➤</button>'}
-        ${window.SpeechRecognition || window.webkitSpeechRecognition ? `<button class="icon-btn ${aiRec ? 'active' : ''}" data-ai-mic title="Dictar">🎤</button>` : ''}
-      </div>
-    </div>
-    <div class="row between ai-foot">
-      <small class="muted" title="Tokens enviados (leídos de caché) y generados">${(u.input + u.cacheRead + u.cacheWrite).toLocaleString('es-ES')} ent. (${u.cacheRead.toLocaleString('es-ES')} caché) · ${u.output.toLocaleString('es-ES')} sal.</small>
-      <span><button class="btn ghost tiny" data-ai-reset title="Empieza otra conversación con un resumen de la anterior">🧹 Nueva</button><button class="icon-btn" data-options title="Opciones del narrador">⚙️</button></span>
-    </div>
+/* Tirada que ha pedido el narrador y que aún no se ha fijado (o null si el personaje ya no existe). */
+const aiPendingRoll = () => { const r = state.ai?.roll; return r && charById(r.charId) ? r : null; };
+
+/* Tarjeta «🎲 Tirar» de la tirada pedida: junto a la ficha en el mapa o, si no está, en la franja. */
+function aiRollCardHTML(r, style = '') {
+  const c = charById(r.charId);
+  return `<div class="ai-roll" style="--c:${esc(c.color)};${style}">
+    <span><b>${esc(c.name)}</b> · ${esc(ATTR[r.attr]?.name || r.attr)}${r.aspect ? ` + «${esc(r.aspect)}»` : ''}<small>${esc(r.motivo || '')}</small></span>
+    <button class="btn tiny" data-ai-roll title="Tirar 2d6 con lo que pide el narrador">🎲 Tirar</button>
   </div>`;
 }
 
-/* Repinta solo el panel (si está abierto) sin tocar el resto de la mesa. */
+/* Capa del tablero: la tirada pendiente bajo la ficha del personaje y el último resultado sobre ella. */
+function aiBoardHTML(b, cell) {
+  if (!state.ui.ai || !state.ai) return '';
+  const at = id => b.tokens.find(t => t.charId === id);
+  let h = '';
+  const r = aiPendingRoll(), t = r && at(r.charId);
+  if (t) {
+    // Centrada bajo la ficha (o encima, si está en el borde de abajo) sin salirse del tablero por los lados
+    const s = t.size || 1, below = t.y + s < b.rows - 1.5, half = Math.min(120, b.cols * cell / 2);
+    h += aiRollCardHTML(r, `left:${clamp((t.x + s / 2) * cell, half, b.cols * cell - half)}px;top:${(below ? t.y + s : t.y) * cell}px;transform:translate(-50%, ${below ? '6px' : 'calc(-100% - 6px)'})`);
+  }
+  const last = state.ai.lastRoll, lt = last && at(last.charId), age = last ? Date.now() - last.at : 1e9;
+  if (lt && age < 8000) {
+    const s = lt.size || 1;
+    h += `<div class="ai-roll-res ${last.band}" style="left:${(lt.x + s / 2) * cell}px;top:${lt.y * cell}px;animation-delay:-${age}ms">${last.total} · ${esc(BANDS[last.band].label)}</div>`;
+  }
+  return h;
+}
+
+/* Franja del narrador bajo el tablero: plegada muestra lo último; desplegada, toda la conversación. */
+function aiDockHTML() {
+  if (!state.ui.ai) return '';
+  const cfg = aiCfg(), ai = aiState(), u = ai.usage, full = !!state.ui.aiFull;
+  const head = `<div class="ai-dock-head">
+      <b>🎭 Narrador</b>
+      ${aiKey() ? `<div class="seg ai-mode"><button class="${cfg.mode === 'asistente' ? 'active' : ''}" data-ai-mode="asistente" title="Ayuda a un DJ humano: propone, no aplica">Asistente</button><button class="${cfg.mode === 'dj' ? 'active' : ''}" data-ai-mode="dj" title="La IA dirige la partida">DJ</button></div>` : ''}
+      <span class="grow"></span>
+      ${full && aiKey() ? `<small class="muted ai-usage" title="Tokens enviados (leídos de caché) y generados">${(u.input + u.cacheRead + u.cacheWrite).toLocaleString('es-ES')} ent. (${u.cacheRead.toLocaleString('es-ES')} caché) · ${u.output.toLocaleString('es-ES')} sal.</small>
+        <button class="icon-btn" data-ai-reset title="Nueva conversación (con un resumen de la anterior)">🧹</button>` : ''}
+      <button class="icon-btn" data-options title="Opciones del narrador">⚙️</button>
+      <button class="icon-btn" data-ai-full title="${full ? 'Plegar: ver solo lo último' : 'Desplegar toda la conversación'}" aria-expanded="${full}">${full ? '▼' : '▲'}</button>
+      <button class="icon-btn" data-ai-dock title="Cerrar el narrador">×</button>
+    </div>`;
+  if (!aiKey()) return `<section class="ai-dock" id="ai-dock">${head}
+    <p class="muted ai-nokey">Un narrador con Claude que te ayuda a dirigir (asistente del DJ) o dirige la partida él solo (DJ completo). Necesita tu clave de la API de Anthropic, que se guarda solo en este navegador.
+      <button class="btn tiny" data-options>⚙️ Configurar</button></p></section>`;
+  // Plegada: solo la última respuesta del narrador (o lo que está llegando) y lo que haya detrás de ella
+  const lastIa = ai.chat.map(e => e.kind).lastIndexOf('ia');
+  const shown = full ? ai.chat : aiLive ? [] : ai.chat.slice(Math.max(0, lastIa));
+  const r = aiPendingRoll(), onMap = r && activeBoard().tokens.some(t => t.charId === r.charId);
+  const speakers = [['', cfg.mode === 'dj' ? 'Mesa' : 'DJ'], ...state.characters.map(c => [c.id, c.name])];
+  return `<section class="ai-dock ${full ? 'full' : ''}" id="ai-dock">${head}
+    <div class="ai-log" id="ai-log">${shown.map(aiEntryHTML).join('') || (aiLive ? '' : `<p class="muted">${cfg.mode === 'dj' ? 'Pulsa «Empezar» o escribe qué hacéis. El narrador pedirá tiradas y aplicará consecuencias en la mesa.' : 'Pregunta lo que necesites: describir, complicar, dar voz a un PNJ… Sus acciones en la mesa llegan como propuestas.'}</p>`)}
+      ${aiLive ? `<div class="ai-msg ai-ia live"><div id="ai-live">${aiMarkdown(aiLive.text)}</div><small class="muted" id="ai-status">${esc(aiLive.status)}</small></div>` : ''}
+    </div>
+    ${r && !onMap ? aiRollCardHTML(r) : ''}
+    <div class="ai-quick ${ai.chat.length ? 'has-chat' : ''}">${AI_QUICK[cfg.mode === 'dj' ? 'dj' : 'asistente'].map(([l, p]) => `<button class="chip" data-ai-quick="${esc(p)}">${l}</button>`).join('')}</div>
+    <div class="ai-compose">
+      <select id="ai-who" aria-label="Quién habla" title="Quién habla (también se elige tocando su retrato arriba)">${speakers.map(([id, n]) => `<option value="${id}" ${id === aiSpeaker ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <textarea id="ai-in" rows="1" placeholder="${cfg.mode === 'dj' ? 'Qué hacéis…' : 'Pregunta o pide algo…'}" title="Intro envía; Mayús+Intro, otra línea" aria-label="Mensaje">${esc(aiDraft)}</textarea>
+      ${window.SpeechRecognition || window.webkitSpeechRecognition ? `<button class="icon-btn ${aiRec ? 'active' : ''}" data-ai-mic title="Dictar">🎤</button>` : ''}
+      ${aiAbort ? '<button class="btn danger tiny" data-ai-stop>■</button>' : '<button class="btn tiny" data-ai-send title="Enviar (Intro; Mayús+Intro para otra línea)">➤</button>'}
+    </div>
+  </section>`;
+}
+
+/* Repinta solo la franja (si está abierta) y la capa del tablero, sin tocar el resto de la mesa. */
 function renderAiPanel() {
-  const d = $('#drawer');
-  if (state.tab !== 'mesa' || state.ui.drawer !== 'narrador' || !d) return;
-  const head = d.querySelector('.drawer-head');
-  d.innerHTML = '';
-  if (head) d.append(head);
-  d.insertAdjacentHTML('beforeend', drawerNarrador());
+  const d = $('#ai-dock');
+  if (state.tab !== 'mesa' || !d) return;
+  const focus = document.activeElement?.id === 'ai-in';
+  d.outerHTML = aiDockHTML();
+  if (focus) $('#ai-in')?.focus();
   aiScroll();
 }
 function paintLive() {
@@ -956,11 +1005,32 @@ function paintLive() {
 }
 const aiScroll = () => requestAnimationFrame(() => { const l = $('#ai-log'); if (l) l.scrollTop = l.scrollHeight; });
 
+/* Abre o cierra la franja del narrador en la mesa. */
+function setAiDock(on) {
+  state.ui.ai = on;
+  if (on) state.tab = 'mesa';
+  commit();
+  if (on) requestAnimationFrame(() => $('#ai-in')?.focus({ preventScroll: true }));
+}
+
+/* Lanza la tirada pedida por el narrador con lo que pidió (el DJ aún puede tocar el panel de dados). */
+function aiRollNow() {
+  const r = aiPendingRoll();
+  if (!r) return;
+  const c = charById(r.charId);
+  const asp = r.aspect ? c.aspects.findIndex(a => a === r.aspect) : -1;
+  state.roller = { ...state.roller, charId: c.id, attr: r.attr, aspect: asp >= 0 ? String(asp) : '', estados: [], mod: 0 };
+  doRoll();
+}
+
 function onAiClick(e) {
   const t = e.target.closest('button');
   if (!t) return false;
   const d = t.dataset;
-  if (d.aiSend !== undefined) {
+  if (d.aiDock !== undefined) setAiDock(!state.ui.ai);
+  else if (d.aiFull !== undefined) { state.ui.aiFull = !state.ui.aiFull; save(); renderAiPanel(); }
+  else if (d.aiRoll !== undefined) aiRollNow();
+  else if (d.aiSend !== undefined) {
     const text = ($('#ai-in')?.value || aiDraft).trim();
     if (!text) return true;
     const c = charById(aiSpeaker);
