@@ -2,7 +2,8 @@
 
 /* =========================================================
    Sistema Dinámico 2d6 — gestor de partidas
-   Depende de data.js, portraits.js, layouts.js, pieces.js y manual.js.
+   Depende de data.js, portraits.js, layouts.js, pieces.js y manual.js
+   (se cargan antes, en ese orden; ver js/README.md).
    Todo se guarda en localStorage; exportar/importar en JSON.
    ========================================================= */
 

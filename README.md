@@ -42,19 +42,19 @@ Atajos: **R** tira los dados y **Esc** cierra los menús. En la mesa: rueda o **
 | Archivo | Contenido |
 |---|---|
 | `index.html` | Página y diálogos |
-| `app.js` | Estado, reglas, vistas y eventos |
-| `data.js` | Atributos, Estados, Maniobras, pregenerados, aventuras y estilos |
-| `portraits.js` | Rostros ilustrados en SVG |
-| `layouts.js` | Fondos neutros, suelos y caminos estirables, y planos de ejemplo hechos con elementos |
-| `pieces.js` | Naves, barcos, monstruos, objetos y kits de escena |
-| `mapas.md`, `ui.md` | Guías de uso: editor de mapas e interfaz por secciones |
-| `manual.js` | Manual completo para la web, **generado** desde `HOWTO.md` |
-| `tools/screenshots.mjs`, `docs/img/` | Capturas de las guías: `node tools/screenshots.mjs` las regenera (Node 22+ y Chromium) |
-| `tools/build-manual.py` | Regenera `manual.js`: `uv run --with markdown-it-py python tools/build-manual.py` |
-| `sw.js`, `manifest.webmanifest`, `icons/` | Uso sin conexión y aplicación instalable |
+| `js/` | El código de la web; cada archivo está documentado en [js/README.md](js/README.md) |
+| `js/app.js` | Estado, reglas, vistas, mapa y eventos |
+| `js/data.js` | Atributos, Estados, Maniobras, pregenerados, aventuras y estilos |
+| `js/portraits.js` | Rostros ilustrados en SVG |
+| `js/layouts.js` | Fondos, suelos y muros estirables, planos de ejemplo y conjuntos |
+| `js/pieces.js` | Piezas vistas desde arriba, kits de escena y la biblioteca de elementos |
+| `js/manual.js` | Manual completo para la web, **generado** desde `HOWTO.md` |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Uso sin conexión y aplicación instalable (`sw.js` va en la raíz para controlar toda la web) |
 | `fonts/` | Tipografías incluidas (licencias en `fonts/LICENCIAS.md`) |
 | `style.css`, `themes/` | Estilo base y los seis temas |
+| `tools/build-manual.py` | Regenera `js/manual.js`: `uv run --with markdown-it-py python tools/build-manual.py` |
+| `tools/screenshots.mjs`, `docs/img/` | Capturas de las guías: `node tools/screenshots.mjs` las regenera (Node 22+ y Chromium) |
 
-Si editas `HOWTO.md`, vuelve a generar `manual.js` con el comando de la tabla para que la web muestre los cambios.
+Si editas `HOWTO.md`, vuelve a generar `js/manual.js` con el comando de la tabla para que la web muestre los cambios.
 
 Al publicar cambios, sube el número `?v=` de los `<link>` y `<script>` de `index.html` para que los navegadores (sobre todo en el móvil) no mezclen archivos nuevos con otros viejos guardados en caché. Ese mismo número renueva la copia sin conexión (`sw.js` se registra con él); si añades un archivo nuevo a la web, añádelo también a la lista de `sw.js`.

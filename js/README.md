@@ -1,0 +1,233 @@
+# Código JavaScript
+
+La web es **JavaScript sin dependencias ni paso de compilación**: los archivos se cargan tal cual con `<script>` desde `index.html`, de modo que funciona también abriendo el archivo desde el disco. Todo el código está en español, igual que la interfaz.
+
+| Archivo | Líneas aprox. | Qué contiene |
+|---|---|---|
+| [`js/data.js`](#jsdatajs) | 290 | Reglas como datos: Atributos, Estados, Maniobras, ambientaciones, estilos, pregenerados y aventuras |
+| [`js/portraits.js`](#jsportraitsjs) | 190 | Generador de rostros ilustrados en SVG |
+| [`js/layouts.js`](#jslayoutsjs) | 170 | Fondos, estilos de suelos y muros, planos de ejemplo y conjuntos |
+| [`js/pieces.js`](#jspiecesjs) | 610 | Dibujos de piezas vistas desde arriba, kits de escena y la biblioteca de elementos |
+| [`js/manual.js`](#jsmanualjs) | 120 | Manual completo, **generado** desde `HOWTO.md` |
+| [`js/app.js`](#jsappjs) | 4400 | La aplicación: estado, vistas, mapa, eventos |
+| [`sw.js`](#swjs) (raíz) | 50 | Service worker: uso sin conexión |
+| [`tools/screenshots.mjs`](#toolsscreenshotsmjs) | 210 | Capturas de la documentación (Node, fuera de la web) |
+| [`tools/build-manual.py`](#herramientas) | 60 | Genera `js/manual.js` (Python) |
+
+---
+
+## Cómo encajan
+
+```
+index.html
+  ├─ fonts/fonts.css, style.css, themes/<estilo>.css
+  └─ <script> en este orden (cada uno usa lo de los anteriores):
+       js/data.js        ← sin dependencias
+       js/portraits.js   ← sin dependencias
+       js/layouts.js     ← usa svgURL (portraits.js)
+       js/pieces.js      ← usa svgURL, randomPortrait (portraits.js) y TILE_STYLES (layouts.js)
+       js/manual.js      ← sin dependencias
+       js/app.js         ← usa todo lo anterior; arranca la web
+sw.js                    ← lo registra app.js (solo por http/https)
+```
+
+- **Sin módulos ni `import`**: cada archivo declara constantes y funciones globales con `'use strict'`. Por eso **el orden de carga importa** y los nombres no deben repetirse entre archivos.
+- Todos los recursos llevan `?v=N` (el mismo número en `index.html`). Al publicar cambios hay que subirlo: evita mezclar archivos viejos y nuevos en caché y renueva la copia sin conexión.
+- `app.js` lee ese número de su propia URL (`ASSET_V`) para pedir el tema (`themes/<estilo>.css?v=N`) y registrar `sw.js?v=N`.
+
+---
+
+## js/data.js
+
+Las reglas del juego y el contenido, como datos. No tiene lógica.
+
+| Nombre | Contenido |
+|---|---|
+| `ATTRS`, `ATTR`, `ATTR_MAX` | Los cuatro Atributos (`fue`, `agi`, `int`, `pre`) con nombre, nombre completo y pista, y el máximo |
+| `REPARTOS` | Repartos válidos de Atributos al crear personaje |
+| `ESTADOS` | Estados con clave y descripción (los nombres visibles dependen de la ambientación) |
+| `TONOS` | Ambientaciones (`noir`, `scifi`, `fantasia`): etiqueta, nombres de Estados, estilo por defecto |
+| `SKINS` | Los seis estilos visuales y la ambientación de cada uno |
+| `MANIOBRA_TIPOS`, `MANIOBRAS`, `M()` | Catálogo de Maniobras especiales y atajo para copiar una por nombre |
+| `CLOCK_TYPES` | Tipos de Reloj (amenaza, ruta, investigación…) |
+| `BANDS` | Las tres bandas de resultado (10+, 7–9, 6−) con textos |
+| `COLORS`, `RANDOM` | Colores de ficha y tablas para personajes aleatorios |
+| `P()`, `PREGENS` | Atajo para describir rostros y la lista de personajes pregenerados |
+| `ADVENTURES` | Las tres aventuras: personajes, Relojes, amenazas y escenarios (por plano de `LAYOUTS`) |
+| `SCENES` | Escenas sueltas que se añaden a una partida |
+
+**Para añadir una aventura**: un objeto más en `ADVENTURES` con `id`, `tono`, `title`, `pcs` (ids de `PREGENS`), `clocks`, `threats` y `boards` (cada uno con `name` y `layout`). Si tiene capítulo en el manual, `manual` apunta a su id en `MANUAL`.
+
+---
+
+## js/portraits.js
+
+Rostros vectoriales generados a partir de una descripción, sin imágenes externas.
+
+| Nombre | Qué hace |
+|---|---|
+| `PORTRAIT_OPTS` | Opciones del editor: tonos de piel, especies, peinados, colores, ropa, accesorios, fondos, expresiones |
+| `TONO_PORTRAIT`, `SPECIES` | Qué es probable en cada ambientación y los rasgos de cada especie (orejas, colmillos…) |
+| `shade(hex, amt)` | Aclara u oscurece un color |
+| `randomPortrait(tono, species)` | Descripción al azar coherente con la ambientación |
+| `portraitSVG(p)` | Dibuja el rostro como SVG |
+| `svgURL(svg)` | Convierte un SVG en `data:` URL (lo usan todos los demás archivos) |
+| `portraitURL(p)` | `portraitSVG` + `svgURL`, con caché |
+
+Un retrato es un objeto plano (`{ skin, species, hair, hairColor, outfit, outfitColor, acc, bg, eyes, mood }`) que se guarda en la partida; la imagen se genera al vuelo.
+
+---
+
+## js/layouts.js
+
+Todo lo que es «suelo» del mapa y los grupos de elementos.
+
+| Nombre | Qué hace |
+|---|---|
+| `TINTS`, `tintColor(t)` | Colores de fondo neutros del tablero |
+| `TILE_STYLES` | Estilos de suelos, caminos, ríos y muros: nombre y color (el dibujo de cada uno está en `style.css`, clases `.tile-<estilo>`) |
+| `LAYOUTS` | Planos de ejemplo: fondo, género y elementos `[id, x, y, ancho, alto, giro]` |
+| `thumbURL(spec)` | Miniatura SVG de un plano o tablero (suelos en color y un punto por objeto) |
+| `SETS` | Conjuntos predefinidos de la biblioteca (mesa de taberna, campamento, celda…), con el mismo formato que los planos |
+
+**Para añadir un suelo o muro**: entrada en `TILE_STYLES`, su clase `.board .tile-<estilo>` en `style.css` y un elemento con `tile: '<estilo>'` en `ELEMENTS` (`pieces.js`). Si es un muro, añádelo también a `WALL_STYLES` en `app.js`.
+
+---
+
+## js/pieces.js
+
+Dibujos y catálogo de todo lo que se coloca en el mapa.
+
+| Nombre | Qué hace |
+|---|---|
+| `PIECE_ART` | 167 dibujos SVG vistos desde arriba, en un lienzo 100×100 mirando hacia arriba; reciben `c`, el color del bando |
+| `hull()`, `shadowBox()` | Ayudas de dibujo (casco de barco, caja con sombra) |
+| `PIECE_NAMES` | Nombre en español de cada dibujo |
+| `pieceURL(id, color)` | La pieza como imagen, con caché |
+| `KITS`, `unitPortrait()` | Kits del creador de escenas (fantasía, espacio, naval, calles): bandos, unidades y atrezo |
+| `GENRES`, `GENRE_TONO` | Géneros de la biblioteca y su ambientación |
+| `ELEMENT_CATS`, `ELEMENTS` | **La biblioteca**: 212 elementos con categoría, géneros (`g`) y lo que son (`piece`, `tile` con ancho/alto, `species` para personajes, `size` en casillas, `note` para el texto) |
+| `SIDES`, `elementHasSide()`, `elementInGenre()` | Bandos (aliado, enemigo, neutral), qué elementos llevan color de bando y filtro por género |
+
+**Para añadir un elemento**: su dibujo en `PIECE_ART`, el nombre en `PIECE_NAMES` y una línea en `ELEMENTS` (`{ id, cat, g, piece }`). Si debe llevar el color del bando, añade su id a `elementHasSide`.
+
+---
+
+## js/manual.js
+
+`MANUAL`: lista de secciones (`id`, `group`, `title`, `html`, `text` para el buscador) generada desde `HOWTO.md`. **No se edita a mano**: tras cambiar `HOWTO.md`, ejecuta
+
+```
+uv run --with markdown-it-py python tools/build-manual.py
+```
+
+---
+
+## js/app.js
+
+La aplicación completa. Está ordenado por bloques, señalados con comentarios `/* ---------- Nombre ---------- */`:
+
+| Bloque | Qué hace |
+|---|---|
+| Utilidades (inicio) | `$`, `$$`, `uid`, `clamp`, `pick`, `shuffle`, `esc` (escapar HTML) |
+| **Estado** | `defaultState`, `normalize` (completa partidas antiguas o importadas), `load`, `save` (guardado con retardo y registro de deshacer), `commit` (guardar + pintar). Variables de sesión que no se guardan: selección, herramienta, regla, arrastre… |
+| Utilidades de interfaz | `toast`, `choiceBox`, `confirmBox`, `promptBox`, `readImage`, `addAssets` (imágenes propias) |
+| Probabilidades | Distribución de 2d6 y porcentajes por banda |
+| Relojes · Personajes (lógica) | Dibujo de un Reloj, avanzar, Impulso, Heridas, Estados, reparto válido, pregenerados |
+| Tableros | Medidas de las fichas (`tW`, `tH`), capas (`LAYER_RANK`, `stackOrder`, `topZ`), huecos libres, `applyLayout` |
+| Aventuras y escenas | Cargar una aventura, añadir escenas y planos |
+| Escenas a medida | El creador de escenas (kits, terreno, unidades por bando) |
+| Render | `render()` y la barra superior; una función `render<Sección>` por pestaña |
+| Tirador | Panel de dados: construir la tirada, tirar, Impulso, fijar y aplicar costes |
+| **Mesa** | `renderMesa`, `boardHTML` (tablero, fichas, niebla, regla), `finishBoard` (zoom), franja del mapa, `tokenHTML`, panel lateral (Fichas, Añadir, Mapa, Relojes), biblioteca (`findEl`, favoritos, recientes, emoji) |
+| Vista de jugadores | `PLAYER`, `renderPlayer`, `pvSave` (solo posiciones de los personajes) y `applyExternal` (sincronía entre ventanas por el evento `storage`) |
+| Niebla de guerra | `fogSVG`, pincel y zonas |
+| Mapa: arrastre, zoom, regla… | Puntero unificado (ratón y táctil): `onBoardPointerDown/Move/Up`, pellizco, `setZoom`, `applyView`, colocación con vista previa, `setTool` |
+| Selección múltiple y conjuntos | `selectIds`, marco, mover y girar grupos, `makeSet`, `placeSet`, `multiAction` |
+| Construir | Salas, paredes, puertas (`toggleDoor`, `cutTile`), pincel y relleno del suelo (`b.paint`), goma |
+| Generador de planos | `GEN.mazmorra/taberna/cueva/calle/nave/bosque`, `generateMap` |
+| Exportar e importar un mapa | `exportBoard`, `importBoard`, `boardPNG` (lienzo) |
+| Menú contextual | Botón derecho / mantener pulsado: una pieza, varias o una casilla |
+| Atajos de teclado | `mapKey` |
+| Deshacer y rehacer | Instantáneas del tablero activo (`trackUndo`, `undo`) |
+| Personajes, Relojes, Amenazas, Reglas, Manual (vistas) | Pantallas de cada pestaña y sus diálogos |
+| **Eventos** | `bind()`: un oyente por zona (delegación de eventos) que despacha por `data-*` |
+| Arranque (final) | Registro de `sw.js` y del manifiesto, `bind()`, primer `render()` |
+
+### Cómo funciona
+
+- **Pintado imperativo**: cada vista se reconstruye entera con plantillas de texto (`innerHTML`). No hay framework; tras cambiar el estado se llama a `commit()` (o `save()` + el `render…` concreto). En el arrastre, el zoom y el pincel se toca el DOM directamente para ir fluido y se guarda al soltar.
+- **Eventos delegados**: los botones llevan `data-*` (`data-tk`, `data-ctx`, `data-build`, `data-el`…) y un oyente por zona decide qué hacer. Por eso el HTML se puede regenerar sin volver a enlazar nada.
+- **Guardado**: todo el estado es un objeto JSON en `localStorage` (`sd2d6-state-v2`). Exportar e importar partida es ese mismo JSON.
+- **Sin conexión**: solo cuando se sirve por http/https se añade el manifiesto y se registra `sw.js`.
+
+### El estado (`state`)
+
+```js
+{
+  version: 2, tono: 'noir' | 'scifi' | 'fantasia', skin, tab,
+  zoom,                       // tamaño de casilla para que el mapa quepa (lo recalcula fitZoom)
+  ui: { dice, drawer, zoomMul, snap, names, libGenre, side, kit, build, floorMat, wallMat,
+        roomFloor, fogMode, favs, recent, playersMove, manual, rules },
+  characters: [ { id, name, concept, color, reparto, attrs: { fue, agi, int, pre }, aspects,
+                  impulso, impulsoMax, heridas, heridasMax, estados, maniobras, notes, portrait, photo } ],
+  clocks:  [ { id, name, segments, filled, type, consequence } ],
+  threats: [ { id, name, trait, clockId, coste, fallo, full, portrait, color } ],
+  boards:  [ tablero ],  activeBoard,
+  sets:    [ { id, name, items: [ficha relativa], w, h } ],   // conjuntos guardados
+  assets:  [ { id, name, src } ],                              // imágenes propias (data: URL)
+  log, roller,
+}
+```
+
+**Tablero**
+
+```js
+{ id, name, cols, rows, scale /* m por casilla */, tint, showGrid, coords,
+  bg, bgW, bgH, bgS, bgX, bgY,                  // imagen de fondo y ajuste de la rejilla
+  paint: { 'x,y': estilo },                     // suelo pintado con el pincel
+  fog: { on, open: { 'x,y': 1 } },              // niebla: casillas reveladas
+  tokens: [ ficha ] }
+```
+
+**Ficha** (todo lo que hay en el mapa: personajes, piezas, suelos, muros, textos…)
+
+| Campo | Significado |
+|---|---|
+| `id`, `label`, `kind` | Identificador, nombre y tipo (`npc`, `ally`, `marker`) |
+| `x`, `y`, `size` · `w`, `h` | Posición en casillas (con decimales sin rejilla); huella cuadrada, o ancho × alto en suelos y muros |
+| `charId` | Si es un personaje jugador (sus datos están en `characters`) |
+| `piece` · `portrait` · `img` · `emoji` · `note` · `tile` | Qué se dibuja: pieza, rostro, imagen propia, emoji, texto o suelo/muro |
+| `color` | Color del bando o de la ficha |
+| `layer`, `z` | Capa (`floor`, `obj`, `char`, `top`) y orden dentro de ella |
+| `rot`, `scale`, `op`, `tone`, `elev` | Giro, escala del dibujo, opacidad, variante de color y altura en metros |
+| `lock`, `hidden`, `grp`, `wallStyle` | Bloqueada, oculta a los jugadores, grupo (sala o conjunto) y muro que ocupaba una puerta |
+
+---
+
+## sw.js
+
+Service worker para el uso sin conexión. Va en la **raíz** (no en `js/`) porque un service worker solo controla las páginas de su carpeta y las de debajo.
+
+- Se registra como `sw.js?v=N`, con el número de `index.html`; lo lee de su propia URL.
+- **install**: guarda en la caché `sd2d6-N` la lista `ASSETS` (página, scripts, estilos, temas, tipografías e iconos).
+- **activate**: borra las cachés de versiones anteriores.
+- **fetch**: la página se pide primero a la red y, si no hay, se sirve la guardada (también para `?vista=jugadores`); el resto de archivos, primero de la caché.
+
+**Si añades un archivo** que la web necesite, añádelo a `ASSETS`.
+
+---
+
+## tools/screenshots.mjs
+
+Script de Node (22+) que abre la web en Chromium sin ventana, prepara una partida de ejemplo (la aventura de fantasía y una mazmorra generada con azar de semilla fija) y guarda las capturas de `mapas.md` y `ui.md` en `docs/img/` como WebP.
+
+```
+node tools/screenshots.mjs          # CHROME=/ruta/al/navegador si no es «chromium»
+```
+
+Habla con el navegador por el protocolo de depuración de Chrome (WebSocket), sin dependencias. Si cambia la interfaz, basta con volver a ejecutarlo.
+
+## Herramientas
+
+- `tools/build-manual.py`: convierte `HOWTO.md` en `js/manual.js` (ver arriba).

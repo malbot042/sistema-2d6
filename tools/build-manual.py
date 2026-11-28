@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genera manual.js a partir de HOWTO.md para que la web muestre el manual
+"""Genera js/manual.js a partir de HOWTO.md para que la web muestre el manual
 completo sin servidor (también abriendo index.html desde el disco).
 
 Uso:  uv run --with markdown-it-py python tools/build-manual.py
@@ -54,8 +54,8 @@ def main():
         sections.append({"id": sid, "group": group, "title": title, "html": to_html(chunk), "text": re.sub(r"\s+", " ", text).lower()})
     js = ("'use strict';\n\n/* Generado por tools/build-manual.py a partir de HOWTO.md. No editar a mano. */\n\n"
           f"const MANUAL = {json.dumps(sections, ensure_ascii=False, indent=1)};\n")
-    (ROOT / "manual.js").write_text(js, encoding="utf-8")
-    print(f"manual.js: {len(sections)} secciones, {len(js) // 1024} KB")
+    (ROOT / "js" / "manual.js").write_text(js, encoding="utf-8")
+    print(f"js/manual.js: {len(sections)} secciones, {len(js) // 1024} KB")
 
 
 main()
