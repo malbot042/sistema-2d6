@@ -1,9 +1,20 @@
 'use strict';
 
 /* =========================================================
-   Fondos neutros, suelos/caminos estirables y planos de
-   ejemplo hechos solo con elementos de la biblioteca.
-   (Sustituye a los antiguos mapas dibujados.)
+   js/layouts.js — Suelos, fondos, planos de ejemplo y conjuntos
+   ---------------------------------------------------------
+     TINTS, tintColor() ...... colores de fondo neutros del tablero
+     TILE_STYLES ............. suelos, caminos, ríos y muros: nombre y color
+                               (el dibujo de cada uno: clases .tile-<estilo> en style.css)
+     LAYOUTS ................. planos de ejemplo hechos con elementos de la biblioteca
+     thumbURL() .............. miniatura SVG de un plano o tablero
+     SETS .................... conjuntos predefinidos (mesa de taberna, celda…)
+   Planos y conjuntos describen cada elemento como
+   [id de ELEMENTS, x, y, ancho, alto, giro] (ancho/alto solo en suelos y muros).
+   Depende de svgURL (portraits.js).
+   Para añadir un suelo o muro: entrada en TILE_STYLES, su clase en
+   style.css y un elemento con «tile» en ELEMENTS (pieces.js); si es
+   un muro, también en WALL_STYLES (app.js).
    ========================================================= */
 
 /* Tonos de fondo: apagados, para que destaquen las fichas. */

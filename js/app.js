@@ -1,10 +1,34 @@
 'use strict';
 
 /* =========================================================
-   Sistema Dinámico 2d6 — gestor de partidas
-   Depende de data.js, portraits.js, layouts.js, pieces.js y manual.js
-   (se cargan antes, en ese orden; ver js/README.md).
-   Todo se guarda en localStorage; exportar/importar en JSON.
+   js/app.js — Sistema Dinámico 2d6: la aplicación
+   ---------------------------------------------------------
+   Estado, vistas, mapa y eventos. Se carga el último: usa
+   data.js, portraits.js, layouts.js, pieces.js y manual.js.
+
+   Cómo funciona
+   - Estado: un solo objeto «state» (ver defaultState) que se
+     guarda como JSON en localStorage; exportar/importar partida
+     es ese mismo JSON. save() guarda con retardo y apunta el
+     deshacer; commit() guarda y vuelve a pintar.
+   - Pintado imperativo: cada vista se reconstruye con plantillas
+     de texto (innerHTML). Durante arrastres, zoom o pincel se
+     toca el DOM directamente y se guarda al soltar.
+   - Eventos delegados: los botones llevan data-* y un oyente
+     por zona (bind) decide qué hacer.
+   - ?vista=jugadores (PLAYER): la misma web en modo solo mapa,
+     sincronizada con la del DJ por el evento «storage».
+
+   Orden de los bloques (comentarios «---------- Nombre ----------»):
+     Estado · Utilidades de interfaz · Probabilidades · Relojes ·
+     Personajes · Tableros · Aventuras y escenas · Escenas a medida ·
+     Render · Inicio · Tirador · Mesa · Vista de jugadores ·
+     Niebla de guerra · Mapa (puntero, zoom, regla, colocación) ·
+     Selección múltiple y conjuntos · Construir · Generador de planos ·
+     Exportar e importar un mapa · Menú contextual · Atajos ·
+     Deshacer · vistas de Personajes, Relojes, Amenazas, Reglas y
+     Manual · Eventos · arranque.
+   Documentación ampliada: js/README.md.
    ========================================================= */
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -26,7 +50,22 @@ const PLAYER = new URLSearchParams(location.search).get('vista') === 'jugadores'
 const CELL = 48;
 const DEFAULT_SCALE = 1.5;  // metros por casilla
 
-/* ---------- Estado ---------- */
+/* ---------- Estado ----------
+   state = { version, tono, skin, tab, zoom,
+     ui: preferencias de la interfaz (panel abierto, zoom, rejilla, herramienta, favoritos…),
+     characters, clocks, threats, boards, activeBoard,
+     sets (conjuntos guardados), assets (imágenes propias como data: URL), log, roller }
+
+   Tablero: { id, name, cols, rows, scale (m por casilla), tint, showGrid, coords,
+     bg + bgW/bgH/bgS/bgX/bgY (imagen de fondo y ajuste de su rejilla),
+     paint { 'x,y': estilo } (suelo pintado), fog { on, open { 'x,y': 1 } }, tokens }
+
+   Ficha (todo lo que hay en el mapa):
+     id, label, kind ('npc' | 'ally' | 'marker'), color, x, y (casillas)
+     qué es: charId (personaje jugador) | piece | portrait | img (imagen propia) | emoji | note (texto) | tile (suelo o muro)
+     huella: size (cuadrada) o w × h (suelos y muros)
+     aspecto: layer ('floor' | 'obj' | 'char' | 'top'), z, rot, scale, op, tone, elev (metros)
+     marcas: lock, hidden (solo lo ve el DJ), grp (sala o conjunto), wallStyle (puerta abierta en un muro) */
 
 const newBoard = name => ({ id: uid(), name, cols: 20, rows: 14, bg: '', tint: 'gris', showGrid: true, scale: DEFAULT_SCALE, coords: false, paint: {}, tokens: [] });
 const newClock = (name, segments = 4, type = 'amenaza', consequence = '') => ({ id: uid(), name, segments, filled: 0, type, consequence });

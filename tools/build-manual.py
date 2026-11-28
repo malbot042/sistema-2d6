@@ -52,7 +52,17 @@ def main():
     for (sid, group, title), chunk in zip(SECTIONS, chunks):
         text = re.sub(r"[`*#|>\[\]]", "", chunk)
         sections.append({"id": sid, "group": group, "title": title, "html": to_html(chunk), "text": re.sub(r"\s+", " ", text).lower()})
-    js = ("'use strict';\n\n/* Generado por tools/build-manual.py a partir de HOWTO.md. No editar a mano. */\n\n"
+    js = ("'use strict';\n\n"
+          "/* =========================================================\n"
+          "   js/manual.js — Manual completo para la pestaña Reglas\n"
+          "   ---------------------------------------------------------\n"
+          "   GENERADO por tools/build-manual.py a partir de HOWTO.md:\n"
+          "   no editar a mano. Tras cambiar HOWTO.md:\n"
+          "     uv run --with markdown-it-py python tools/build-manual.py\n"
+          "   MANUAL es una lista de secciones { id, group, title, html,\n"
+          "   text }; «text» es el texto plano en minúsculas para el\n"
+          "   buscador. No depende de nada; lo usa app.js.\n"
+          "   ========================================================= */\n\n"
           f"const MANUAL = {json.dumps(sections, ensure_ascii=False, indent=1)};\n")
     (ROOT / "js" / "manual.js").write_text(js, encoding="utf-8")
     print(f"js/manual.js: {len(sections)} secciones, {len(js) // 1024} KB")

@@ -1,11 +1,22 @@
 'use strict';
 
 /* =========================================================
-   Sin conexión: guarda la web en el navegador.
-   Se registra como sw.js?v=N con el mismo número que index.html,
-   así que al subir el ?v= de index.html se instala una versión
-   nueva y la anterior se borra; no hay que tocar este archivo
-   salvo para añadir archivos nuevos a la lista.
+   sw.js — Service worker: la web sin conexión
+   ---------------------------------------------------------
+   Guarda la web en el navegador para usarla sin red y que se
+   pueda instalar como aplicación (con manifest.webmanifest).
+   Va en la raíz, no en js/: un service worker solo controla
+   las páginas de su carpeta y las de debajo.
+   - Lo registra js/app.js como sw.js?v=N, con el número de
+     index.html (solo si la web se sirve por http/https).
+   - install: guarda la lista ASSETS en la caché «sd2d6-N».
+   - activate: borra las cachés de versiones anteriores.
+   - fetch: la página, primero de la red (se ve siempre la última
+     versión) y si no hay, la guardada; el resto, primero de la
+     caché (sus direcciones llevan ?v=N, así que nunca caducan).
+   Al subir el ?v= de index.html se instala una versión nueva;
+   no hay que tocar este archivo salvo para añadir a ASSETS los
+   archivos nuevos que necesite la web.
    ========================================================= */
 
 const VERSION = new URL(location).searchParams.get('v') || '0';

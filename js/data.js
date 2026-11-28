@@ -1,8 +1,23 @@
 'use strict';
 
 /* =========================================================
-   Datos del Sistema Dinámico 2d6: reglas, estilos,
-   personajes pregenerados y aventuras.
+   js/data.js — Datos del Sistema Dinámico 2d6
+   ---------------------------------------------------------
+   Las reglas y el contenido del juego como datos, sin lógica:
+     ATTRS, ATTR, ATTR_MAX ... los cuatro Atributos (fue, agi, int, pre)
+     REPARTOS ................ repartos válidos al crear personaje
+     ESTADOS ................. Estados (los nombres visibles van en TONOS)
+     TONOS ................... ambientaciones: noir, scifi, fantasia
+     SKINS ................... los seis estilos visuales y su ambientación
+     MANIOBRAS, M() .......... catálogo de Maniobras especiales
+     CLOCK_TYPES, BANDS ...... tipos de Reloj y bandas de resultado
+     COLORS, RANDOM .......... colores de ficha y tablas de personajes al azar
+     PREGENS, P() ............ personajes pregenerados (P describe su rostro)
+     ADVENTURES, SCENES ...... aventuras completas y escenas sueltas
+   Se carga el primero y no depende de nada.
+   Para añadir una aventura: un objeto en ADVENTURES con id, tono,
+   title, pcs (ids de PREGENS), clocks, threats y boards (planos
+   de LAYOUTS); «manual» enlaza su capítulo en MANUAL.
    ========================================================= */
 
 const ATTRS = [

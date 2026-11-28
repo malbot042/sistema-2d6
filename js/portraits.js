@@ -1,8 +1,18 @@
 'use strict';
 
 /* =========================================================
-   Retratos ilustrados en SVG, generados a partir de una
-   descripción (piel, pelo, ropa, accesorios…).
+   js/portraits.js — Rostros ilustrados en SVG
+   ---------------------------------------------------------
+   Un retrato es un objeto plano que se guarda en la partida
+   ({ skin, species, hair, hairColor, outfit, outfitColor, acc,
+   bg, eyes, mood }); la imagen se dibuja al vuelo, sin archivos.
+     PORTRAIT_OPTS ........... opciones del editor de rostro
+     TONO_PORTRAIT, SPECIES .. probabilidades por ambientación y rasgos por especie
+     randomPortrait() ........ descripción al azar coherente con la ambientación
+     portraitSVG() ........... dibuja el rostro
+     portraitURL() ........... lo mismo como imagen (data: URL), con caché
+     svgURL() ................ convierte cualquier SVG en data: URL (lo usan todos)
+   No depende de nada; layouts.js, pieces.js y app.js lo usan.
    ========================================================= */
 
 const PORTRAIT_OPTS = {

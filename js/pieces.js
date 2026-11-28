@@ -1,10 +1,24 @@
 'use strict';
 
 /* =========================================================
-   Piezas vistas desde arriba (naves, barcos, monstruos y
-   elementos de terreno) y kits para montar escenas.
-   Todas miran hacia arriba en un lienzo de 100×100; «c» es
-   el color del bando.
+   js/pieces.js — Piezas del mapa y biblioteca de elementos
+   ---------------------------------------------------------
+   Dibujos vistos desde arriba (naves, barcos, monstruos, muebles,
+   terreno…) y el catálogo de todo lo que se coloca en la mesa.
+   Todas las piezas miran hacia arriba en un lienzo de 100×100;
+   «c» es el color del bando.
+     PIECE_ART, PIECE_NAMES .. dibujos SVG y su nombre en español
+     hull(), shadowBox() ..... ayudas de dibujo
+     pieceURL() .............. una pieza como imagen, con caché
+     KITS, unitPortrait() .... kits del creador de escenas (bandos, unidades, atrezo)
+     GENRES, GENRE_TONO ...... géneros de la biblioteca y su ambientación
+     ELEMENT_CATS, ELEMENTS .. la biblioteca: categoría, géneros («g», '*' = todos)
+                               y qué es: piece, tile (con w/h), species, size, note
+     SIDES ................... bandos: aliado, enemigo, neutral
+     elementHasSide(), elementInGenre()
+   Depende de svgURL y randomPortrait (portraits.js) y de TILE_STYLES (layouts.js).
+   Para añadir un elemento: dibujo en PIECE_ART, nombre en PIECE_NAMES
+   y una línea en ELEMENTS; si lleva color de bando, en elementHasSide.
    ========================================================= */
 
 const hull = (c, masts, len) => {

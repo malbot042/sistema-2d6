@@ -1,6 +1,15 @@
 'use strict';
 
-/* Generado por tools/build-manual.py a partir de HOWTO.md. No editar a mano. */
+/* =========================================================
+   js/manual.js — Manual completo para la pestaña Reglas
+   ---------------------------------------------------------
+   GENERADO por tools/build-manual.py a partir de HOWTO.md:
+   no editar a mano. Tras cambiar HOWTO.md:
+     uv run --with markdown-it-py python tools/build-manual.py
+   MANUAL es una lista de secciones { id, group, title, html,
+   text }; «text» es el texto plano en minúsculas para el
+   buscador. No depende de nada; lo usa app.js.
+   ========================================================= */
 
 const MANUAL = [
  {

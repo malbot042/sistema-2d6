@@ -1,6 +1,18 @@
-// Capturas para la documentación (mapas.md y ui.md).
-// Uso: node tools/screenshots.mjs   (necesita Node 22+ y Chromium o Chrome en el PATH)
-// Genera docs/img/*.webp con una partida de ejemplo y mapas con semilla fija.
+/* =========================================================
+   tools/screenshots.mjs — Capturas de las guías (mapas.md y ui.md)
+   ---------------------------------------------------------
+   Uso:  node tools/screenshots.mjs
+         (Node 22+ y Chromium o Chrome; CHROME=/ruta si no se llama «chromium»)
+   Abre la web en Chromium sin ventana, prepara una partida de
+   ejemplo (la aventura de fantasía y una mazmorra generada con
+   azar de semilla fija, así salen siempre igual) y guarda las
+   capturas en docs/img/*.webp.
+   Habla con el navegador por el protocolo de depuración de
+   Chrome (WebSocket), sin dependencias. Cada orden tiene un
+   límite de 30 s para no quedarse colgado.
+   Para añadir una captura: prepara la pantalla con D.ev(...)
+   y llama a D.shot('nombre', recorte); luego enlázala en el .md.
+   ========================================================= */
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
