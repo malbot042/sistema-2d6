@@ -1228,3 +1228,32 @@ body[data-tab="mesa"] { overflow: hidden; }
 .place-ghost.tile-none { background: rgba(255,255,255,.08); }
 @media (max-width: 1500px) { .tool-chip .lbl { display: none; } }
 @media (max-width: 760px) { .tool-chip { height: 30px; padding: 0 .4em; } .build-bar .mat select { max-width: 7.5em; } }
+
+/* =========================================================
+   Selección múltiple, conjuntos, favoritos, emoji y recientes
+   ========================================================= */
+.board-wrap.selecting, .board-wrap.selecting .token { cursor: cell; }
+.place-ghost.marquee { opacity: 1; outline: 2px dashed var(--accent); background: rgba(255, 211, 92, .12); }
+.sel-bar.multi .icon-btn { width: 32px; height: 32px; flex: none; }
+.lib-cell { position: relative; display: grid; }
+.lib-fav, .lib-del {
+  position: absolute; top: 2px; width: 20px; height: 20px; padding: 0; display: grid; place-items: center; font-size: 12px; line-height: 1;
+  background: var(--panel); color: var(--muted); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; opacity: 0; transition: opacity .12s;
+}
+.lib-fav { right: 2px; }
+.lib-del { left: 2px; }
+.lib-cell:hover .lib-fav, .lib-cell:hover .lib-del, .lib-fav:focus-visible, .lib-fav.on { opacity: 1; }
+.lib-fav.on { color: #f2c23a; border-color: #f2c23a; }
+.lib-del:hover { color: var(--fail, #e05a4f); }
+@media (hover: none) { .lib-fav, .lib-del { opacity: .75; } }
+.emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: .25em; }
+.emo-btn { font-size: 22px; line-height: 1; padding: .2em 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.emo-btn:hover, .emo-btn.on { border-color: var(--accent); }
+.token.emoji { display: grid; place-items: center; }
+.token.emoji .emo { font-size: 2.15em; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.quick-bar { display: flex; align-items: center; gap: .3em; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.quick-bar > .muted { font-size: .75em; flex: none; }
+.quick-item { flex: none; width: 38px; height: 38px; padding: 2px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.quick-item:hover { border-color: var(--accent); }
+.quick-item img { width: 100% !important; height: 100% !important; object-fit: contain; }
+.token.unnamed .tk-name { display: none; }

@@ -42,6 +42,8 @@ function defaultState() {
     threats: [],
     boards: [b],
     activeBoard: b.id,
+    sets: [],
+    assets: [],
     log: [],
     roller: { charId: '', attr: 'agi', attrVal: 0, aspect: '', estados: [], mod: 0 },
   };
@@ -90,7 +92,8 @@ let tool = 'select';        // herramienta del mapa: seleccionar/mover o medir
 let measure = null;         // regla en pantalla: { a, b } en casillas (con z = altura en metros)
 let placing = null;         // elemento de la biblioteca que se está colocando con clic
 let addAt = null;           // casilla elegida con «Añadir aquí…»
-let clip = null;            // ficha copiada
+let clip = null;            // fichas copiadas (como un conjunto)
+let multi = new Set();      // selección de varias fichas a la vez
 let lastPt = null;          // último punto del tablero bajo el puntero (para pegar)
 let view = { x: null, y: null };  // posición del tablero dentro del marco (px); null = centrado
 let spaceDown = false;      // barra espaciadora pulsada: arrastrar desplaza el mapa
@@ -160,7 +163,8 @@ function boardThumb(b) {
   });
 }
 const layoutThumb = id => boardThumb(applyLayout(newBoard(''), id));
-const tokenFace = t => t.piece ? pieceURL(t.piece, t.color) : t.portrait ? portraitURL(t.portrait) : '';
+const assetSrc = id => (state.assets || []).find(x => x.id === id)?.src || '';
+const tokenFace = t => t.img ? assetSrc(t.img) : t.piece ? pieceURL(t.piece, t.color) : t.portrait ? portraitURL(t.portrait) : '';
 const isDown = c => c.heridas >= c.heridasMax;
 const skinById = id => SKINS.find(s => s.id === id) || SKINS[0];
 
@@ -185,6 +189,17 @@ function choiceBox(text, options) {
   dlg.returnValue = '';
   dlg.showModal();
   return new Promise(res => dlg.addEventListener('close', () => res(dlg.returnValue), { once: true }));
+}
+/* Pide un texto (el nombre de un conjunto…); devuelve '' si se cancela. */
+function promptBox(text, value = '', ok = 'Guardar') {
+  const dlg = $('#choice-dialog');
+  $('#choice-text').innerHTML = `${esc(text)}<input id="choice-input" value="${esc(value)}" style="display:block;width:100%;margin-top:.6em">`;
+  $('#choice-btns').innerHTML = `<button class="btn" value="ok">${esc(ok)}</button><button class="btn ghost" value="">Cancelar</button>`;
+  dlg.returnValue = '';
+  dlg.showModal();
+  const inp = $('#choice-input');
+  inp.select();
+  return new Promise(res => dlg.addEventListener('close', () => res(dlg.returnValue === 'ok' ? inp.value.trim() : ''), { once: true }));
 }
 const confirmBox = text => choiceBox(text, [['yes', 'Confirmar', 'danger']]).then(v => v === 'yes');
 
@@ -1015,7 +1030,11 @@ function renderMesa(opts = {}) {
   const bg = boardBG(b);
   // Se conserva el desplazamiento del mapa ampliado entre renders
   const mul = state.ui.zoomMul || 1;
-  const placingEl = placing && ELEMENTS.find(e => e.id === placing);
+  const placingEl = findEl(placing);
+  if (multi.size) {
+    multi = new Set([...multi].filter(id => b.tokens.some(t => t.id === id)));
+    if (multi.size === 1) { selectedToken = [...multi][0]; multi.clear(); }
+  }
 
   $('#tab-mesa').innerHTML = `
     <div class="party-bar">
@@ -1037,6 +1056,7 @@ function renderMesa(opts = {}) {
         <div class="map-bar">
           <div class="map-tools" role="toolbar" aria-label="Herramientas del mapa">
             <button class="icon-btn ${tool === 'build' ? 'active' : ''}" data-tool="build" title="Construir: salas, paredes, pincel de suelo, relleno y goma (B)" aria-pressed="${tool === 'build'}">🔨</button>
+            <button class="icon-btn ${tool === 'area' ? 'active' : ''}" data-tool="area" title="Seleccionar varias: arrastra un marco o toca piezas (con ratón, también Mayús + arrastrar)" aria-pressed="${tool === 'area'}">⬚</button>
             <button class="icon-btn ${tool === 'measure' ? 'active' : ''}" data-tool="measure" title="Medir distancias (M)" aria-pressed="${tool === 'measure'}">📏</button>
             <button class="icon-btn ${state.ui.snap !== false ? 'active' : ''}" data-snap title="Ajustar a la rejilla: ${state.ui.snap !== false ? 'sí' : 'no (posición libre)'}" aria-pressed="${state.ui.snap !== false}">🧲</button>
             <button class="icon-btn" data-undo title="Deshacer (Ctrl+Z)" ${undoStack.length ? '' : 'disabled'}>↶</button>
@@ -1051,7 +1071,7 @@ function renderMesa(opts = {}) {
             <button class="icon-btn" data-zoom="in" title="Acercar (+)" ${mul >= ZOOM_MAX ? 'disabled' : ''}>+</button>
           </div>
         </div>
-        <div class="board-wrap ${mul > 1 ? 'zoomed' : ''} ${tool === 'measure' ? 'measuring' : ''} ${tool === 'build' ? 'building' : ''} ${placingEl ? 'placing' : ''}" id="board-wrap">
+        <div class="board-wrap ${mul > 1 ? 'zoomed' : ''} ${tool === 'measure' ? 'measuring' : ''} ${tool === 'build' ? 'building' : ''} ${tool === 'area' ? 'selecting' : ''} ${placingEl ? 'placing' : ''}" id="board-wrap">
           <div class="board ${state.ui.names ? 'names' : ''} ${bg ? '' : 'neutral'} ${!bg && ['pizarra', 'noche'].includes(b.tint) ? 'dark' : ''}" id="board" style="width:${b.cols * cell}px;height:${b.rows * cell}px;${bg ? `background-image:url('${bg}');` : `background-color:${tintColor(b.tint)};`}">
             <div class="paint-layer" id="paint-layer" style="--cell:${cell}px">${paintHTML(b, cell)}</div>
             ${b.showGrid ? `<div class="grid" style="background-size:${cell}px ${cell}px"></div>` : ''}
@@ -1120,15 +1140,21 @@ function coordsHTML(b, cell) {
    Mientras el menú del botón derecho está abierto no se repite aquí. */
 function mapSelHTML(b) {
   if (tool === 'build') return buildBarHTML();
-  const el = placing && ELEMENTS.find(e => e.id === placing);
+  const el = findEl(placing);
   if (el) return `<div class="place-bar">
     <img class="${el.piece ? 'piece-ico' : 'face'}" src="${elementIcon(el, libSide())}" alt="">
-    <span class="grow"><b>Colocando: ${esc(el.name)}</b><small>${el.tile ? 'Pulsa en el tablero, o arrastra para dibujar la zona o el tramo' : 'Pulsa en el tablero para poner uno; puedes poner varios'}</small></span>
+    <span class="grow"><b>Colocando: ${esc(el.name)}</b><small>${el.tile ? 'Pulsa en el tablero, o arrastra para dibujar la zona o el tramo' : el.set ? 'Pulsa en el tablero para poner el conjunto' : 'Pulsa en el tablero para poner uno; puedes poner varios'}</small></span>
     <button class="btn ghost tiny" data-place-center>Al centro</button>
     <button class="btn tiny" data-place-done>Hecho</button>
   </div>`;
+  if (multi.size && !ctxFor) return multiBarHTML(b);
   if (selectedToken && !(ctxFor && ctxFor.id === selectedToken)) return selBarHTML(b);
-  return `<span class="map-hint">${tool === 'measure' ? 'Regla: arrastra sobre el mapa para medir · Esc para salir' : 'Toca una pieza para seleccionarla · botón derecho o mantener pulsado: opciones'}</span>`;
+  if (tool === 'measure') return '<span class="map-hint">Regla: arrastra sobre el mapa para medir · Esc para salir</span>';
+  if (tool === 'area') return '<span class="map-hint">Arrastra un marco para elegir varias piezas · toca una para añadirla o quitarla</span>';
+  // Sin nada seleccionado: los últimos elementos usados, a un toque (teclas 1–9)
+  const rec = (state.ui.recent || []).map(findEl).filter(Boolean);
+  if (rec.length) return `<div class="quick-bar"><span class="muted">Recientes</span>${rec.map((e, i) => `<button class="quick-item" data-el="${esc(e.id)}" title="${esc(e.name)} (${i + 1})"><img src="${elementIcon(e, libSide())}" alt=""></button>`).join('')}</div>`;
+  return '<span class="map-hint">Toca una pieza para seleccionarla · botón derecho o mantener pulsado: opciones</span>';
 }
 const renderMapSel = () => { const m = $('#map-sel'); if (m) m.innerHTML = mapSelHTML(activeBoard()); };
 
@@ -1148,8 +1174,31 @@ function selBarHTML(b) {
   </div>`;
 }
 
+/* Varias piezas seleccionadas: acciones de grupo. */
+function multiBarHTML(b) {
+  const toks = selTokens(b);
+  return `<div class="sel-bar multi">
+    <span class="grow"><b>${toks.length} elementos</b><small>Arrastra uno para mover todos</small></span>
+    <button class="icon-btn" data-multi="rot" title="Girar el grupo 90° (E)">↻</button>
+    <button class="icon-btn" data-multi="dup" title="Duplicar (Ctrl+D)">⧉</button>
+    <button class="icon-btn" data-multi="save" title="Guardar como conjunto en la biblioteca">⭐</button>
+    <button class="icon-btn" data-multi="lock" title="Bloquear o desbloquear">${toks.every(t => t.lock) ? '🔓' : '🔒'}</button>
+    <button class="icon-btn" data-multi="del" title="Quitar (Supr)">🗑</button>
+    <button class="icon-btn" data-multi="clear" title="Deseleccionar (Esc)">×</button>
+  </div>`;
+}
+
+/* Variantes de color: un filtro sobre el dibujo (madera clara u oscura, metal, piedra…). */
+const TONES = {
+  '': ['Original', ''], claro: ['Claro', 'brightness(1.3) saturate(.8)'], oscuro: ['Oscuro', 'brightness(.62)'],
+  calido: ['Cálido', 'sepia(.55) saturate(1.5)'], rojo: ['Rojizo', 'sepia(.6) hue-rotate(-35deg) saturate(2)'],
+  verde: ['Verdoso', 'sepia(.6) hue-rotate(50deg) saturate(1.6)'], azul: ['Azulado', 'sepia(.6) hue-rotate(170deg) saturate(1.6)'],
+  gris: ['Gris', 'grayscale(1)'], piedra: ['Piedra', 'grayscale(1) brightness(.8) contrast(1.2)'], dorado: ['Dorado', 'sepia(1) saturate(2.5) brightness(1.1)'],
+};
+const toneCSS = t => (t.tone && TONES[t.tone] ? `;filter:${TONES[t.tone][1]}${t.piece || t.img ? ' drop-shadow(0 3px 4px rgba(0,0,0,.6))' : ''}` : '');
+
 function tokenHTML(t, cell) {
-  const sel = t.id === selectedToken;
+  const sel = isSel(t.id);
   const op = t.op != null && t.op < 1 ? `;opacity:${t.op}` : '';
   const flags = `${sel ? 'selected' : ''} ${t.lock ? 'locked' : ''} ${layerOf(t) === 'top' ? 'top' : ''}`;
   const elev = t.elev ? `<span class="tk-elev" title="Altura">▲${fmtM(t.elev)}</span>` : '';
@@ -1157,8 +1206,8 @@ function tokenHTML(t, cell) {
     // Suelo o camino: rectángulo estirable; su nombre lleva las medidas reales
     const sc = activeBoard().scale || DEFAULT_SCALE;
     return `<div class="token tile tile-${t.tile} ${tH(t) > tW(t) ? 'v' : 'h'} ${flags}" data-token="${t.id}" title="${esc(t.label)}"
-      style="left:${t.x * cell}px;top:${t.y * cell}px;width:${tW(t) * cell}px;height:${tH(t) * cell}px;--cell:${cell}px${t.rot ? `;transform:rotate(${t.rot}deg)` : ''}${op}">
-      <span class="tk-name">${esc(t.label)} · ${fmtM(tW(t) * sc)} × ${fmtM(tH(t) * sc)}</span>${elev}${sel && !t.lock ? '<span class="tk-resize" title="Arrastra para estirar"></span>' : ''}</div>`;
+      style="left:${t.x * cell}px;top:${t.y * cell}px;width:${tW(t) * cell}px;height:${tH(t) * cell}px;--cell:${cell}px${t.rot ? `;transform:rotate(${t.rot}deg)` : ''}${op}${toneCSS(t)}">
+      <span class="tk-name">${esc(t.label)} · ${fmtM(tW(t) * sc)} × ${fmtM(tH(t) * sc)}</span>${elev}${t.id === selectedToken && !t.lock ? '<span class="tk-resize" title="Arrastra para estirar"></span>' : ''}</div>`;
   }
   if (t.note) {
     const fs = Math.max(8, cell * 0.36 * (t.scale || 1));
@@ -1174,13 +1223,14 @@ function tokenHTML(t, cell) {
   const s = t.size || 1;
   const size = (cell * s - 8) * (t.scale || 1);
   const left = (t.x + s / 2) * cell - size / 2, top = (t.y + s / 2) * cell - size / 2;
-  const cls = ['token', t.piece ? 'piece' : '', t.kind === 'npc' ? 'npc' : '', t.kind === 'marker' ? 'marker' : '', flags, c && isDown(c) ? 'down' : ''].join(' ');
+  const cls = ['token', t.piece || t.img || t.emoji ? 'piece' : '', t.emoji ? 'emoji' : '', t.emoji && t.label === t.emoji ? 'unnamed' : '', t.kind === 'npc' ? 'npc' : '', t.kind === 'marker' ? 'marker' : '', flags, c && isDown(c) ? 'down' : ''].join(' ');
   return `<div class="${cls}" data-token="${t.id}" title="${esc(name)}" style="--c:${esc(color)};left:${left}px;top:${top}px;width:${size}px;height:${size}px;font-size:${Math.max(10, size * 0.36)}px">
-    ${face ? `<img src="${face}" alt="" style="${t.rot ? `transform:rotate(${t.rot}deg)` : ''}${op}">` : `<span style="${op.slice(1)}">${esc(initials(name))}</span>`}
+    ${t.emoji ? `<span class="emo" style="${t.rot ? `transform:rotate(${t.rot}deg)` : ''}${op}${toneCSS(t)}">${esc(t.emoji)}</span>`
+      : face ? `<img src="${face}" alt="" style="${t.rot ? `transform:rotate(${t.rot}deg)` : ''}${op}${toneCSS(t)}">` : `<span style="${op.slice(1)}">${esc(initials(name))}</span>`}
     <span class="tk-name">${esc(name)}</span>${elev}
     ${c ? `<span class="tk-hp"><i style="width:${(c.heridas / c.heridasMax) * 100}%"></i></span>` : ''}
     ${c && c.estados.length ? `<span class="tk-st" title="${esc(c.estados.map(estadoName).join(', '))}">${c.estados.length}</span>` : ''}
-    ${sel && !t.lock && !c && size >= 40 ? '<span class="tk-resize" title="Arrastra para cambiar la escala"></span>' : ''}
+    ${t.id === selectedToken && !t.lock && !c && size >= 40 ? '<span class="tk-resize" title="Arrastra para cambiar la escala"></span>' : ''}
   </div>`;
 }
 
@@ -1240,6 +1290,9 @@ const libGenre = () => (GENRES.some(([g]) => g === state.ui.libGenre) || state.u
 const _elementFaces = new Map();
 /* Icono fijo para cada elemento de la biblioteca (los rostros se generan una vez). */
 function elementIcon(e, side) {
+  if (e.emoji) return svgURL(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="80" font-size="76" text-anchor="middle">${esc(e.emoji)}</text></svg>`);
+  if (e.set) return setThumb(e.set);
+  if (e.asset) return e.asset.src;
   if (e.note) return svgURL('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="6" y="26" width="88" height="48" rx="8" fill="#f2ead3" stroke="#5a4a2c" stroke-width="3"/><text x="50" y="61" font-family="serif" font-size="30" font-weight="700" fill="#3a2e1c" text-anchor="middle">Aa</text></svg>');
   if (e.tile) return thumbURL({ cols: 3, rows: 2, tint: 'gris', tiles: [[e.tile, 0, 0, 3, 2]] });
   if (e.piece) return pieceURL(e.piece, elementHasSide(e) ? SIDES[side][1] : '#8d8a80');
@@ -1254,6 +1307,8 @@ function elementToken(e, side) {
     kind: !withSide || side === 'n' ? 'marker' : side === 'a' ? 'ally' : 'npc',
     color: withSide ? SIDES[side][1] : '#8d8a80',
   };
+  if (e.emoji) return { ...tok, kind: 'marker', label: e.emoji, emoji: e.emoji, size: 1 };
+  if (e.asset) return { ...tok, kind: 'marker', label: e.name, img: e.asset.id, size: e.asset.size || 1 };
   // Etiqueta de texto libre, por encima de todo
   if (e.note) return { ...tok, label: 'Texto', note: true, size: 1, color: '#f2ead3', layer: 'top' };
   // Suelos y caminos: rectángulo estirable que va por debajo de las fichas
@@ -1274,12 +1329,40 @@ function freeCellCenter(b, s = 1) {
   return freeCell(b, null, s);
 }
 
+const EMOJIS = [...'🐉🐺🐍🕷️🦇🐀🐗🐴🦅🐙🦈👻💀🧟🧛🧙🧝🤖👽👾🕯️🔥💧❄️⚡☠️💣🧨🗝️🔑💎💰👑🗡️⚔️🏹🛡️🪓🔫🧪📜📖🗺️🧭⚓🚪🪜🪤⛓️🪦⚰️🏺🍄🌲🌵🪨🌋⛺🏰🛸🚀🚗🚓🚑🛶📦🎁🧰💻📡🎯⭐❗❓✖️✔️➡️⬆️🔴🟢🔵🟡']
+  .reduce((a, ch) => (/\uFE0F/.test(ch) && a.length ? (a[a.length - 1] += ch) : a.push(ch), a), []);
+
+/* Elemento de la biblioteca por su id: los normales, y también emoji, conjuntos e imágenes propias. */
+function findEl(id) {
+  if (!id) return null;
+  if (id.startsWith('emoji:')) return { id, emoji: id.slice(6), name: id.slice(6), g: '*' };
+  if (id.startsWith('set:')) { const set = allSets().find(x => x.id === id.slice(4)); return set && { id, set, name: set.name, g: set.g || '*' }; }
+  if (id.startsWith('img:')) { const asset = (state.assets || []).find(x => x.id === id.slice(4)); return asset && { id, asset, name: asset.name, g: '*' }; }
+  return ELEMENTS.find(e => e.id === id) || null;
+}
+function pushRecent(id) {
+  state.ui.recent = [id, ...(state.ui.recent || []).filter(x => x !== id)].slice(0, 9);
+}
+
+function libItemHTML(e, side, extra = '') {
+  const fav = (state.ui.favs || []).includes(e.id);
+  return `<span class="lib-cell"><button class="lib-item ${placing === e.id ? 'on' : ''}" data-el="${esc(e.id)}" title="Colocar ${esc(e.name)}${(e.size || 1) > 1 ? ` (${e.size}×${e.size})` : ''}">
+    <img class="${e.piece ? 'piece-ico' : 'face'}" src="${elementIcon(e, side)}" alt=""><span>${esc(e.name)}</span></button>
+    <button class="lib-fav ${fav ? 'on' : ''}" data-fav="${esc(e.id)}" title="${fav ? 'Quitar de favoritos' : 'Añadir a favoritos'}" aria-pressed="${fav}">★</button>${extra}</span>`;
+}
+const libSection = (title, list, side, extra) => (list.length ? `<section class="lib-cat" aria-label="${esc(title)}">
+  <div class="sec-title">${title} <small>${list.length}</small></div>
+  <div class="lib-grid">${list.map(e => libItemHTML(e, side, extra ? extra(e) : '')).join('')}</div></section>` : '');
+
 function drawerAnadir() {
   const g = libGenre(), side = SIDES[state.ui.side] ? state.ui.side : 'b';
   const q = libQuery.trim().toLowerCase();
   // Al buscar se mira en todos los géneros, para no perder nada por el filtro
   const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const items = q ? ELEMENTS.filter(e => norm(e.name).includes(norm(q))) : ELEMENTS.filter(e => elementInGenre(e, g));
+  const match = e => (q ? norm(e.name).includes(norm(q)) : elementInGenre(e, g));
+  const items = ELEMENTS.filter(match);
+  const sets = allSets().filter(st => !st.builtin || match(st)).filter(st => !q || norm(st.name).includes(norm(q))).map(st => findEl('set:' + st.id));
+  const imgs = (state.assets || []).filter(a => !q || norm(a.name).includes(norm(q))).map(a => findEl('img:' + a.id));
   return `<div class="card stack lib">
     <div class="lib-genres" role="group" aria-label="Género">
       <button class="chip ${g === '' ? 'on good' : ''}" data-lib-genre="" aria-pressed="${g === ''}">Todos</button>
@@ -1292,14 +1375,22 @@ function drawerAnadir() {
       <span class="muted">Bando:</span>
       ${Object.entries(SIDES).map(([k, [name, c]]) => `<button class="chip ${side === k ? 'on good' : ''}" data-lib-side="${k}" aria-pressed="${side === k}"><span class="dot" style="background:${c}"></span>${name}</button>`).join('')}
     </div>
-    ${ELEMENT_CATS.map(([cat, catName]) => {
-      const list = items.filter(e => e.cat === cat);
-      return list.length ? `<section class="lib-cat" aria-label="${catName}">
-        <div class="sec-title">${catName} <small>${list.length}</small></div>
-        <div class="lib-grid">${list.map(e => `<button class="lib-item ${placing === e.id ? 'on' : ''}" data-el="${e.id}" title="Colocar ${esc(e.name)}${(e.size || 1) > 1 ? ` (${e.size}×${e.size})` : ''}">
-          <img class="${e.piece ? 'piece-ico' : 'face'}" src="${elementIcon(e, side)}" alt=""><span>${esc(e.name)}</span></button>`).join('')}</div>
-      </section>` : '';
-    }).join('') || '<p class="muted">Nada coincide con la búsqueda.</p>'}
+    ${q ? '' : libSection('⭐ Favoritos', (state.ui.favs || []).map(findEl).filter(Boolean), side)}
+    ${q ? '' : libSection('🕘 Recientes', (state.ui.recent || []).map(findEl).filter(Boolean), side)}
+    ${libSection('🧩 Conjuntos', sets, side, e => (e.set.builtin ? '' : `<button class="lib-del" data-set-del="${e.set.id}" title="Borrar este conjunto">×</button>`))}
+    <section class="lib-cat" aria-label="Mis imágenes">
+      <div class="sec-title">🖼 Mis imágenes <small>${imgs.length}</small></div>
+      ${imgs.length ? `<div class="lib-grid">${imgs.map(e => libItemHTML(e, side, `<button class="lib-del" data-asset-del="${e.asset.id}" title="Borrar esta imagen">×</button>`)).join('')}</div>` : ''}
+      <label class="btn ghost tiny">📷 Subir imágenes (PNG, JPG, SVG)<input type="file" id="asset-up" accept="image/*" multiple hidden></label>
+      <small class="muted">También puedes arrastrar una imagen desde tu ordenador al mapa.</small>
+    </section>
+    ${ELEMENT_CATS.map(([cat, catName]) => libSection(catName, items.filter(e => e.cat === cat), side)).join('')}
+    ${!q || items.length + sets.length + imgs.length ? '' : '<p class="muted">Nada coincide con la búsqueda.</p>'}
+    <section class="lib-cat" aria-label="Emoji">
+      <div class="sec-title">😀 Emoji y símbolos</div>
+      <div class="row"><input id="emoji-in" class="grow" placeholder="Escribe o pega un emoji: 🐉" aria-label="Emoji"><button class="btn tiny" id="emoji-add">Colocar</button></div>
+      <div class="emoji-grid">${EMOJIS.map(ch => `<button class="emo-btn ${placing === 'emoji:' + ch ? 'on' : ''}" data-el="emoji:${ch}">${ch}</button>`).join('')}</div>
+    </section>
   </div>
   <details class="card stack">
     <summary><b>✏️ Ficha personalizada</b></summary>
@@ -1479,6 +1570,7 @@ function addElement(b, el, x, y, w, h) {
 }
 
 function addElementCentered(b, el) {
+  if (el.set) { placeSet(b, el.set, Math.floor((b.cols - el.set.w) / 2), Math.floor((b.rows - el.set.h) / 2)); return null; }
   const tok = elementToken(el, libSide());
   if (tok.tile) return addElement(b, el, Math.floor((b.cols - tok.w) / 2), Math.floor((b.rows - tok.h) / 2));
   const c = freeCellCenter(b, tok.size);
@@ -1487,8 +1579,9 @@ function addElementCentered(b, el) {
 
 /* Colocación con clic: un clic pone una pieza; en suelos y muros, arrastrar dibuja el rectángulo. */
 function placeAt(b, a, e2) {
-  const el = ELEMENTS.find(x => x.id === placing);
+  const el = findEl(placing);
   if (!el || !inBoard(b, a)) return;
+  if (el.set) { placeSet(b, el.set, snapV(a.x - el.set.w / 2), snapV(a.y - el.set.h / 2)); return; }
   let tok;
   if (el.tile && e2) {
     const x0 = Math.floor(Math.min(a.x, e2.x)), y0 = Math.floor(Math.min(a.y, e2.y));
@@ -1499,12 +1592,12 @@ function placeAt(b, a, e2) {
     const s = el.note ? 1 : el.size || 1;
     tok = addElement(b, el, snapV(a.x - s / 2), snapV(a.y - s / 2));
   }
-  selectedToken = tok.id;
+  selectIds([tok.id]);
 }
 
 /* Vista previa semitransparente de lo que se va a colocar. */
 function showGhost(p, a) {
-  const g = $('#place-ghost'), el = ELEMENTS.find(x => x.id === placing), b = activeBoard(), cell = cellSize();
+  const g = $('#place-ghost'), el = findEl(placing), b = activeBoard(), cell = cellSize();
   if (!g || !el) return;
   if (!inBoard(b, p)) { g.style.display = 'none'; return; }
   let x, y, w, h;
@@ -1516,6 +1609,10 @@ function showGhost(p, a) {
     const sc = b.scale || DEFAULT_SCALE;
     g.className = `place-ghost token tile tile-${el.tile} ${h > w ? 'v' : 'h'}`;
     g.innerHTML = `<span class="tk-name">${fmtM(w * sc)} × ${fmtM(h * sc)}</span>`;
+  } else if (el.set) {
+    w = el.set.w; h = el.set.h; x = snapV(p.x - w / 2); y = snapV(p.y - h / 2);
+    g.className = 'place-ghost';
+    g.innerHTML = `<img src="${setThumb(el.set)}" alt="" style="object-fit:fill;transform:scale(${Math.max(w, h) / w},${Math.max(w, h) / h})">`;
   } else {
     const s = el.note ? 1 : el.size || 1;
     x = snapV(p.x - s / 2); y = snapV(p.y - s / 2); w = h = s;
@@ -1570,6 +1667,8 @@ function onBoardPointerDown(e) {
   }
   const tokEl = e.target.closest('.token');
   const t = tokEl && b.tokens.find(x => x.id === tokEl.dataset.token);
+  // Selección de varias: marco al arrastrar, o tocar para añadir/quitar (herramienta ⬚ o Mayús)
+  if (tool === 'area' || (e.shiftKey && e.pointerType === 'mouse')) { drag = { ...base, mode: 'marquee', a: p, add: e.shiftKey || tool === 'area', tokId: t ? t.id : null }; return; }
   // Mantener pulsado (táctil) abre el mismo menú que el botón derecho
   if (e.pointerType !== 'mouse') longPress = setTimeout(() => {
     if (!drag || drag.moved) return;
@@ -1580,7 +1679,14 @@ function onBoardPointerDown(e) {
   // Se arrastra directamente lo que no es suelo; los suelos y, con zoom, cualquier pieza
   // hay que seleccionarlos antes (un toque); si no, arrastrar desplaza el mapa
   const zoomed = (state.ui.zoomMul || 1) > 1;
-  if (!t || t.lock || (selectedToken !== t.id && (isFloor(t) || zoomed))) { drag = pan({ tokId: t ? t.id : null }); return; }
+  if (!t || t.lock || (!isSel(t.id) && (isFloor(t) || zoomed))) { drag = pan({ tokId: t ? t.id : null }); return; }
+  if (multi.has(t.id)) {
+    drag = { ...base, mode: 'move-multi', id: t.id, els: selTokens(b).filter(x => !x.lock).map(x => {
+      const el = $(`#board [data-token="${x.id}"]`);
+      return { id: x.id, el, ox: el ? el.offsetLeft : 0, oy: el ? el.offsetTop : 0 };
+    }) };
+    return;
+  }
   drag = { ...base, mode: e.target.closest('.tk-resize') ? 'resize' : 'move', el: tokEl, id: t.id,
     ox: tokEl.offsetLeft, oy: tokEl.offsetTop, ow: tokEl.offsetWidth, oh: tokEl.offsetHeight, x0: t.x, y0: t.y };
 }
@@ -1616,6 +1722,11 @@ function onBoardPointerMove(e) {
   }
   if (drag.mode === 'measure') { measure.b = measurePoint(b, boardPoint(e)); drawMeasure(); return; }
   if (drag.mode === 'place') { showGhost(boardPoint(e), drag.a); return; }
+  if (drag.mode === 'marquee') { showMarquee(drag.a, boardPoint(e)); return; }
+  if (drag.mode === 'move-multi') {
+    drag.els.forEach(o => { if (o.el) { o.el.classList.add('dragging'); o.el.style.left = o.ox + dx + 'px'; o.el.style.top = o.oy + dy + 'px'; } });
+    return;
+  }
   if (drag.mode === 'build') {
     if (['paint', 'erase'].includes(buildTool())) buildStroke(b, boardPoint(e));
     else showBuildGhost(boardPoint(e), drag.a);
@@ -1661,8 +1772,15 @@ function onBoardPointerUp(e) {
     // Toque sin arrastrar: selecciona la pieza (o deselecciona en el fondo)
     const t = d.tokId && b.tokens.find(x => x.id === d.tokId);
     if (t) return selectTokenTap(t);
-    if (!selectedToken) return;
-    selectedToken = null;
+    if (!selectedToken && !multi.size) return;
+    clearSel();
+    return renderMesa();
+  }
+  if (d.mode === 'marquee') { endMarquee(b, d, boardPoint(e)); return renderMesa(); }
+  if (d.mode === 'move-multi') {
+    if (!d.moved) { selectIds([d.id]); return renderMesa(); }
+    moveGroup(b, b.tokens.filter(t => d.els.some(o => o.id === t.id)), snapV((e.clientX - d.sx) / cell), snapV((e.clientY - d.sy) / cell));
+    save();
     return renderMesa();
   }
   if (d.mode === 'measure') return;
@@ -1689,6 +1807,7 @@ function onBoardPointerUp(e) {
 
 function selectTokenTap(t) {
   selectedToken = selectedToken === t.id ? null : t.id;
+  multi.clear();
   if (selectedToken) {
     if (!['anadir', 'escenario'].includes(state.ui.drawer)) state.ui.drawer = 'fichas';
     if (t.charId) { state.roller.charId = t.charId; state.roller.aspect = ''; state.roller.estados = []; renderRoller(); }
@@ -1741,7 +1860,8 @@ function setTool(t) {
   measure = null;
   placing = null;
   if (tool === 'measure') toast('Regla: arrastra sobre el mapa para medir. Sobre una ficha mide desde su centro y cuenta su altura.');
-  if (tool === 'build') { selectedToken = null; toast(BUILD_HINTS[buildTool()]); }
+  if (tool === 'build') { clearSel(); toast(BUILD_HINTS[buildTool()]); }
+  if (tool === 'area') toast('Selección: arrastra un marco para elegir varias piezas, o tócalas una a una. Luego arrastra una para mover todas.');
   renderMesa();
 }
 const toggleMeasure = () => setTool('measure');
@@ -1754,14 +1874,7 @@ function duplicateToken(b, t) {
   return copy;
 }
 
-function pasteAt(b, p) {
-  const copy = { ...clip, id: uid(), z: topZ(b, layerOf(clip)) };
-  copy.x = snapV(p.x - tW(copy) / 2);
-  copy.y = snapV(p.y - tH(copy) / 2);
-  clampToBoard(b, copy);
-  b.tokens.push(copy);
-  selectedToken = copy.id;
-}
+const pasteAt = (b, p) => placeSet(b, clip, snapV(p.x - clip.w / 2), snapV(p.y - clip.h / 2));
 
 /* Cambia el orden dentro de la capa: al fondo, bajar, subir o al frente. */
 function restack(b, t, op) {
@@ -1778,6 +1891,153 @@ function openDrawer(k) {
   if (isCompact()) return setSheet(true, k);
   state.ui.drawer = k;
   commit();
+}
+
+/* ---------- Selección múltiple y conjuntos ---------- */
+const isSel = id => id === selectedToken || multi.has(id);
+const selTokens = b => stackOrder(b).filter(t => isSel(t.id));
+function selectIds(ids) {
+  multi = new Set(ids.length > 1 ? ids : []);
+  selectedToken = ids.length === 1 ? ids[0] : null;
+}
+const clearSel = () => { selectedToken = null; multi.clear(); };
+
+/* Marco de selección: rectángulo libre (no se ajusta a la rejilla). */
+function showMarquee(a, p) {
+  const g = $('#place-ghost'), cell = cellSize();
+  if (!g) return;
+  g.className = 'place-ghost marquee';
+  g.innerHTML = '';
+  Object.assign(g.style, { display: '', boxShadow: '', left: Math.min(a.x, p.x) * cell + 'px', top: Math.min(a.y, p.y) * cell + 'px', width: Math.abs(p.x - a.x) * cell + 'px', height: Math.abs(p.y - a.y) * cell + 'px' });
+}
+function endMarquee(b, d, p) {
+  const cur = multi.size ? [...multi] : selectedToken ? [selectedToken] : [];
+  if (!d.moved) {
+    if (!d.tokId) return clearSel();
+    return selectIds(cur.includes(d.tokId) ? cur.filter(id => id !== d.tokId) : [...cur, d.tokId]);
+  }
+  const [x0, x1] = [Math.min(d.a.x, p.x), Math.max(d.a.x, p.x)], [y0, y1] = [Math.min(d.a.y, p.y), Math.max(d.a.y, p.y)];
+  const hits = b.tokens.filter(t => !t.lock && t.x + tW(t) / 2 >= x0 && t.x + tW(t) / 2 <= x1 && t.y + tH(t) / 2 >= y0 && t.y + tH(t) / 2 <= y1).map(t => t.id);
+  selectIds(d.add ? [...new Set([...cur, ...hits])] : hits);
+  if (!hits.length) toast('El marco no contiene ninguna pieza (cuenta el centro de cada una).');
+}
+
+/* Mueve un grupo sin que se salga del tablero. */
+function moveGroup(b, toks, dx, dy) {
+  toks = toks.filter(t => !t.lock);
+  if (!toks.length) return;
+  dx = clamp(dx, -Math.min(...toks.map(t => t.x)), b.cols - Math.max(...toks.map(t => t.x + tW(t))));
+  dy = clamp(dy, -Math.min(...toks.map(t => t.y)), b.rows - Math.max(...toks.map(t => t.y + tH(t))));
+  toks.forEach(t => { t.x += dx; t.y += dy; });
+}
+
+/* Gira el grupo 90° alrededor de su centro. */
+function rotateGroup(b, toks, deg) {
+  toks = toks.filter(t => !t.lock);
+  if (!toks.length) return;
+  const cx = (Math.min(...toks.map(t => t.x)) + Math.max(...toks.map(t => t.x + tW(t)))) / 2;
+  const cy = (Math.min(...toks.map(t => t.y)) + Math.max(...toks.map(t => t.y + tH(t)))) / 2;
+  toks.forEach(t => {
+    const mx = t.x + tW(t) / 2 - cx, my = t.y + tH(t) / 2 - cy;
+    const [nx, ny] = deg > 0 ? [cx - my, cy + mx] : [cx + my, cy - mx];
+    if (t.tile) [t.w, t.h] = [tH(t), tW(t)];
+    else t.rot = ((t.rot || 0) + deg + 360) % 360;
+    t.x = snapV(nx - tW(t) / 2);
+    t.y = snapV(ny - tH(t) / 2);
+    clampToBoard(b, t);
+  });
+}
+
+/* Convierte fichas en un conjunto con posiciones relativas (los personajes no se copian). */
+function makeSet(tokens, name = '') {
+  const list = tokens.filter(t => !t.charId);
+  if (!list.length) return null;
+  const x0 = Math.min(...list.map(t => t.x)), y0 = Math.min(...list.map(t => t.y));
+  const items = list.map(t => {
+    const c = { ...t, x: t.x - x0, y: t.y - y0 };
+    delete c.id; delete c.lock; delete c.grp;
+    return c;
+  });
+  return {
+    name: name || (list.length === 1 ? list[0].label : `${list.length} elementos`), items,
+    w: Math.max(1, Math.ceil(Math.max(...items.map(t => t.x + tW(t))))), h: Math.max(1, Math.ceil(Math.max(...items.map(t => t.y + tH(t))))),
+  };
+}
+
+/* Conjuntos de la biblioteca (predefinidos) y los guardados por el DJ. */
+const _builtinSets = new Map();
+function builtinSet(s) {
+  if (!_builtinSets.has(s.id)) {
+    const toks = s.items.map(([eid, x, y, w, h, rot]) => {
+      const e = ELEMENTS.find(el => el.id === eid);
+      if (!e) return null;
+      const t = elementToken(e, 'n');
+      if (e.tile) { t.w = w || e.w; t.h = h || e.h; }
+      if (rot) t.rot = rot;
+      return { ...t, x, y };
+    }).filter(Boolean);
+    _builtinSets.set(s.id, { ...makeSet(toks, s.name), id: s.id, g: s.g, builtin: true });
+  }
+  return _builtinSets.get(s.id);
+}
+const allSets = () => [...SETS.map(builtinSet), ...(state.sets || [])];
+
+/* Pone un conjunto con su esquina en (x, y); sus piezas quedan agrupadas y seleccionadas. */
+function placeSet(b, set, x, y) {
+  x = clamp(x, 0, Math.max(0, b.cols - set.w));
+  y = clamp(y, 0, Math.max(0, b.rows - set.h));
+  const grp = set.items.length > 1 ? uid() : null;
+  const ids = set.items.map(it => {
+    const t = { ...it, id: uid(), x: it.x + x, y: it.y + y, z: topZ(b, layerOf(it)) };
+    if (grp) t.grp = grp;
+    clampToBoard(b, t);
+    b.tokens.push(t);
+    return t.id;
+  });
+  selectIds(ids);
+  return ids;
+}
+
+/* Miniatura de un conjunto: suelos como color y piezas con su dibujo. */
+const _setThumbs = new Map();
+function setThumb(s) {
+  const key = s.builtin ? s.id : JSON.stringify(s.items);
+  if (_setThumbs.has(key)) return _setThumbs.get(key);
+  const n = Math.max(s.w, s.h, 1), ox = (n - s.w) / 2, oy = (n - s.h) / 2;
+  let g = '';
+  s.items.forEach(t => {
+    const x = t.x + ox, y = t.y + oy, sz = t.size || 1;
+    const rot = t.rot && !t.tile ? ` transform="rotate(${t.rot} ${x + sz / 2} ${y + sz / 2})"` : '';
+    if (t.tile) g += `<rect x="${x}" y="${y}" width="${tW(t)}" height="${tH(t)}" fill="${(TILE_STYLES[t.tile] || {}).color || '#888'}"/>`;
+    else if (t.emoji || t.note) g += `<text x="${x + sz / 2}" y="${y + sz * 0.8}" font-size="${sz * 0.8}" text-anchor="middle">${esc(t.emoji || 'Aa')}</text>`;
+    else if (tokenFace(t)) g += `<image href="${tokenFace(t)}" x="${x}" y="${y}" width="${sz}" height="${sz}"${rot}/>`;
+  });
+  const url = svgURL(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}">${g}</svg>`);
+  _setThumbs.set(key, url);
+  return url;
+}
+
+/* Acciones sobre lo seleccionado (una o varias piezas). */
+function multiAction(b, a) {
+  const toks = selTokens(b);
+  if (a === 'clear') return clearSel();
+  if (!toks.length) return;
+  const x0 = Math.min(...toks.map(t => t.x)), y0 = Math.min(...toks.map(t => t.y));
+  if (a === 'del') { b.tokens = b.tokens.filter(t => !isSel(t.id) || t.lock); clearSel(); }
+  else if (a === 'dup') { const set = makeSet(toks); if (set) placeSet(b, set, x0 + 1, y0 + 1); }
+  else if (a === 'rot' || a === 'rot-') rotateGroup(b, toks, a === 'rot' ? 90 : -90);
+  else if (a === 'lock') { const lock = toks.some(t => !t.lock); toks.forEach(t => (t.lock = lock || undefined)); }
+  else if (a === 'copy') { clip = makeSet(toks); if (clip) toast('Copiado. Ctrl+V, o botón derecho en una casilla → Pegar.'); }
+  else if (a === 'save') {
+    const set = makeSet(toks);
+    if (!set) return toast('Los personajes no se guardan en conjuntos.', true);
+    promptBox('Nombre del conjunto (aparecerá en ➕ Añadir → Conjuntos):', set.items.length > 1 ? '' : set.name).then(name => {
+      if (!name) return;
+      state.sets = [...(state.sets || []), { ...set, name, id: uid() }];
+      toast(`Conjunto «${name}» guardado en la biblioteca.`);
+      commit();
+    });
+  }
 }
 
 /* ---------- Construir: salas, paredes, pincel de suelo, relleno y goma ---------- */
@@ -2001,7 +2261,7 @@ const LAYERS = [['floor', 'Suelo'], ['obj', 'Objetos'], ['char', 'Personajes'], 
 
 function openCtx(cx, cy, id, p) {
   ctxFor = { id, p, cx, cy };
-  if (id) selectedToken = id;
+  if (id && !multi.has(id)) selectIds([id]);
   if (isCompact()) sheetOpen = false;
   renderChrome();
   renderMesa();
@@ -2031,7 +2291,7 @@ function renderCtx() {
     m.addEventListener('input', onCtxInput);
     m.addEventListener('change', onCtxChange);
   }
-  m.innerHTML = t ? ctxTokenHTML(t, b) : ctxCellHTML(b, ctxFor.p);
+  m.innerHTML = t && multi.has(t.id) ? ctxMultiHTML(b) : t ? ctxTokenHTML(t, b) : ctxCellHTML(b, ctxFor.p);
   m.hidden = false;
   // En el móvil es una hoja inferior; en pantallas grandes aparece junto al puntero
   if (matchMedia('(max-width: 700px)').matches) { m.style.left = m.style.top = ''; return; }
@@ -2053,14 +2313,32 @@ function ctxTokenHTML(t, b) {
       ${t.note ? '' : `<div class="ctx-line"><span>Casillas</span>${[1, 2, 3, 4].map(s => `<button class="chip ${(t.size || 1) === s ? 'on good' : ''}" data-ctx="size" data-v="${s}">${s}×${s}</button>`).join('')}</div>`}`}
     <div class="ctx-line"><span>Opacidad</span><input type="range" id="ctx-op" min="10" max="100" step="5" value="${pct(t.op ?? 1)}" aria-label="Opacidad"><output id="ctx-op-v">${pct(t.op ?? 1)} %</output></div>
     <div class="ctx-line"><span>Altura</span><button class="icon-btn" data-ctx="elev-" title="−0,5 m">−</button><input type="number" id="ctx-elev" step="0.5" value="${t.elev || 0}" aria-label="Altura en metros"><small>m</small><button class="icon-btn" data-ctx="elev+" title="+0,5 m">+</button></div>
+    ${t.note || (c && !t.piece) ? '' : `<div class="ctx-line"><span>Tono</span><select id="ctx-tone" aria-label="Variante de color">${Object.entries(TONES).map(([k, [n]]) => `<option value="${k}" ${k === (t.tone || '') ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`}
     <div class="ctx-line"><span>Capa</span><select id="ctx-layer" aria-label="Capa">${LAYERS.map(([k, n]) => `<option value="${k}" ${k === layerOf(t) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
     <div class="ctx-line"><span>Orden</span><button class="btn ghost tiny" data-ctx="back" title="Al fondo de la capa">⤓</button><button class="btn ghost tiny" data-ctx="down" title="Bajar ( [ )">↓ Bajar</button><button class="btn ghost tiny" data-ctx="up" title="Subir ( ] )">↑ Subir</button><button class="btn ghost tiny" data-ctx="front" title="Al frente de la capa">⤒</button></div>
     <div class="ctx-acts">
-      ${c ? '' : `<button class="btn ghost tiny" data-ctx="dup" title="Ctrl+D">⧉ Duplicar</button><button class="btn ghost tiny" data-ctx="copy" title="Ctrl+C">📋 Copiar</button>`}
+      ${c ? '' : `<button class="btn ghost tiny" data-ctx="dup" title="Ctrl+D">⧉ Duplicar</button><button class="btn ghost tiny" data-ctx="copy" title="Ctrl+C">📋 Copiar</button><button class="btn ghost tiny" data-ctx="m-save" title="Guardarlo en la biblioteca">⭐ Guardar</button>`}
+      ${t.grp ? `<button class="btn ghost tiny" data-ctx="grp" title="Selecciona todas las piezas de la sala o del conjunto">⬚ Todo el grupo</button>` : ''}
       <button class="btn ghost tiny" data-ctx="measure">📏 Medir desde aquí</button>
       <button class="btn ghost tiny" data-ctx="lock">${t.lock ? '🔓 Desbloquear' : '🔒 Bloquear'}</button>
       <button class="btn ghost tiny" data-ctx="edit">✏️ Detalles</button>
       <button class="btn ghost danger tiny" data-ctx="remove" title="Supr">🗑 Quitar</button>
+    </div>`;
+}
+
+function ctxMultiHTML(b) {
+  const toks = selTokens(b), op = Math.round(Math.min(...toks.map(t => t.op ?? 1)) * 100);
+  return `<div class="ctx-head"><div class="grow"><b>${toks.length} elementos</b><small>Lo que cambies aquí se aplica a todos</small></div><button class="icon-btn" data-ctx="close" title="Cerrar (Esc)">×</button></div>
+    <div class="ctx-line"><span>Girar</span><button class="btn ghost tiny" data-ctx="m-rot-">↺ 90°</button><button class="btn ghost tiny" data-ctx="m-rot">↻ 90°</button></div>
+    <div class="ctx-line"><span>Opacidad</span><input type="range" id="ctx-mop" min="10" max="100" step="5" value="${op}" aria-label="Opacidad"><output id="ctx-mop-v">${op} %</output></div>
+    <div class="ctx-line"><span>Tono</span><select id="ctx-mtone" aria-label="Variante de color"><option value="-">—</option>${Object.entries(TONES).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></div>
+    <div class="ctx-line"><span>Capa</span><select id="ctx-mlayer" aria-label="Capa"><option value="">—</option>${LAYERS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div>
+    <div class="ctx-acts">
+      <button class="btn ghost tiny" data-ctx="m-dup" title="Ctrl+D">⧉ Duplicar</button>
+      <button class="btn ghost tiny" data-ctx="m-copy" title="Ctrl+C">📋 Copiar</button>
+      <button class="btn ghost tiny" data-ctx="m-save">⭐ Guardar como conjunto</button>
+      <button class="btn ghost tiny" data-ctx="m-lock">${toks.every(t => t.lock) ? '🔓 Desbloquear' : '🔒 Bloquear'}</button>
+      <button class="btn ghost danger tiny" data-ctx="m-del" title="Supr">🗑 Quitar</button>
     </div>`;
 }
 
@@ -2069,7 +2347,7 @@ function ctxCellHTML(b, p) {
   return `<div class="ctx-head"><div class="grow"><b>Casilla ${cellName(x, y)}</b><small>a ${fmtM(x * sc)} de la izquierda y ${fmtM(y * sc)} de arriba</small></div><button class="icon-btn" data-ctx="close" title="Cerrar (Esc)">×</button></div>
     <div class="ctx-acts col">
       <button class="btn ghost tiny" data-ctx="add-here">➕ Añadir aquí…</button>
-      ${clip ? `<button class="btn ghost tiny" data-ctx="paste">📋 Pegar «${esc(clip.label || 'ficha')}» aquí</button>` : ''}
+      ${clip ? `<button class="btn ghost tiny" data-ctx="paste">📋 Pegar «${esc(clip.name)}» aquí</button>` : ''}
       <button class="btn ghost tiny" data-ctx="measure">📏 Medir desde aquí</button>
       ${(state.ui.zoomMul || 1) > 1 ? '<button class="btn ghost tiny" data-ctx="fit">⤢ Ver el mapa completo</button>' : '<button class="btn ghost tiny" data-ctx="zoom-here">🔍 Acercar aquí</button>'}
       <button class="btn ghost tiny" data-ctx="map">🗺 Fondo, tamaño y escala…</button>
@@ -2088,6 +2366,11 @@ function refreshToken(t) {
 function onCtxInput(e) {
   const t = ctxToken(), el = e.target;
   if (!t) return;
+  if (el.id === 'ctx-mop') {
+    selTokens(activeBoard()).forEach(x => { x.op = el.value / 100; refreshToken(x); });
+    $('#ctx-mop-v').textContent = el.value + ' %';
+    return save();
+  }
   const v = Number(el.value);
   if (el.id === 'ctx-rot') { t.rot = v; $('#ctx-rot-v').textContent = v + '°'; }
   else if (el.id === 'ctx-scale') { t.scale = v / 100; $('#ctx-scale-v').textContent = v + ' %'; }
@@ -2105,6 +2388,9 @@ function onCtxChange(e) {
   else if (el.id === 'ctx-h') t.h = clamp(Number(el.value) || 1, 0.25, b.rows - t.y);
   else if (el.id === 'ctx-elev') t.elev = Math.round((Number(el.value) || 0) * 10) / 10 || undefined;
   else if (el.id === 'ctx-layer') { t.layer = el.value; t.z = topZ(b, el.value); }
+  else if (el.id === 'ctx-tone') t.tone = el.value || undefined;
+  else if (el.id === 'ctx-mtone' && el.value !== '-') selTokens(b).forEach(x => (x.tone = el.value || undefined));
+  else if (el.id === 'ctx-mlayer' && el.value) selTokens(b).forEach(x => { x.layer = el.value; x.z = topZ(b, el.value); });
   else return;
   commit();
 }
@@ -2134,13 +2420,20 @@ function onCtxClick(e) {
     return renderMesa();
   }
   if (!t) return;
+  if (a.startsWith('m-')) {
+    if (['m-del', 'm-copy', 'm-save'].includes(a)) closeCtx();
+    multiAction(b, a.slice(2));
+    if (a === 'm-dup') ctxFor = null;
+    return a === 'm-copy' || a === 'm-save' ? save() : commit();
+  }
+  if (a === 'grp') { selectIds(b.tokens.filter(x => x.grp === t.grp && !x.lock).map(x => x.id)); closeCtx(); return renderMesa(); }
   if (a === 'rot-' || a === 'rot+') t.rot = ((t.rot || 0) + (a === 'rot+' ? 15 : -15) + 360) % 360;
   else if (a === 'swap') { [t.w, t.h] = [tH(t), tW(t)]; clampToBoard(b, t); }
   else if (a === 'size') { t.size = Number(btn.dataset.v); clampToBoard(b, t); }
   else if (a === 'elev-' || a === 'elev+') t.elev = Math.round(((t.elev || 0) + (a === 'elev+' ? 0.5 : -0.5)) * 10) / 10 || undefined;
   else if (['back', 'down', 'up', 'front'].includes(a)) restack(b, t, a);
   else if (a === 'dup') { const copy = duplicateToken(b, t); ctxFor.id = selectedToken = copy.id; }
-  else if (a === 'copy') { clip = { ...t }; delete clip.lock; closeCtx(); return toast('Copiado. Botón derecho (o mantener pulsado) en una casilla → Pegar. También Ctrl+V.'); }
+  else if (a === 'copy') { clip = makeSet([t]); closeCtx(); return toast('Copiado. Botón derecho (o mantener pulsado) en una casilla → Pegar. También Ctrl+V.'); }
   else if (a === 'lock') { t.lock = !t.lock || undefined; if (t.lock && selectedToken === t.id) toast('Bloqueado: ya no se mueve al arrastrar. Se desbloquea desde este menú.'); }
   else if (a === 'edit') { closeCtx(); selectedToken = t.id; return openDrawer('fichas'); }
   else if (a === 'remove') { b.tokens = b.tokens.filter(x => x.id !== t.id); selectedToken = null; closeCtx(); }
@@ -2150,24 +2443,38 @@ function onCtxClick(e) {
 /* Atajos de teclado del mapa. Devuelve true si la tecla se ha usado. */
 function mapKey(e) {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, mod = e.ctrlKey || e.metaKey;
-  const b = activeBoard(), t = b.tokens.find(x => x.id === selectedToken);
+  const b = activeBoard(), t = b.tokens.find(x => x.id === selectedToken), many = multi.size > 1;
   const done = () => { e.preventDefault(); return true; };
   if (mod && k === 'z') { undo(e.shiftKey); return done(); }
   if (mod && k === 'y') { undo(true); return done(); }
-  if (mod && k === 'c' && t && !t.charId) { clip = { ...t }; delete clip.lock; toast('Copiado: Ctrl+V lo pega donde esté el puntero.'); return done(); }
-  if (mod && k === 'v' && clip) { pasteAt(b, inBoard(b, lastPt) ? lastPt : { x: clip.x + 1 + tW(clip) / 2, y: clip.y + 1 + tH(clip) / 2 }); commit(); return done(); }
-  if (mod && k === 'd' && t && !t.charId) { selectedToken = duplicateToken(b, t).id; commit(); return done(); }
+  if (mod && k === 'a') { selectIds(b.tokens.filter(x => !x.lock).map(x => x.id)); renderMesa(); return done(); }
+  if (mod && k === 'c' && (many || (t && !t.charId))) { multiAction(b, 'copy'); return done(); }
+  if (mod && k === 'v' && clip) { pasteAt(b, inBoard(b, lastPt) ? lastPt : { x: b.cols / 2, y: b.rows / 2 }); commit(); return done(); }
+  if (mod && k === 'd' && (many || (t && !t.charId))) { if (many) multiAction(b, 'dup'); else selectedToken = duplicateToken(b, t).id; commit(); return done(); }
   if (mod || e.altKey) return false;
   if (k === '+' || k === '=') { setZoom((state.ui.zoomMul || 1) * 1.5); return done(); }
   if (k === '-') { setZoom((state.ui.zoomMul || 1) / 1.5); return done(); }
   if (k === '0') { setZoom(1); return done(); }
   if (k === 'm') { toggleMeasure(); return done(); }
   if (k === 'b') { setTool('build'); return done(); }
-  if (tool === 'build' && BUILD_TOOLS[k - 1]) { state.ui.build = BUILD_TOOLS[k - 1][0]; toast(BUILD_HINTS[state.ui.build]); renderMesa(); return done(); }
-  if (!t) return false;
+  if (/^[1-9]$/.test(k)) {
+    if (tool === 'build' && BUILD_TOOLS[k - 1]) { state.ui.build = BUILD_TOOLS[k - 1][0]; toast(BUILD_HINTS[state.ui.build]); renderMesa(); return done(); }
+    const el = findEl((state.ui.recent || [])[k - 1]);
+    if (tool !== 'build' && el) { placing = el.id; tool = 'select'; measure = null; renderMesa(); return done(); }
+    return false;
+  }
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const step = snapOn() && !e.shiftKey ? 1 : 0.25;
+  if (many) {
+    if (arrows[k]) moveGroup(b, selTokens(b), arrows[k][0] * step, arrows[k][1] * step);
+    else if (k === 'Delete' || k === 'Backspace') multiAction(b, 'del');
+    else if (k === 'q' || k === 'e') multiAction(b, k === 'e' ? 'rot' : 'rot-');
+    else return false;
+    commit();
+    return done();
+  }
+  if (!t) return false;
   if (arrows[k] && !t.lock) {
-    const step = snapOn() && !e.shiftKey ? 1 : 0.25;
     t.x += arrows[k][0] * step; t.y += arrows[k][1] * step;
     clampToBoard(b, t);
   } else if (k === 'Delete' || k === 'Backspace') { b.tokens = b.tokens.filter(x => x.id !== t.id); selectedToken = null; }
@@ -2207,6 +2514,7 @@ function undo(redo = false) {
   undoBase = from.pop();
   Object.assign(b, JSON.parse(undoBase));
   if (!b.tokens.some(t => t.id === selectedToken)) selectedToken = null;
+  multi = new Set([...multi].filter(id => b.tokens.some(t => t.id === id)));
   undoT = 0;
   closeCtx();
   commit();
@@ -3109,7 +3417,7 @@ function bind() {
     const tok = b.tokens.find(x => x.id === selectedToken);
     const c = tok?.charId ? charById(tok.charId) : null;
 
-    if (d.board) { state.activeBoard = d.board; selectedToken = null; pendingFit = true; }
+    if (d.board) { state.activeBoard = d.board; clearSel(); pendingFit = true; }
     else if (d.pc) {
       state.roller = { ...state.roller, charId: d.pc, aspect: '', estados: [] };
       const pt = b.tokens.find(x => x.charId === d.pc);
@@ -3128,7 +3436,25 @@ function bind() {
     else if (d.undo !== undefined) return undo();
     else if (d.redo !== undefined) return undo(true);
     else if (d.placeDone !== undefined) { placing = null; return renderMesa(); }
-    else if (d.placeCenter !== undefined) { const el = ELEMENTS.find(x => x.id === placing); if (el) selectedToken = addElementCentered(b, el).id; }
+    else if (d.placeCenter !== undefined) { const el = findEl(placing); const tk = el && addElementCentered(b, el); if (tk) selectIds([tk.id]); }
+    else if (d.multi) { multiAction(b, d.multi); if (['copy', 'save'].includes(d.multi)) return renderMesa(); }
+    else if (d.fav) { const f = state.ui.favs || []; state.ui.favs = f.includes(d.fav) ? f.filter(x => x !== d.fav) : [...f, d.fav]; }
+    else if (d.setDel) {
+      const st = (state.sets || []).find(x => x.id === d.setDel);
+      confirmBox(`¿Borrar el conjunto «${st.name}» de la biblioteca? Lo ya colocado en los mapas no cambia.`).then(ok => {
+        if (!ok) return;
+        state.sets = state.sets.filter(x => x !== st);
+        commit();
+      });
+      return;
+    } else if (t.id === 'emoji-add') {
+      const v = $('#emoji-in').value.trim();
+      if (!v) return toast('Escribe o pega un emoji.', true);
+      const ch = typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter().segment(v)][0].segment : [...v][0];
+      if (isCompact()) sheetOpen = false;
+      placing = 'emoji:' + ch; tool = 'select'; measure = null;
+      pushRecent(placing);
+    }
     else if (d.selCtx !== undefined && tok) {
       const el = $(`#board [data-token="${tok.id}"]`), r = (el || t).getBoundingClientRect();
       return openCtx(r.right + 6, r.top, tok.id, { x: tok.x, y: tok.y });
@@ -3172,11 +3498,14 @@ function bind() {
       const portrait = kind !== 'marker' && $('#tk-face').checked ? randomPortrait(state.tono) : null;
       b.tokens.push({ id: uid(), label, kind, color: $('#tk-color').value, portrait, size: 1, ...freeCellCenter(b) });
     } else if (d.el) {
-      const e = ELEMENTS.find(x => x.id === d.el);
+      const e = findEl(d.el);
+      if (!e) return;
       if (isCompact()) sheetOpen = false;
+      pushRecent(e.id);
       if (addAt) {
         // «Añadir aquí…» desde el menú contextual: va directo a esa casilla
-        selectedToken = addElement(b, e, addAt.x, addAt.y).id;
+        if (e.set) placeSet(b, e.set, addAt.x, addAt.y);
+        else selectIds([addElement(b, e, addAt.x, addAt.y).id]);
         addAt = null;
       } else {
         // Modo colocación: cada clic en el tablero pone uno (en suelos y muros, arrastrar dibuja)
@@ -3201,7 +3530,7 @@ function bind() {
     else if (d.tkEstado && c) toggleEstado(c, d.tkEstado);
     else if (d.tk) {
       const a = d.tk;
-      if (a === 'deselect') selectedToken = null;
+      if (a === 'deselect') clearSel();
       else if (a === 'remove') { b.tokens = b.tokens.filter(x => x.id !== tok.id); selectedToken = null; }
       else if (a === 'imp+' && c) gainImpulso(c, 1);
       else if (a === 'imp-' && c) c.impulso = Math.max(0, c.impulso - 1);
@@ -3433,7 +3762,7 @@ function bind() {
       if (state.tab === 'mesa' && !e.target.closest('input, textarea, select, dialog')) {
         if (placing) placing = null;
         else if (tool !== 'select' || measure) { tool = 'select'; measure = null; }
-        else selectedToken = null;
+        else clearSel();
         return renderMesa();
       }
     }

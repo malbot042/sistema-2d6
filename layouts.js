@@ -154,3 +154,21 @@ function thumbURL(spec) {
   _thumbCache.set(key, url);
   return url;
 }
+
+/* Conjuntos: grupos de elementos que se colocan de una vez. Cada elemento: [id, x, y, ancho, alto, giro]. */
+const SETS = [
+  { id: 'taberna', name: 'Mesa de taberna', g: ['fantasia', 'contemporaneo'], items: [['mesa-redonda', 1, 1], ['taburete', 0, 1], ['taburete', 2, 1], ['taburete', 1, 0], ['taburete', 1, 2]] },
+  { id: 'comedor', name: 'Mesa con sillas', g: '*', items: [['mesa', 1, 1], ['mesa', 2, 1], ['silla', 1, 0, 0, 0, 180], ['silla', 2, 0, 0, 0, 180], ['silla', 1, 2], ['silla', 2, 2], ['silla', 0, 1, 0, 0, 90], ['silla', 3, 1, 0, 0, 270]] },
+  { id: 'bar', name: 'Barra de bar', g: ['fantasia', 'contemporaneo', 'futurista'], items: [['estanteria', 0, 0], ['estanteria', 1, 0], ['estanteria', 2, 0], ['barril', 3, 0], ['barra', 0, 1], ['barra', 1, 1], ['barra', 2, 1], ['taburete', 0, 2], ['taburete', 1, 2], ['taburete', 2, 2]] },
+  { id: 'campamento', name: 'Campamento', g: ['fantasia', 'contemporaneo', 'magia'], items: [['tienda', 0, 0], ['tienda', 4, 0], ['hoguera', 2, 2], ['tronco', 1, 3], ['tronco', 3, 3], ['sacos', 4, 4], ['barril', 0, 4]] },
+  { id: 'altar', name: 'Altar ritual', g: ['fantasia', 'magia'], items: [['candelabro', 0, 0], ['altar', 2, 0], ['candelabro', 4, 0], ['circulo', 1.5, 1.5], ['runa', 0, 3], ['runa', 4, 3]] },
+  { id: 'celda', name: 'Celda', g: ['fantasia', 'magia', 'contemporaneo'], items: [['suelo-losas', 0, 0, 4, 4], ['muro-piedra', 0, 0, 4, 1], ['muro-piedra', 0, 3, 4, 1], ['muro-piedra', 0, 1, 1, 2], ['verja', 3, 1, 0, 0, 90], ['verja', 3, 2, 0, 0, 90], ['cama', 1, 1], ['sacos', 2, 2]] },
+  { id: 'mercado', name: 'Puesto de mercado', g: ['fantasia', 'contemporaneo'], items: [['mesa', 0, 0], ['mesa', 1, 0], ['sacos', 2, 0], ['caja', 0, 1], ['caja', 1, 1], ['barril', 2, 1]] },
+  { id: 'dormitorio', name: 'Dormitorio', g: '*', items: [['alfombra-redonda', 1, 1], ['cama', 0, 0], ['lampara', 1, 0], ['cama', 2, 0], ['cofre', 0, 2], ['cofre', 2, 2]] },
+  { id: 'oficina', name: 'Puesto de oficina', g: ['contemporaneo', 'futurista'], items: [['escritorio', 0, 0], ['portatil', 0, 0], ['silla-oficina', 0, 1], ['archivador', 1, 0], ['planta', 2, 0], ['papelera', 1, 1]] },
+  { id: 'cocina', name: 'Cocina', g: ['contemporaneo', 'futurista'], items: [['cocina', 0, 0], ['horno', 1, 0], ['lavabo', 2, 0], ['nevera', 3, 0], ['mesa', 1, 2], ['mesa', 2, 2], ['silla', 0, 2, 0, 0, 90], ['silla', 3, 2, 0, 0, 270]] },
+  { id: 'mando', name: 'Puente de mando', g: ['futurista'], items: [['terminal', 0, 1], ['consola', 1, 0], ['consola', 2, 0], ['consola', 3, 0], ['terminal', 4, 1], ['mesa-holo', 2, 1], ['silla-mando', 2, 2]] },
+  { id: 'laboratorio', name: 'Laboratorio', g: ['futurista', 'ciber'], items: [['camilla', 0, 0], ['terminal', 1, 0], ['criogenia', 2, 0], ['servidor', 3, 0], ['robot', 1, 2]] },
+  { id: 'barricada', name: 'Barricada', g: '*', items: [['barricada', 0, 0], ['barricada', 1, 0], ['barricada', 2, 0], ['sacos', 0, 1], ['caja', 1, 1], ['sacos', 2, 1]] },
+  { id: 'claro', name: 'Claro del bosque', g: ['fantasia', 'magia'], items: [['arbol', 0, 0], ['pino', 2, 0], ['arbol', 4, 0], ['pino', 0, 2], ['flores', 2, 2], ['pino', 4, 2], ['seta', 1, 1], ['roca', 3, 1], ['arbol', 0, 4], ['arbusto', 2, 4], ['arbol', 4, 4], ['seta', 3, 3]] },
+];
