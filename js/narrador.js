@@ -78,6 +78,8 @@ REGLAS QUE NUNCA ROMPES:
 - Escala con Relojes y Estados, no con números. Los PNJ no tiran dados.
 - Lo marcado como oculto en el mapa y los secretos de la aventura solo los conoce el DJ: en modo DJ completo no los reveles hasta que los personajes los descubran; en modo asistente puedes hablar de ellos con el DJ.
 
+HERRAMIENTAS: puedes hacer en la aplicación todo lo que hace el DJ a mano, salvo tirar los dados: crear, editar y borrar personajes (con su hoja completa), amenazas, Relojes y escenarios; construir salas, paredes, puertas y suelos; colocar elementos, conjuntos y fichas; niebla, visibilidad, Estados, Heridas, Impulso, escenas y notas en el registro. Úsalas en lugar de pedir a nadie que lo haga a mano. Borrar un personaje o un escenario siempre lo confirma el DJ.
+
 MAPA: las posiciones van en casillas: x es la columna (0 a la izquierda) e y la fila (0 arriba); el contexto también da la casilla en formato A1. Coloca las cosas en casillas libres y dentro del tablero.
 
 ESTILO: 1–3 párrafos cortos, vivos y concretos, con el tono de la ambientación. Sin títulos ni listas largas; negrita solo para nombres o datos clave. Termina, en modo DJ completo, con una pregunta abierta a los personajes.`;
@@ -165,12 +167,13 @@ const aiTools = () => (_aiTools ||= [
     name: 'reloj',
     description: 'Crea, avanza, retrocede o borra un Reloj de la partida.',
     input_schema: { type: 'object', properties: {
-      accion: { type: 'string', enum: ['crear', 'avanzar', 'retroceder', 'borrar'] },
+      accion: { type: 'string', enum: ['crear', 'avanzar', 'retroceder', 'editar', 'vaciar', 'borrar'] },
+      nuevo_nombre: { type: 'string', description: 'Al editar' },
       nombre: { type: 'string' },
       segmentos: { type: 'integer', enum: [4, 6, 8], description: 'Al crear' },
       cantidad: { type: 'integer', minimum: 1, maximum: 4, description: 'Al avanzar o retroceder (por defecto 1)' },
       tipo: { type: 'string', enum: Object.keys(CLOCK_TYPES), description: 'Al crear' },
-      consecuencia: { type: 'string', description: 'Qué ocurre al llenarse (al crear)' },
+      consecuencia: { type: 'string', description: 'Qué ocurre al llenarse (al crear o editar)' },
     }, required: ['accion', 'nombre'] },
   },
   {
@@ -189,7 +192,7 @@ const aiTools = () => (_aiTools ||= [
     name: 'colocar',
     description: 'Pone una ficha en el mapa del escenario activo: un elemento de la biblioteca (por nombre: «orco», «cofre», «puerta», «barril», «guardia»…), un emoji, o una ficha con nombre propio.',
     input_schema: { type: 'object', properties: {
-      elemento: { type: 'string', description: 'Nombre del elemento de la biblioteca o un emoji' },
+      elemento: { type: 'string', description: 'Nombre del elemento de la biblioteca, de un conjunto («Mesa de taberna», «Campamento»…), de una amenaza existente, o un emoji' },
       nombre: { type: 'string', description: 'Nombre propio de la ficha (opcional)' },
       x: { type: 'integer' }, y: { type: 'integer' },
       bando: { type: 'string', enum: ['aliado', 'enemigo', 'neutral'] },
@@ -221,12 +224,70 @@ const aiTools = () => (_aiTools ||= [
   },
   {
     name: 'escenario',
-    description: 'Cambia al escenario indicado o genera uno nuevo con el generador de planos.',
+    description: 'Escenarios (mapas) de la partida: ir a uno, generar uno con el generador de planos, crear uno vacío, o cambiar el nombre, el tamaño, el fondo o la escala del activo. Borrar uno lo confirma el DJ.',
     input_schema: { type: 'object', properties: {
-      accion: { type: 'string', enum: ['cambiar', 'generar'] },
-      nombre: { type: 'string', description: 'Nombre del escenario (al cambiar) o del nuevo (al generar)' },
+      accion: { type: 'string', enum: ['cambiar', 'generar', 'crear', 'renombrar', 'tamano', 'fondo', 'escala', 'borrar'] },
+      nombre: { type: 'string', description: 'Escenario al que ir o que borrar, o nombre del nuevo (generar, crear, renombrar)' },
       tipo: { type: 'string', enum: GENERATORS.map(([k]) => k), description: 'Al generar' },
+      columnas: { type: 'integer', minimum: 4, maximum: 80 }, filas: { type: 'integer', minimum: 4, maximum: 80 },
+      fondo: { type: 'string', enum: Object.keys(TINTS), description: 'Color de fondo' },
+      metros: { type: 'number', description: 'Metros por casilla (escala)' },
     }, required: ['accion'] },
+  },
+  {
+    name: 'personaje',
+    description: 'Crea, edita o borra un personaje jugador con su hoja. Al crear: Atributos con reparto +2,+2,+1,+1 o +3,+2,+1,+0 (máximo +3), dos Aspectos (frases de doble filo) y una Maniobra; Heridas 3 (o 4) e Impulso máximo 3 (o 4). Al editar solo se cambian los campos que se pasen. Borrar lo confirma el DJ.',
+    input_schema: { type: 'object', properties: {
+      accion: { type: 'string', enum: ['crear', 'editar', 'borrar', 'colocar'] },
+      nombre: { type: 'string', description: 'Nombre del personaje (el nuevo, al crear)' },
+      nuevo_nombre: { type: 'string', description: 'Al editar' },
+      concepto: { type: 'string' },
+      atributos: { type: 'object', description: 'Valores de fue, agi, int y pre (enteros de 0 a 3)', properties: { fue: { type: 'integer' }, agi: { type: 'integer' }, int: { type: 'integer' }, pre: { type: 'integer' } } },
+      aspectos: { type: 'array', items: { type: 'string' }, description: 'Lista completa de Aspectos (normalmente 2)' },
+      maniobras: { type: 'array', description: 'Lista completa de Maniobras', items: { type: 'object', properties: { nombre: { type: 'string' }, tipo: { type: 'string', enum: MANIOBRA_TIPOS }, descripcion: { type: 'string' } } } },
+      heridas_max: { type: 'integer', minimum: 3, maximum: 4 }, impulso_max: { type: 'integer', minimum: 3, maximum: 4 },
+      notas: { type: 'string', description: 'Notas y equipo' },
+      color: { type: 'string', description: 'Color de la ficha, #rrggbb' },
+      x: { type: 'integer' }, y: { type: 'integer' },
+    }, required: ['accion', 'nombre'] },
+  },
+  {
+    name: 'gestionar_amenaza',
+    description: 'Edita una amenaza existente (solo los campos que se pasen), la borra de la partida o pone su ficha en el mapa.',
+    input_schema: { type: 'object', properties: {
+      accion: { type: 'string', enum: ['editar', 'borrar', 'colocar'] },
+      nombre: { type: 'string' },
+      nuevo_nombre: { type: 'string' }, rasgo: { type: 'string' }, coste: { type: 'string' }, fallo: { type: 'string' },
+      al_llenarse: { type: 'string', description: 'Qué ocurre al llenarse su Reloj' },
+      reloj: { type: 'string', description: 'Nombre del Reloj que la acompaña' },
+      x: { type: 'integer' }, y: { type: 'integer' }, oculta: { type: 'boolean' },
+    }, required: ['accion', 'nombre'] },
+  },
+  {
+    name: 'construir',
+    description: 'Construye en el escenario activo: una sala (suelo y paredes en un rectángulo de al menos 3×3), una pared recta, suelo pintado en un rectángulo, una puerta (o cerrarla) en una casilla de pared, o borrar lo de encima en un rectángulo.',
+    input_schema: { type: 'object', properties: {
+      tipo: { type: 'string', enum: ['sala', 'pared', 'suelo', 'puerta', 'borrar'] },
+      x: { type: 'integer' }, y: { type: 'integer' },
+      ancho: { type: 'integer', minimum: 1 }, alto: { type: 'integer', minimum: 1 },
+      suelo: { type: 'string', enum: FLOOR_STYLES, description: 'Material de suelo (sala o suelo)' },
+      pared: { type: 'string', enum: WALL_STYLES, description: 'Material de pared (sala o pared)' },
+    }, required: ['tipo', 'x', 'y'] },
+  },
+  {
+    name: 'escena',
+    description: 'Momentos de la partida: «nueva_escena» (todos empiezan con 1 de Impulso) o «escena_segura» (se limpian los Estados de todos).',
+    input_schema: { type: 'object', properties: { accion: { type: 'string', enum: ['nueva_escena', 'escena_segura'] } }, required: ['accion'] },
+  },
+  {
+    name: 'anotar',
+    description: 'Escribe una nota en el registro de la partida (pistas, acuerdos, hechos importantes).',
+    input_schema: { type: 'object', properties: { texto: { type: 'string' } }, required: ['texto'] },
+  },
+  {
+    name: 'estilo',
+    description: 'Cambia el estilo visual y la ambientación de la web.',
+    input_schema: { type: 'object', properties: { estilo: { type: 'string', enum: SKINS.map(k => k.id), description: SKINS.map(k => `${k.id} = ${k.name}`).join(', ') } }, required: ['estilo'] },
   },
 ].map(t => ({ ...t, eager_input_streaming: true })));
 
@@ -241,6 +302,9 @@ function aiValidate(tool, input) {
     if (p.type === 'string' && typeof v !== 'string') return `«${k}» debe ser texto`;
     if (p.type === 'integer' && !Number.isInteger(v)) return `«${k}» debe ser un número entero`;
     if (p.type === 'boolean' && typeof v !== 'boolean') return `«${k}» debe ser verdadero o falso`;
+    if (p.type === 'number' && typeof v !== 'number') return `«${k}» debe ser un número`;
+    if (p.type === 'object' && (typeof v !== 'object' || v === null || Array.isArray(v))) return `«${k}» debe ser un objeto`;
+    if (p.type === 'array' && !Array.isArray(v)) return `«${k}» debe ser una lista`;
     if (p.enum && !p.enum.includes(v)) return `«${k}» debe ser uno de: ${p.enum.join(', ')}`;
   }
   return '';
@@ -290,7 +354,19 @@ function aiApply(name, inp) {
       return aiLog(`Nuevo Reloj «${k.name}» de ${k.segments} segmentos`);
     }
     need(k, `el Reloj «${inp.nombre}»`);
-    if (inp.accion === 'borrar') { state.clocks = state.clocks.filter(x => x !== k); return aiLog(`Reloj «${k.name}» retirado`); }
+    if (inp.accion === 'borrar') {
+      state.clocks = state.clocks.filter(x => x !== k);
+      state.threats.forEach(th => { if (th.clockId === k.id) th.clockId = ''; });
+      return aiLog(`Reloj «${k.name}» retirado`);
+    }
+    if (inp.accion === 'vaciar') { k.filled = 0; return aiLog(`Reloj «${k.name}» vaciado`); }
+    if (inp.accion === 'editar') {
+      if (inp.nuevo_nombre) k.name = inp.nuevo_nombre;
+      if (inp.consecuencia !== undefined) k.consequence = inp.consecuencia;
+      if (inp.tipo) k.type = inp.tipo;
+      if (inp.segmentos) { k.segments = inp.segmentos; k.filled = Math.min(k.filled, k.segments); }
+      return aiLog(`Reloj «${k.name}» actualizado`);
+    }
     advanceClock(k.id, (inp.cantidad || 1) * (inp.accion === 'retroceder' ? -1 : 1));
     return aiLog(`Reloj «${k.name}»: ${k.filled}/${k.segments}${k.filled >= k.segments ? ` — ¡completado!${k.consequence ? ' ' + k.consequence : ''}` : ''}`);
   }
@@ -309,6 +385,15 @@ function aiApply(name, inp) {
     const q = aiNorm(inp.elemento);
     let el = /[a-z0-9]/.test(q) ? (ELEMENTS.find(e => e.id === q || aiNorm(e.name) === q) || ELEMENTS.find(e => aiNorm(e.name).startsWith(q)) || ELEMENTS.find(e => aiNorm(e.name).includes(q) || e.id.includes(q.replace(/\s+/g, '-'))))
       : findEl('emoji:' + inp.elemento.trim());
+    const set = !el && /[a-z0-9]/.test(q) && (allSets().find(x => aiNorm(x.name) === q) || allSets().find(x => aiNorm(x.name).includes(q)));
+    if (set) {
+      placeSet(b, set, ...Object.values(aiCell(b, inp.x, inp.y, Math.max(set.w, set.h))));
+      if (inp.oculto) selTokens(b).forEach(t => (t.hidden = true));
+      clearSel();
+      return aiLog(`Conjunto «${set.name}» colocado en ${cellName(inp.x, inp.y)}${inp.oculto ? ' (oculto)' : ''}`);
+    }
+    const th = !el && aiFind(state.threats, inp.elemento, x => x.name);
+    if (th) return aiApply('gestionar_amenaza', { accion: 'colocar', nombre: th.name, x: inp.x, y: inp.y, oculta: inp.oculto });
     let tok;
     if (el) {
       const prev = state.ui.side;
@@ -353,7 +438,99 @@ function aiApply(name, inp) {
     fogCells(b, cells, inp.accion !== 'tapar');
     return aiLog(all ? 'Niebla: todo visible' : `Niebla: ${inp.accion === 'tapar' ? 'tapado' : 'revelado'} ${cellName(x0, y0)}–${cellName(x0 + w - 1, y0 + h - 1)}`);
   }
+  if (name === 'personaje') return aiPersonaje(inp, b);
+  if (name === 'gestionar_amenaza') {
+    const th = need(aiFind(state.threats, inp.nombre, x => x.name), `la amenaza «${inp.nombre}»`);
+    if (inp.accion === 'borrar') {
+      state.threats = state.threats.filter(x => x !== th);
+      const face = JSON.stringify(th.portrait);
+      state.boards.forEach(x => (x.tokens = x.tokens.filter(t => !(t.label === th.name && t.kind === 'npc' && JSON.stringify(t.portrait) === face))));
+      return aiLog(`Amenaza «${th.name}» borrada`);
+    }
+    if (inp.accion === 'colocar') {
+      if (!Number.isInteger(inp.x) || !Number.isInteger(inp.y)) throw new Error('falta la casilla (x, y) donde colocarla');
+      const tok = { ...threatToken(th, b), ...aiCell(b, inp.x, inp.y) };
+      if (inp.oculta) tok.hidden = true;
+      b.tokens.push(tok);
+      return aiLog(`${th.name} en ${cellName(tok.x, tok.y)}${tok.hidden ? ' (oculta)' : ''}`);
+    }
+    const old = th.name;
+    if (inp.nuevo_nombre) {
+      th.name = inp.nuevo_nombre;
+      state.boards.forEach(x => x.tokens.forEach(t => { if (t.label === old && t.kind === 'npc') t.label = th.name; }));
+    }
+    if (inp.rasgo !== undefined) th.trait = inp.rasgo;
+    if (inp.coste !== undefined) th.coste = inp.coste;
+    if (inp.fallo !== undefined) th.fallo = inp.fallo;
+    if (inp.al_llenarse !== undefined) th.full = inp.al_llenarse;
+    if (inp.reloj) th.clockId = need(aiFind(state.clocks, inp.reloj, x => x.name), `el Reloj «${inp.reloj}»`).id;
+    return aiLog(`Amenaza «${th.name}» actualizada`);
+  }
+  if (name === 'construir') {
+    const x = clamp(inp.x, 0, b.cols - 1), y = clamp(inp.y, 0, b.rows - 1);
+    const w = clamp(inp.ancho || 1, 1, b.cols - x), h = clamp(inp.alto || 1, 1, b.rows - y);
+    const mats = { floor: inp.suelo || buildMats().floor, wall: inp.pared || buildMats().wall };
+    if (inp.tipo === 'sala') {
+      if (w < 3 || h < 3) throw new Error('una sala necesita al menos 3×3 casillas');
+      buildRoom(b, x, y, w, h, mats, true);
+      return aiLog(`Sala de ${w}×${h} en ${cellName(x, y)}`);
+    }
+    if (inp.tipo === 'pared') {
+      addTile(b, mats.wall, x, y, w >= h ? w : 1, w >= h ? 1 : h);
+      return aiLog(`Pared en ${cellName(x, y)} (${Math.max(w, h)} casillas)`);
+    }
+    if (inp.tipo === 'suelo') {
+      b.paint ||= {};
+      for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) b.paint[i + ',' + j] = mats.floor;
+      return aiLog(`Suelo de ${TILE_STYLES[mats.floor].name.toLowerCase()} en ${cellName(x, y)} (${w}×${h})`);
+    }
+    if (inp.tipo === 'puerta') {
+      if (!toggleDoor(b, x, y)) throw new Error(`en ${cellName(x, y)} no hay una pared ni una puerta`);
+      return aiLog(`Puerta abierta o cerrada en ${cellName(x, y)}`);
+    }
+    let n = 0;
+    for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) n += eraseCell(b, i, j) ? 1 : 0;
+    return aiLog(`Borrado en ${cellName(x, y)} (${w}×${h}): ${n} casillas`);
+  }
+  if (name === 'escena') {
+    if (inp.accion === 'nueva_escena') { state.characters.forEach(c => (c.impulso = Math.min(1, c.impulsoMax))); return aiLog('Nueva escena: todos empiezan con 1 de Impulso'); }
+    state.characters.forEach(c => (c.estados = []));
+    return aiLog('Escena segura: se limpian todos los Estados');
+  }
+  if (name === 'anotar') return aiLog(inp.texto);
+  if (name === 'estilo') {
+    state.skin = inp.estilo;
+    state.tono = skinById(inp.estilo).tono;
+    return aiLog(`Estilo: ${skinById(inp.estilo).name}`);
+  }
   if (name === 'escenario') {
+    if (inp.accion === 'crear') {
+      const nb = newBoard(inp.nombre || `Escenario ${state.boards.length + 1}`);
+      if (inp.columnas) nb.cols = inp.columnas;
+      if (inp.filas) nb.rows = inp.filas;
+      if (inp.fondo) nb.tint = inp.fondo;
+      state.boards.push(nb);
+      state.activeBoard = nb.id;
+      clearSel();
+      pendingFit = true;
+      return aiLog(`Nuevo escenario vacío: «${nb.name}» (${nb.cols}×${nb.rows})`);
+    }
+    if (inp.accion === 'borrar') {
+      const nb = need(aiFind(state.boards, inp.nombre || '', x => x.name), `el escenario «${inp.nombre}»`);
+      if (state.boards.length < 2) throw new Error('es el único escenario');
+      state.boards = state.boards.filter(x => x !== nb);
+      if (state.activeBoard === nb.id) { state.activeBoard = state.boards[0].id; pendingFit = true; }
+      return aiLog(`Escenario «${nb.name}» borrado`);
+    }
+    if (inp.accion === 'renombrar') { const old = b.name; b.name = need(inp.nombre, 'el nombre nuevo'); return aiLog(`Escenario «${old}» ahora se llama «${b.name}»`); }
+    if (inp.accion === 'tamano') {
+      if (inp.columnas) b.cols = inp.columnas;
+      if (inp.filas) b.rows = inp.filas;
+      pendingFit = true;
+      return aiLog(`«${b.name}» mide ${b.cols}×${b.rows} casillas`);
+    }
+    if (inp.accion === 'fondo') { b.tint = need(inp.fondo, 'el fondo'); b.bg = ''; return aiLog(`Fondo de «${b.name}»: ${TINTS[b.tint][0]}`); }
+    if (inp.accion === 'escala') { b.scale = clamp(need(inp.metros, 'los metros'), 0.1, 1000); return aiLog(`Escala de «${b.name}»: 1 casilla = ${fmtM(b.scale)}`); }
     if (inp.accion === 'cambiar') {
       const nb = need(aiFind(state.boards, inp.nombre || '', x => x.name), `el escenario «${inp.nombre}»`);
       state.activeBoard = nb.id;
@@ -375,6 +552,56 @@ function aiApply(name, inp) {
 }
 function aiLog(text) { addLog('🎭 ' + text, 'clock'); return text; }
 
+/* Personajes jugadores: hoja completa al crear; al editar, solo lo que llegue. */
+function aiPersonaje(inp, b) {
+  const sheet = (c, i) => {
+    if (i.concepto !== undefined) c.concept = i.concepto;
+    if (i.atributos) {
+      ATTRS.forEach(a => { if (Number.isInteger(i.atributos[a.key])) c.attrs[a.key] = clamp(i.atributos[a.key], 0, ATTR_MAX); });
+      const vals = ATTRS.map(a => c.attrs[a.key]).sort().join(',');
+      c.reparto = Object.keys(REPARTOS).find(k => REPARTOS[k].values && [...REPARTOS[k].values].sort().join(',') === vals) || 'libre';
+    }
+    if (i.aspectos) c.aspects = i.aspectos.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim());
+    if (i.maniobras) c.maniobras = i.maniobras.filter(m => m && m.nombre).map(m => ({ name: m.nombre, type: MANIOBRA_TIPOS.includes(m.tipo) ? m.tipo : 'Táctica', desc: m.descripcion || '' }));
+    if (i.heridas_max) { c.heridasMax = i.heridas_max; c.heridas = Math.min(c.heridas, c.heridasMax); }
+    if (i.impulso_max) { c.impulsoMax = i.impulso_max; c.impulso = Math.min(c.impulso, c.impulsoMax); }
+    if (i.notas !== undefined) c.notes = i.notas;
+    if (/^#[0-9a-f]{6}$/i.test(i.color || '')) c.color = i.color;
+  };
+  const place = c => {
+    addCharToBoard(c, b);
+    const t = b.tokens.find(x => x.charId === c.id);
+    if (Number.isInteger(inp.x) && Number.isInteger(inp.y)) Object.assign(t, aiCell(b, inp.x, inp.y));
+    return ` y en el mapa en ${cellName(t.x, t.y)}`;
+  };
+  if (inp.accion === 'crear') {
+    if (state.characters.some(x => aiNorm(x.name) === aiNorm(inp.nombre))) throw new Error(`ya existe un personaje llamado «${inp.nombre}»`);
+    const c = blankCharacter();
+    c.name = inp.nombre;
+    sheet(c, inp);
+    addCharacter(c);
+    const where = place(c);
+    const warn = repartoCheck(c);
+    return aiLog(`Personaje creado: ${c.name}${where}${warn ? ` (aviso: ${warn})` : ''}`);
+  }
+  const c = aiChar(inp.nombre);
+  if (!c) throw new Error(`no encuentro al personaje «${inp.nombre}»`);
+  if (inp.accion === 'borrar') {
+    state.characters = state.characters.filter(x => x !== c);
+    state.boards.forEach(x => (x.tokens = x.tokens.filter(t => t.charId !== c.id)));
+    if (state.roller.charId === c.id) state.roller.charId = '';
+    return aiLog(`Personaje borrado: ${c.name}`);
+  }
+  if (inp.accion === 'colocar') return aiLog(`${c.name}${place(c).replace(' y en el mapa', '')}`);
+  if (inp.nuevo_nombre) c.name = inp.nuevo_nombre;
+  sheet(c, inp);
+  const warn = repartoCheck(c);
+  return aiLog(`Hoja de ${c.name} actualizada${warn ? ` (aviso: ${warn})` : ''}`);
+}
+
+/* Lo que se borra para siempre lo confirma el DJ también en modo DJ completo. */
+const aiNeedsConfirm = (name, i) => (name === 'personaje' || name === 'escenario') && i.accion === 'borrar';
+
 /* Descripción corta de una herramienta, para las tarjetas del chat. */
 function aiCallLabel(name, i) {
   const at = (x, y) => (Number.isInteger(x) && Number.isInteger(y) ? ` en ${cellName(x, y)}` : '');
@@ -388,7 +615,13 @@ function aiCallLabel(name, i) {
     quitar: () => `🗑 Quitar ${i.ficha}`,
     visibilidad: () => `${i.oculta ? '🙈 Ocultar' : '👁 Mostrar'} ${i.ficha}`,
     niebla: () => `🌫 Niebla: ${i.accion.replace('_', ' ')}${at(i.x, i.y)}${i.ancho ? ` (${i.ancho}×${i.alto || 1})` : ''}`,
-    escenario: () => `🗺 Escenario: ${i.accion === 'generar' ? `generar ${i.tipo || ''}` : 'ir a'} «${i.nombre || ''}»`,
+    escenario: () => `🗺 Escenario: ${{ generar: `generar ${i.tipo || ''}`, cambiar: 'ir a', crear: 'crear', renombrar: 'renombrar como', tamano: `tamaño ${i.columnas || ''}×${i.filas || ''}`, fondo: `fondo ${i.fondo || ''}`, escala: `${i.metros} m por casilla`, borrar: '🗑 borrar' }[i.accion] || i.accion} ${i.nombre ? `«${i.nombre}»` : ''}`,
+    personaje: () => `🧑 Personaje: ${{ crear: 'crear', editar: 'editar', borrar: '🗑 borrar', colocar: 'colocar' }[i.accion]} ${i.nombre}${i.concepto ? ` (${i.concepto})` : ''}`,
+    gestionar_amenaza: () => `💀 Amenaza ${i.nombre}: ${{ editar: 'editar', borrar: '🗑 borrar', colocar: 'colocar' }[i.accion]}${at(i.x, i.y)}`,
+    construir: () => `🔨 ${{ sala: 'Sala', pared: 'Pared', suelo: 'Suelo', puerta: 'Puerta', borrar: 'Borrar' }[i.tipo]}${at(i.x, i.y)}${i.ancho ? ` (${i.ancho}×${i.alto || 1})` : ''}`,
+    escena: () => (i.accion === 'nueva_escena' ? '🌅 Nueva escena' : '🛡 Escena segura'),
+    anotar: () => `📝 ${i.texto}`,
+    estilo: () => `🎨 Estilo: ${skinById(i.estilo).name}`,
   }[name]?.() || name;
 }
 
@@ -523,9 +756,9 @@ async function aiTurn() {
         if (bad) return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: `No se ha hecho: ${bad}. Corrige la llamada.` };
         const act = { id: call.id, name: call.name, input: call.input, label: aiCallLabel(call.name, call.input) };
         entry.actions.push(act);
-        if (cfg.mode === 'asistente' && call.name !== 'pedir_tirada') {
+        if ((cfg.mode === 'asistente' && call.name !== 'pedir_tirada') || aiNeedsConfirm(call.name, call.input)) {
           act.status = 'propuesta';
-          return { type: 'tool_result', tool_use_id: call.id, content: 'Propuesta mostrada al DJ: se aplicará si la acepta. No la des por hecha.' };
+          return { type: 'tool_result', tool_use_id: call.id, content: aiNeedsConfirm(call.name, call.input) ? 'Pendiente de que el DJ confirme el borrado. No lo des por hecho.' : 'Propuesta mostrada al DJ: se aplicará si la acepta. No la des por hecha.' };
         }
         try {
           act.result = aiApply(call.name, call.input);

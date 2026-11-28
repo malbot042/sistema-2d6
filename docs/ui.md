@@ -196,7 +196,14 @@ Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 IA**. Necesi
 | **Asistente** | Un DJ humano | Describe escenas, propone complicaciones para un 7–9 o un 6−, da voz a los PNJ, inventa ideas y resume. Lo que quiera cambiar en la mesa llega como **propuesta** con **✓ Aplicar** / **✕** |
 | **DJ** | La IA | Narra, pregunta qué hacéis, **pide tiradas** (prepara el panel de dados con el personaje y el Atributo) y, al fijar el resultado, lo interpreta y **aplica las consecuencias** ella misma |
 
-**Qué puede hacer en la mesa**: preparar una tirada, poner o quitar Estados, Heridas e Impulso, crear y avanzar Relojes, crear amenazas, colocar, mover, quitar, ocultar o mostrar fichas, revelar o tapar la niebla, y cambiar de escenario o generar uno nuevo. Cada cambio queda en el **Registro** con 🎭. **Los dados los tira siempre la web**, nunca la IA.
+**Qué puede hacer en la mesa**: todo lo que haces tú a mano, salvo tirar los dados:
+- **Personajes**: crearlos con su hoja completa (Atributos, Aspectos, Maniobras, Heridas, Impulso, notas), editarlos, colocarlos en el mapa; Estados, Heridas e Impulso.
+- **Amenazas y Relojes**: crear, editar, borrar, avanzar, vaciar, colocar en el mapa.
+- **Mapa**: colocar elementos, conjuntos, emoji o fichas propias; mover, quitar, ocultar o mostrar; construir salas, paredes, puertas y suelos; niebla.
+- **Escenarios**: ir a otro, generar uno, crear uno vacío, cambiar nombre, tamaño, fondo o escala.
+- **Partida**: nueva escena, escena segura, notas en el registro y estilo visual.
+
+Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje o un escenario** siempre lo confirma el DJ, también en modo DJ completo. **Los dados los tira siempre la web**, nunca la IA.
 
 **Qué sabe**: las reglas del manual, la guía de la aventura que estéis jugando (si es una de las incluidas) y, en cada mensaje, el estado de la partida: personajes, Relojes, amenazas, lo que hay en el mapa (incluido lo oculto, que en modo DJ no revela) y las últimas tiradas.
 
