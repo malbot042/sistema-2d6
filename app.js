@@ -25,7 +25,7 @@ const DEFAULT_SCALE = 1.5;  // metros por casilla
 
 /* ---------- Estado ---------- */
 
-const newBoard = name => ({ id: uid(), name, cols: 20, rows: 14, bg: '', tint: 'gris', showGrid: true, scale: DEFAULT_SCALE, coords: false, tokens: [] });
+const newBoard = name => ({ id: uid(), name, cols: 20, rows: 14, bg: '', tint: 'gris', showGrid: true, scale: DEFAULT_SCALE, coords: false, paint: {}, tokens: [] });
 const newClock = (name, segments = 4, type = 'amenaza', consequence = '') => ({ id: uid(), name, segments, filled: 0, type, consequence });
 
 function defaultState() {
@@ -59,6 +59,7 @@ function normalize(s) {
     b.bg ??= '';
     b.tint ??= 'gris';
     b.scale ??= DEFAULT_SCALE;
+    b.paint ??= {};
     // Los antiguos mapas dibujados se convierten en su plano de elementos editables
     if (b.map && LAYOUTS[b.map] && !b.tokens.some(isFloor)) applyLayout(b, b.map, true);
     delete b.map; delete b.terrain; delete b.seed;
@@ -154,7 +155,7 @@ function boardThumb(b) {
   if (b.bg) return b.bg;
   return thumbURL({
     cols: b.cols, rows: b.rows, tint: b.tint,
-    tiles: b.tokens.filter(isFloor).map(t => [t.tile, t.x, t.y, tW(t), tH(t)]),
+    tiles: [...Object.entries(b.paint || {}).map(([k, st]) => [st, ...k.split(',').map(Number), 1, 1]), ...b.tokens.filter(isFloor).map(t => [t.tile, t.x, t.y, tW(t), tH(t)])],
     dots: b.tokens.filter(t => !isFloor(t)).map(t => [t.x, t.y, t.size || 1]),
   });
 }
@@ -1035,6 +1036,7 @@ function renderMesa(opts = {}) {
       <div class="board-area">
         <div class="map-bar">
           <div class="map-tools" role="toolbar" aria-label="Herramientas del mapa">
+            <button class="icon-btn ${tool === 'build' ? 'active' : ''}" data-tool="build" title="Construir: salas, paredes, pincel de suelo, relleno y goma (B)" aria-pressed="${tool === 'build'}">🔨</button>
             <button class="icon-btn ${tool === 'measure' ? 'active' : ''}" data-tool="measure" title="Medir distancias (M)" aria-pressed="${tool === 'measure'}">📏</button>
             <button class="icon-btn ${state.ui.snap !== false ? 'active' : ''}" data-snap title="Ajustar a la rejilla: ${state.ui.snap !== false ? 'sí' : 'no (posición libre)'}" aria-pressed="${state.ui.snap !== false}">🧲</button>
             <button class="icon-btn" data-undo title="Deshacer (Ctrl+Z)" ${undoStack.length ? '' : 'disabled'}>↶</button>
@@ -1049,8 +1051,9 @@ function renderMesa(opts = {}) {
             <button class="icon-btn" data-zoom="in" title="Acercar (+)" ${mul >= ZOOM_MAX ? 'disabled' : ''}>+</button>
           </div>
         </div>
-        <div class="board-wrap ${mul > 1 ? 'zoomed' : ''} ${tool === 'measure' ? 'measuring' : ''} ${placingEl ? 'placing' : ''}" id="board-wrap">
+        <div class="board-wrap ${mul > 1 ? 'zoomed' : ''} ${tool === 'measure' ? 'measuring' : ''} ${tool === 'build' ? 'building' : ''} ${placingEl ? 'placing' : ''}" id="board-wrap">
           <div class="board ${state.ui.names ? 'names' : ''} ${bg ? '' : 'neutral'} ${!bg && ['pizarra', 'noche'].includes(b.tint) ? 'dark' : ''}" id="board" style="width:${b.cols * cell}px;height:${b.rows * cell}px;${bg ? `background-image:url('${bg}');` : `background-color:${tintColor(b.tint)};`}">
+            <div class="paint-layer" id="paint-layer" style="--cell:${cell}px">${paintHTML(b, cell)}</div>
             ${b.showGrid ? `<div class="grid" style="background-size:${cell}px ${cell}px"></div>` : ''}
             ${stackOrder(b).map(t => tokenHTML(t, cell)).join('')}
             ${b.coords ? coordsHTML(b, cell) : ''}
@@ -1116,6 +1119,7 @@ function coordsHTML(b, cell) {
 /* Franja sobre el mapa: lo que se está colocando, la ficha seleccionada o una pista.
    Mientras el menú del botón derecho está abierto no se repite aquí. */
 function mapSelHTML(b) {
+  if (tool === 'build') return buildBarHTML();
   const el = placing && ELEMENTS.find(e => e.id === placing);
   if (el) return `<div class="place-bar">
     <img class="${el.piece ? 'piece-ico' : 'face'}" src="${elementIcon(el, libSide())}" alt="">
@@ -1532,7 +1536,7 @@ function onBoardPointerDown(e) {
   if (pointers.size === 2) {
     // Dos dedos: pellizco para el zoom; se anula lo que hiciera el primero
     clearTimeout(longPress);
-    const wasMoving = drag && drag.el;
+    const wasMoving = drag && (drag.el || drag.mode === 'build');
     drag = null;
     if (measure?.temp) measure = null;
     if (wasMoving) renderMesa();
@@ -1556,6 +1560,12 @@ function onBoardPointerDown(e) {
     measure = { a: measurePoint(b, p), b: measurePoint(b, p) };
     drawMeasure();
     drag = { ...base, mode: 'measure' };
+    return;
+  }
+  if (tool === 'build') {
+    if (!inBoard(b, p)) return;
+    drag = { ...base, mode: 'build', a: p, done: new Set() };
+    if (['paint', 'erase'].includes(buildTool())) buildStroke(b, p);
     return;
   }
   const tokEl = e.target.closest('.token');
@@ -1589,6 +1599,7 @@ function onBoardPointerMove(e) {
     if (!e.target.closest?.('#board-wrap')) return;
     lastPt = boardPoint(e);
     if (placing && e.pointerType === 'mouse') showGhost(lastPt);
+    if (tool === 'build' && e.pointerType === 'mouse') showBuildGhost(lastPt);
     if (tool === 'measure' && measure?.follow) { measure.b = measurePoint(b, lastPt); drawMeasure(); }
     return;
   }
@@ -1605,6 +1616,11 @@ function onBoardPointerMove(e) {
   }
   if (drag.mode === 'measure') { measure.b = measurePoint(b, boardPoint(e)); drawMeasure(); return; }
   if (drag.mode === 'place') { showGhost(boardPoint(e), drag.a); return; }
+  if (drag.mode === 'build') {
+    if (['paint', 'erase'].includes(buildTool())) buildStroke(b, boardPoint(e));
+    else showBuildGhost(boardPoint(e), drag.a);
+    return;
+  }
   const t = b.tokens.find(x => x.id === drag.id);
   if (!t) return;
   drag.el.classList.add('dragging');
@@ -1651,6 +1667,7 @@ function onBoardPointerUp(e) {
   }
   if (d.mode === 'measure') return;
   if (d.mode === 'place') { placeAt(b, d.a, d.moved ? boardPoint(e) : null); return commit(); }
+  if (d.mode === 'build') { buildEnd(b, d, boardPoint(e)); return commit(); }
   const t = b.tokens.find(x => x.id === d.id);
   if (measure?.temp) measure = null;
   if (!t) return renderMesa();
@@ -1718,13 +1735,16 @@ function queueZoom(mul, cx, cy, fixed) {
   if (!zoomRaf) zoomRaf = requestAnimationFrame(() => { zoomRaf = 0; setZoom(...zoomQueued); zoomQueued = null; });
 }
 
-function toggleMeasure(on = tool !== 'measure') {
-  tool = on ? 'measure' : 'select';
+/* Cambia de herramienta (pulsar la activa vuelve a seleccionar y mover). */
+function setTool(t) {
+  tool = tool === t ? 'select' : t;
   measure = null;
   placing = null;
-  if (on) toast('Regla: arrastra sobre el mapa para medir. Sobre una ficha mide desde su centro y cuenta su altura.');
+  if (tool === 'measure') toast('Regla: arrastra sobre el mapa para medir. Sobre una ficha mide desde su centro y cuenta su altura.');
+  if (tool === 'build') { selectedToken = null; toast(BUILD_HINTS[buildTool()]); }
   renderMesa();
 }
+const toggleMeasure = () => setTool('measure');
 
 function duplicateToken(b, t) {
   const copy = { ...t, id: uid(), x: t.x + 1, y: t.y + 1, z: topZ(b, layerOf(t)) };
@@ -1758,6 +1778,221 @@ function openDrawer(k) {
   if (isCompact()) return setSheet(true, k);
   state.ui.drawer = k;
   commit();
+}
+
+/* ---------- Construir: salas, paredes, pincel de suelo, relleno y goma ---------- */
+const WALL_STYLES = ['muro_piedra', 'muro_ladrillo', 'pared_metal', 'valla', 'muro_codigo'];
+const FLOOR_STYLES = ELEMENTS.filter(e => e.cat === 'suelos').map(e => e.tile);
+const BUILD_TOOLS = [['room', '🏠', 'Sala'], ['wall', '🧱', 'Pared'], ['paint', '🖌️', 'Pincel'], ['fill', '🪣', 'Relleno'], ['erase', '🧽', 'Goma']];
+const BUILD_HINTS = {
+  room: 'Sala: arrastra un rectángulo y se crean el suelo y las paredes. Toca una pared para abrir o cerrar una puerta.',
+  wall: 'Pared: arrastra para trazar un muro recto. Toca una pared para abrir o cerrar una puerta.',
+  paint: 'Pincel: arrastra para pintar el suelo casilla a casilla.',
+  fill: 'Relleno: toca una zona y se pinta entera; las paredes la cierran.',
+  erase: 'Goma: arrastra para borrar lo de encima en cada casilla (suelo pintado, paredes, objetos). No borra personajes ni lo bloqueado.',
+};
+const GENRE_MATS = { fantasia: ['losas', 'muro_piedra'], magia: ['losas', 'muro_piedra'], futurista: ['metal', 'pared_metal'], contemporaneo: ['baldosa', 'muro_ladrillo'], ciber: ['datos', 'muro_codigo'] };
+const buildTool = () => (BUILD_TOOLS.some(([k]) => k === state.ui.build) ? state.ui.build : 'room');
+const tileEl = style => ELEMENTS.find(e => e.tile === style);
+const isWall = t => !!t.tile && WALL_STYLES.includes(t.tile);
+const covers = (t, x, y) => x + 0.5 >= t.x && x + 0.5 < t.x + tW(t) && y + 0.5 >= t.y && y + 0.5 < t.y + tH(t);
+const DOORS = ['puerta', 'puerta_doble', 'compuerta', 'escotilla', 'porton'];
+
+/* Materiales de suelo y pared: los elegidos, o los típicos del género. */
+function buildMats() {
+  const def = GENRE_MATS[libGenre()] || GENRE_MATS[{ noir: 'contemporaneo', scifi: 'futurista', fantasia: 'fantasia' }[state.tono]];
+  return {
+    floor: FLOOR_STYLES.includes(state.ui.floorMat) ? state.ui.floorMat : def[0],
+    wall: WALL_STYLES.includes(state.ui.wallMat) ? state.ui.wallMat : def[1],
+  };
+}
+
+function buildBarHTML() {
+  const bt = buildTool(), { floor, wall } = buildMats();
+  const sw = st => `<i class="sw" style="background:${TILE_STYLES[st].color}"></i>`;
+  const noFloor = bt === 'room' && state.ui.roomFloor === false;
+  return `<div class="build-bar" role="toolbar" aria-label="Construir">
+    ${BUILD_TOOLS.map(([k, ico, name], i) => `<button class="tool-chip ${bt === k ? 'on' : ''}" data-build="${k}" title="${esc(BUILD_HINTS[k])} (${i + 1})" aria-pressed="${bt === k}"><span>${ico}</span><span class="lbl">${name}</span></button>`).join('')}
+    ${bt === 'erase' ? '' : `<span class="mats">
+      ${bt !== 'wall' ? `<label class="mat" title="Suelo">${noFloor ? '' : sw(floor)}<select id="mat-floor" aria-label="Suelo">
+        ${bt === 'room' ? `<option value="" ${noFloor ? 'selected' : ''}>Sin suelo</option>` : ''}
+        ${FLOOR_STYLES.map(st => `<option value="${st}" ${st === floor && !noFloor ? 'selected' : ''}>${esc(TILE_STYLES[st].name)}</option>`).join('')}</select></label>` : ''}
+      ${['room', 'wall'].includes(bt) ? `<label class="mat" title="Pared">${sw(wall)}<select id="mat-wall" aria-label="Pared">
+        ${WALL_STYLES.map(st => `<option value="${st}" ${st === wall ? 'selected' : ''}>${esc(TILE_STYLES[st].name)}</option>`).join('')}</select></label>` : ''}
+    </span>`}
+    <button class="btn tiny" data-build-done title="Volver a seleccionar y mover (Esc)">Hecho</button>
+  </div>`;
+}
+
+/* Suelo pintado: una tira por cada tramo seguido del mismo material en una fila.
+   El dibujo se ancla al tablero para que las casillas vecinas casen. */
+function paintHTML(b, cell) {
+  const P = b.paint || {};
+  if (!Object.keys(P).length) return '';
+  let s = '';
+  for (let y = 0; y < b.rows; y++) {
+    for (let x = 0; x < b.cols;) {
+      const st = P[x + ',' + y];
+      if (!st) { x++; continue; }
+      let n = 1;
+      while (x + n < b.cols && P[x + n + ',' + y] === st) n++;
+      s += `<div class="paint tile-${st}" style="left:${x * cell}px;top:${y * cell}px;width:${n * cell}px;height:${cell}px;background-position:${-x * cell}px ${-y * cell}px"></div>`;
+      x += n;
+    }
+  }
+  return s;
+}
+
+function addTile(b, style, x, y, w, h, extra = {}) {
+  return Object.assign(addElement(b, tileEl(style), x, y, w, h), extra);
+}
+
+/* Quita una casilla de un suelo o una pared; lo que queda se parte en tramos. */
+function cutTile(b, t, cx, cy) {
+  const x = Math.round(t.x), y = Math.round(t.y), w = Math.round(tW(t)), h = Math.round(tH(t));
+  b.tokens = b.tokens.filter(o => o !== t);
+  [[x, y, w, cy - y], [x, cy + 1, w, y + h - cy - 1], [x, cy, cx - x, 1], [cx + 1, cy, x + w - cx - 1, 1]]
+    .filter(([, , pw, ph]) => pw > 0 && ph > 0)
+    .forEach(([px, py, pw, ph]) => b.tokens.push({ ...t, id: uid(), x: px, y: py, w: pw, h: ph }));
+}
+
+/* Sala: suelo en todo el rectángulo y paredes en el borde, agrupados. */
+function buildRoom(b, x, y, w, h) {
+  const { floor, wall } = buildMats(), grp = uid();
+  if (state.ui.roomFloor !== false) addTile(b, floor, x, y, w, h, { grp });
+  addTile(b, wall, x, y, w, 1, { grp });
+  addTile(b, wall, x, y + h - 1, w, 1, { grp });
+  addTile(b, wall, x, y + 1, 1, h - 2, { grp });
+  addTile(b, wall, x + w - 1, y + 1, 1, h - 2, { grp });
+}
+
+/* Toca una pared: se abre una puerta; toca la puerta: vuelve a ser pared. */
+function toggleDoor(b, cx, cy) {
+  const top = stackOrder(b).reverse();
+  const door = top.find(t => t.piece && DOORS.includes(t.piece) && covers(t, cx, cy));
+  if (door) {
+    if (door.lock) return false;
+    b.tokens = b.tokens.filter(t => t !== door);
+    if (door.wallStyle) addTile(b, door.wallStyle, cx, cy, 1, 1, door.grp ? { grp: door.grp } : {});
+    return true;
+  }
+  const wall = top.find(t => isWall(t) && covers(t, cx, cy));
+  if (!wall || wall.rot || wall.lock) return false;
+  const vertical = tH(wall) > tW(wall);
+  cutTile(b, wall, cx, cy);
+  const el = ELEMENTS.find(e => e.id === (['pared_metal', 'muro_codigo'].includes(wall.tile) ? 'compuerta' : 'puerta'));
+  const d = addElement(b, el, cx, cy);
+  Object.assign(d, { rot: vertical ? 90 : 0, wallStyle: wall.tile }, wall.grp ? { grp: wall.grp } : {});
+  return true;
+}
+
+/* Pared recta de A a B, siguiendo el eje en el que más se ha arrastrado. */
+function wallSpan(a, p) {
+  const ax = Math.floor(a.x), ay = Math.floor(a.y), px = Math.floor(p.x), py = Math.floor(p.y);
+  return Math.abs(px - ax) >= Math.abs(py - ay)
+    ? { x: Math.min(ax, px), y: ay, w: Math.abs(px - ax) + 1, h: 1 }
+    : { x: ax, y: Math.min(ay, py), w: 1, h: Math.abs(py - ay) + 1 };
+}
+function rectSpan(b, a, p) {
+  const x = clamp(Math.floor(Math.min(a.x, p.x)), 0, b.cols - 1), y = clamp(Math.floor(Math.min(a.y, p.y)), 0, b.rows - 1);
+  return { x, y, w: clamp(Math.floor(Math.max(a.x, p.x)), 0, b.cols - 1) - x + 1, h: clamp(Math.floor(Math.max(a.y, p.y)), 0, b.rows - 1) - y + 1 };
+}
+
+/* Relleno: la zona del mismo suelo que la casilla tocada, sin atravesar paredes. */
+function floodPaint(b, sx, sy, style) {
+  const P = (b.paint ||= {}), from = P[sx + ',' + sy] || '';
+  if (from === style) return 0;
+  const walls = new Set();
+  b.tokens.filter(isWall).forEach(t => {
+    for (let x = Math.floor(t.x); x < Math.ceil(t.x + tW(t)); x++)
+      for (let y = Math.floor(t.y); y < Math.ceil(t.y + tH(t)); y++) walls.add(x + ',' + y);
+  });
+  if (walls.has(sx + ',' + sy)) return 0;
+  const seen = new Set([sx + ',' + sy]), stack = [[sx, sy]];
+  let n = 0;
+  while (stack.length) {
+    const [x, y] = stack.pop();
+    P[x + ',' + y] = style;
+    n++;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      const k = nx + ',' + ny;
+      if (nx < 0 || ny < 0 || nx >= b.cols || ny >= b.rows || seen.has(k) || walls.has(k) || (P[k] || '') !== from) continue;
+      seen.add(k);
+      stack.push([nx, ny]);
+    }
+  }
+  return n;
+}
+
+/* Goma: quita lo de más arriba de la casilla (o el suelo pintado si no hay nada). */
+function eraseCell(b, cx, cy) {
+  const t = stackOrder(b).reverse().find(o => !o.lock && !o.charId && covers(o, cx, cy));
+  if (t) {
+    if (t.tile && !t.rot) cutTile(b, t, cx, cy);
+    else b.tokens = b.tokens.filter(o => o !== t);
+    return true;
+  }
+  if (b.paint?.[cx + ',' + cy]) { delete b.paint[cx + ',' + cy]; return true; }
+  return false;
+}
+
+/* Pincel y goma: cada casilla por la que pasa el trazo, sin saltarse ninguna. */
+function buildStroke(b, p) {
+  const to = { x: Math.floor(p.x), y: Math.floor(p.y) }, from = drag.last || to;
+  const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+  let changed = false;
+  for (let i = 0; i <= steps; i++) {
+    const x = Math.round(from.x + (to.x - from.x) * (steps ? i / steps : 0)), y = Math.round(from.y + (to.y - from.y) * (steps ? i / steps : 0));
+    const k = x + ',' + y;
+    if (x < 0 || y < 0 || x >= b.cols || y >= b.rows || drag.done.has(k)) continue;
+    drag.done.add(k);
+    if (buildTool() === 'paint') { (b.paint ||= {})[k] = buildMats().floor; changed = true; }
+    else changed = eraseCell(b, x, y) || changed;
+  }
+  drag.last = to;
+  if (!changed) return;
+  if (buildTool() === 'paint') $('#paint-layer').innerHTML = paintHTML(b, cellSize());
+  else { const d = drag; renderMesa(); drag = d; }
+}
+
+function buildEnd(b, d, p) {
+  const bt = buildTool(), cx = Math.floor(d.a.x), cy = Math.floor(d.a.y);
+  if (bt === 'fill') { if (!floodPaint(b, cx, cy, buildMats().floor)) toast('Esa zona ya tiene ese suelo (o es una pared).'); return; }
+  if (bt !== 'room' && bt !== 'wall') return;
+  if (!d.moved) {
+    if (toggleDoor(b, cx, cy)) return;
+    if (bt === 'wall') addTile(b, buildMats().wall, cx, cy, 1, 1);
+    else toast(BUILD_HINTS.room);
+    return;
+  }
+  if (bt === 'wall') { const r = wallSpan(d.a, p); addTile(b, buildMats().wall, r.x, r.y, r.w, r.h); return; }
+  const r = rectSpan(b, d.a, p);
+  if (r.w < 3 || r.h < 3) return toast('Una sala necesita al menos 3×3 casillas.');
+  buildRoom(b, r.x, r.y, r.w, r.h);
+}
+
+/* Vista previa de la herramienta: la sala o la pared que se va a crear, o la casilla bajo el pincel. */
+function showBuildGhost(p, a) {
+  const g = $('#place-ghost'), b = activeBoard(), cell = cellSize(), bt = buildTool(), { floor, wall } = buildMats();
+  if (!g) return;
+  if (!inBoard(b, p)) { g.style.display = 'none'; return; }
+  const sc = b.scale || DEFAULT_SCALE;
+  let r = { x: Math.floor(p.x), y: Math.floor(p.y), w: 1, h: 1 }, cls = 'place-ghost build-cell', label = '';
+  if (a && bt === 'room') {
+    r = rectSpan(b, a, p);
+    cls = `place-ghost token tile tile-${state.ui.roomFloor === false ? 'none' : floor}`;
+    label = `${fmtM(r.w * sc)} × ${fmtM(r.h * sc)}`;
+  } else if (a && bt === 'wall') {
+    r = wallSpan(a, p);
+    cls = `place-ghost token tile tile-${wall} ${r.h > r.w ? 'v' : 'h'}`;
+    label = fmtM(Math.max(r.w, r.h) * sc);
+  } else if (bt === 'paint' || bt === 'fill') cls = `place-ghost token tile tile-${floor}`;
+  else if (bt === 'erase') cls = 'place-ghost build-cell erase';
+  g.className = cls;
+  g.innerHTML = label ? `<span class="tk-name">${label}</span>` : '';
+  Object.assign(g.style, { display: '', left: r.x * cell + 'px', top: r.y * cell + 'px', width: r.w * cell + 'px', height: r.h * cell + 'px',
+    boxShadow: a && bt === 'room' ? `inset 0 0 0 ${cell}px ${TILE_STYLES[wall].color}` : '' });
+  g.style.setProperty('--cell', cell + 'px');
 }
 
 /* ---------- Menú contextual (botón derecho o mantener pulsado) ---------- */
@@ -1927,6 +2162,8 @@ function mapKey(e) {
   if (k === '-') { setZoom((state.ui.zoomMul || 1) / 1.5); return done(); }
   if (k === '0') { setZoom(1); return done(); }
   if (k === 'm') { toggleMeasure(); return done(); }
+  if (k === 'b') { setTool('build'); return done(); }
+  if (tool === 'build' && BUILD_TOOLS[k - 1]) { state.ui.build = BUILD_TOOLS[k - 1][0]; toast(BUILD_HINTS[state.ui.build]); renderMesa(); return done(); }
   if (!t) return false;
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (arrows[k] && !t.lock) {
@@ -1943,7 +2180,7 @@ function mapKey(e) {
 
 /* ---------- Deshacer y rehacer (cambios del tablero activo) ---------- */
 let undoStack = [], redoStack = [], undoBase = null, undoBoard = null, undoT = 0;
-const boardSnap = b => JSON.stringify({ name: b.name, cols: b.cols, rows: b.rows, tint: b.tint, showGrid: b.showGrid, scale: b.scale, coords: b.coords, tokens: b.tokens });
+const boardSnap = b => JSON.stringify({ name: b.name, cols: b.cols, rows: b.rows, tint: b.tint, showGrid: b.showGrid, scale: b.scale, coords: b.coords, paint: b.paint, tokens: b.tokens });
 
 /* Se llama en cada guardado: si el tablero ha cambiado, el estado anterior pasa a la pila.
    Los cambios seguidos (deslizar un control, varias teclas) cuentan como uno solo. */
@@ -2852,6 +3089,7 @@ function bind() {
     clearTimeout(longPress);
     drag = null;
     if (placing) { placing = null; return renderMesa(); }
+    if (tool === 'build') return setTool('select');
     const tokEl = e.target.closest('.token');
     openCtx(e.clientX, e.clientY, tokEl ? tokEl.dataset.token : null, boardPoint(e));
   });
@@ -2883,7 +3121,9 @@ function bind() {
     else if (d.sheetClose !== undefined) return setSheet(false);
     else if (d.names !== undefined) state.ui.names = !state.ui.names;
     else if (d.zoom) return setZoom(d.zoom === 'fit' ? 1 : (state.ui.zoomMul || 1) * (d.zoom === 'in' ? 1.5 : 1 / 1.5));
-    else if (d.tool) return toggleMeasure();
+    else if (d.tool) return setTool(d.tool);
+    else if (d.build) { state.ui.build = d.build; toast(BUILD_HINTS[d.build]); }
+    else if (d.buildDone !== undefined) return setTool('select');
     else if (d.snap !== undefined) { state.ui.snap = !snapOn(); toast(snapOn() ? 'Ajuste a la rejilla activado.' : 'Posición libre: se mueve en cuartos de casilla.'); }
     else if (d.undo !== undefined) return undo();
     else if (d.redo !== undefined) return undo(true);
@@ -3001,6 +3241,8 @@ function bind() {
     } else if (t.id === 'tk-size' && tok) tok.size = Number(t.value);
     else if (t.id === 'tk-w' && tok) tok.w = clamp(Number(t.value) || 1, 1, b.cols - tok.x);
     else if (t.id === 'tk-h' && tok) tok.h = clamp(Number(t.value) || 1, 1, b.rows - tok.y);
+    else if (t.id === 'mat-floor') { state.ui.roomFloor = !!t.value; if (t.value) state.ui.floorMat = t.value; }
+    else if (t.id === 'mat-wall') state.ui.wallMat = t.value;
     else if (t.id === 'pz-kit') state.ui.kit = t.value;
     else if (t.id === 'pz-side') state.ui.side = t.value;
     else if (t.id === 'tk-edit-label' && tok) tok.label = t.value.trim() || tok.label;
@@ -3190,7 +3432,7 @@ function bind() {
       if (sheetOpen) setSheet(false);
       if (state.tab === 'mesa' && !e.target.closest('input, textarea, select, dialog')) {
         if (placing) placing = null;
-        else if (tool === 'measure' || measure) { tool = 'select'; measure = null; }
+        else if (tool !== 'select' || measure) { tool = 'select'; measure = null; }
         else selectedToken = null;
         return renderMesa();
       }

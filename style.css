@@ -1201,3 +1201,30 @@ body[data-tab="mesa"] { overflow: hidden; }
   .map-sel { height: 40px; }
   .map-hint { white-space: normal; font-size: .75em; line-height: 1.2; }
 }
+
+/* =========================================================
+   Construir: suelo pintado, barra de herramientas y vistas previas
+   ========================================================= */
+.paint-layer { position: absolute; inset: 0; pointer-events: none; }
+.board .paint { position: absolute; border-radius: 0 !important; box-shadow: none !important; }
+.board-wrap.building, .board-wrap.building .token { cursor: crosshair; }
+.build-bar {
+  flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: .25em; overflow-x: auto; scrollbar-width: thin;
+  background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); padding: .15em .3em;
+}
+.build-bar > * { flex: none; }
+.tool-chip {
+  display: inline-flex; align-items: center; gap: .25em; height: 32px; padding: 0 .5em; font: inherit; font-size: .82em;
+  background: none; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer;
+}
+.tool-chip.on { border-color: var(--accent); background: var(--accent); color: var(--accent-ink, #111); }
+.build-bar .mats { display: inline-flex; gap: .25em; margin-left: .2em; }
+.build-bar .mat { display: inline-flex; align-items: center; gap: .2em; margin: 0; }
+.build-bar .mat select { font-size: .8em; max-width: 9.5em; padding: .2em; }
+.build-bar .btn { margin-left: auto; }
+.sw { display: inline-block; width: 16px; height: 16px; border-radius: 3px; border: 1px solid rgba(0,0,0,.4); }
+.place-ghost.build-cell { outline: 2px solid var(--accent); background: rgba(255,255,255,.12); }
+.place-ghost.build-cell.erase { outline-color: #e05a4f; background: rgba(224,90,79,.25); }
+.place-ghost.tile-none { background: rgba(255,255,255,.08); }
+@media (max-width: 1500px) { .tool-chip .lbl { display: none; } }
+@media (max-width: 760px) { .tool-chip { height: 30px; padding: 0 .4em; } .build-bar .mat select { max-width: 7.5em; } }
