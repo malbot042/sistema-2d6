@@ -91,6 +91,9 @@ let placing = null;         // elemento de la biblioteca que se está colocando 
 let addAt = null;           // casilla elegida con «Añadir aquí…»
 let clip = null;            // ficha copiada
 let lastPt = null;          // último punto del tablero bajo el puntero (para pegar)
+let view = { x: null, y: null };  // posición del tablero dentro del marco (px); null = centrado
+let spaceDown = false;      // barra espaciadora pulsada: arrastrar desplaza el mapa
+let panHintShown = false;
 
 /* En pantallas estrechas el panel de dados se abre por encima en lugar de ocupar columna. */
 const isCompact = () => matchMedia('(max-width: 1100px)').matches;
@@ -1006,12 +1009,10 @@ const miniPips = (n, max, on, off) => on.repeat(n) + off.repeat(Math.max(0, max 
 
 function renderMesa(opts = {}) {
   const b = activeBoard();
-  if (pendingFit) state.ui.zoomMul = 1;
+  if (pendingFit) { state.ui.zoomMul = 1; view = { x: null, y: null }; }
   const cell = cellSize();
   const bg = boardBG(b);
   // Se conserva el desplazamiento del mapa ampliado entre renders
-  const oldWrap = $('#board-wrap');
-  const scroll = oldWrap ? [oldWrap.scrollLeft, oldWrap.scrollTop] : [0, 0];
   const mul = state.ui.zoomMul || 1;
   const placingEl = placing && ELEMENTS.find(e => e.id === placing);
 
@@ -1080,13 +1081,24 @@ function renderMesa(opts = {}) {
   const z = state.zoom;
   fitZoom();
   if (Math.abs(state.zoom - z) > 0.001) { save(); return renderMesa(opts); }
-  const wrap = $('#board-wrap'), board = $('#board');
   if (opts.anchor) {
-    // Mantiene bajo el puntero el mismo punto del mapa al acercar o alejar
-    wrap.scrollLeft = board.offsetLeft + opts.anchor.px * cell - opts.anchor.ox;
-    wrap.scrollTop = board.offsetTop + opts.anchor.py * cell - opts.anchor.oy;
-  } else [wrap.scrollLeft, wrap.scrollTop] = scroll;
+    // Mantiene bajo el puntero (o los dedos) el mismo punto del mapa al acercar o alejar
+    view = { x: opts.anchor.ox - opts.anchor.px * cell, y: opts.anchor.oy - opts.anchor.py * cell };
+  }
+  applyView();
   if (ctxFor) renderCtx();
+}
+
+/* Coloca el tablero en el marco. Sin zoom va centrado; con zoom se desplaza libremente
+   (el punto bajo el puntero no se mueve al acercar), sin perderse: siempre cubre el centro del marco. */
+function applyView() {
+  const wrap = $('#board-wrap'), board = $('#board');
+  if (!wrap || !board) return;
+  const zoomed = (state.ui.zoomMul || 1) > 1;
+  const lim = (v, W, bw) => (v == null || !zoomed ? (W - bw) / 2 : clamp(v, W / 2 - bw, W / 2));
+  view = { x: lim(view.x, wrap.clientWidth, board.offsetWidth), y: lim(view.y, wrap.clientHeight, board.offsetHeight) };
+  board.style.left = view.x + 'px';
+  board.style.top = view.y + 'px';
 }
 
 /* Barra de escala con una medida redonda (0,5 m, 1 m, 5 m…) de entre 40 y 100 px. */
@@ -1384,7 +1396,8 @@ function drawerEscenario(b) {
       <div class="sec-title">Manejo del mapa</div>
       <ul>
         <li><b>Botón derecho</b> (o <b>mantener pulsado</b>): girar, escalar, transparencia, capa, altura, duplicar, bloquear…</li>
-        <li><b>Rueda</b> o <b>dos dedos</b>: zoom. Con zoom, arrastra el fondo para moverte.</li>
+        <li><b>Rueda</b> o <b>pellizco</b>: zoom hacia el puntero. Con zoom, arrastrar desplaza el mapa (también con dos dedos, el botón central o Espacio + arrastrar); para mover una pieza, tócala primero y luego arrástrala.</li>
+        <li>Los suelos, ríos y muros también se tocan primero para moverlos, así no se arrastran sin querer.</li>
         <li><b>📏</b> mide en metros; al mover una ficha se ve la distancia recorrida.</li>
         <li><b>🧲</b> ajusta a la rejilla; sin él, posición libre.</li>
         <li>Teclas: Supr quita · Ctrl+D duplica · Ctrl+C/V copia y pega · Ctrl+Z deshace · Q/E giran · [ ] cambian el orden · flechas mueven · + − 0 zoom · M regla.</li>
@@ -1512,7 +1525,8 @@ function onBoardPointerDown(e) {
     if (measure?.temp) measure = null;
     if (wasMoving) renderMesa();
     const [p1, p2] = [...pointers.values()];
-    pinch = { d0: Math.hypot(p1.x - p2.x, p1.y - p2.y) || 1, mul0: state.ui.zoomMul || 1 };
+    const mid = boardPoint({ clientX: (p1.x + p2.x) / 2, clientY: (p1.y + p2.y) / 2 });
+    pinch = { d0: Math.hypot(p1.x - p2.x, p1.y - p2.y) || 1, mul0: state.ui.zoomMul || 1, px: mid.x, py: mid.y };
     return;
   }
   if (pointers.size > 2) return;
@@ -1521,7 +1535,8 @@ function onBoardPointerDown(e) {
   lastPt = p;
   try { wrap.setPointerCapture(e.pointerId); } catch (err) { /* puntero ya liberado */ }
   const base = { sx: e.clientX, sy: e.clientY, moved: false };
-  if (e.button === 1) { drag = { ...base, mode: 'pan', sl: wrap.scrollLeft, st: wrap.scrollTop }; return; }
+  const pan = extra => ({ ...base, mode: 'pan', vx: view.x, vy: view.y, ...extra });
+  if (e.button === 1 || spaceDown) { drag = pan(); return; }
   if (placing) { drag = { ...base, mode: 'place', a: p }; return; }
   if (tool === 'measure') {
     // «Medir desde aquí» deja el origen fijo: el siguiente toque marca el destino
@@ -1540,7 +1555,10 @@ function onBoardPointerDown(e) {
     drag = null;
     openCtx(d.sx, d.sy, t ? t.id : null, p);
   }, 550);
-  if (!t || t.lock) { drag = { ...base, mode: 'pan', sl: wrap.scrollLeft, st: wrap.scrollTop, tokId: t ? t.id : null }; return; }
+  // Se arrastra directamente lo que no es suelo; los suelos y, con zoom, cualquier pieza
+  // hay que seleccionarlos antes (un toque); si no, arrastrar desplaza el mapa
+  const zoomed = (state.ui.zoomMul || 1) > 1;
+  if (!t || t.lock || (selectedToken !== t.id && (isFloor(t) || zoomed))) { drag = pan({ tokId: t ? t.id : null }); return; }
   drag = { ...base, mode: e.target.closest('.tk-resize') ? 'resize' : 'move', el: tokEl, id: t.id,
     ox: tokEl.offsetLeft, oy: tokEl.offsetTop, ow: tokEl.offsetWidth, oh: tokEl.offsetHeight, x0: t.x, y0: t.y };
 }
@@ -1550,7 +1568,7 @@ function onBoardPointerMove(e) {
   if (pinch) {
     if (pointers.size < 2) return;
     const [p1, p2] = [...pointers.values()];
-    queueZoom(pinch.mul0 * Math.hypot(p1.x - p2.x, p1.y - p2.y) / pinch.d0, (p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
+    queueZoom(pinch.mul0 * Math.hypot(p1.x - p2.x, p1.y - p2.y) / pinch.d0, (p1.x + p2.x) / 2, (p1.y + p2.y) / 2, { px: pinch.px, py: pinch.py });
     return;
   }
   if (!$('#board')) return;
@@ -1567,7 +1585,12 @@ function onBoardPointerMove(e) {
   drag.moved = true;
   clearTimeout(longPress);
   const cell = cellSize();
-  if (drag.mode === 'pan') { const w = $('#board-wrap'); w.scrollLeft = drag.sl - dx; w.scrollTop = drag.st - dy; return; }
+  if (drag.mode === 'pan') {
+    if ((state.ui.zoomMul || 1) <= 1) return;
+    view = { x: drag.vx + dx, y: drag.vy + dy };
+    applyView();
+    return;
+  }
   if (drag.mode === 'measure') { measure.b = measurePoint(b, boardPoint(e)); drawMeasure(); return; }
   if (drag.mode === 'place') { showGhost(boardPoint(e), drag.a); return; }
   const t = b.tokens.find(x => x.id === drag.id);
@@ -1607,10 +1630,11 @@ function onBoardPointerUp(e) {
   const b = activeBoard(), cell = cellSize();
   if (d.mode === 'pan') {
     if (d.moved) return;
-    // Toque sin arrastrar en el fondo o en algo bloqueado: selecciona o deselecciona
-    const next = d.tokId && selectedToken !== d.tokId ? d.tokId : null;
-    if (next === selectedToken) return;
-    selectedToken = next;
+    // Toque sin arrastrar: selecciona la pieza (o deselecciona en el fondo)
+    const t = d.tokId && b.tokens.find(x => x.id === d.tokId);
+    if (t) return selectTokenTap(t);
+    if (!selectedToken) return;
+    selectedToken = null;
     return renderMesa();
   }
   if (d.mode === 'measure') return;
@@ -1630,12 +1654,15 @@ function onBoardPointerUp(e) {
     t.y = snapV(d.y0 + (e.clientY - d.sy) / cell);
     clampToBoard(b, t);
     save();
-  } else {
-    selectedToken = selectedToken === t.id ? null : t.id;
-    if (selectedToken) {
-      if (!['anadir', 'escenario'].includes(state.ui.drawer)) state.ui.drawer = 'fichas';
-      if (t.charId) { state.roller.charId = t.charId; state.roller.aspect = ''; state.roller.estados = []; renderRoller(); }
-    }
+  } else return selectTokenTap(t);
+  renderMesa();
+}
+
+function selectTokenTap(t) {
+  selectedToken = selectedToken === t.id ? null : t.id;
+  if (selectedToken) {
+    if (!['anadir', 'escenario'].includes(state.ui.drawer)) state.ui.drawer = 'fichas';
+    if (t.charId) { state.roller.charId = t.charId; state.roller.aspect = ''; state.roller.estados = []; renderRoller(); }
   }
   renderMesa();
 }
@@ -1650,23 +1677,32 @@ function fitZoom() {
   state.zoom = clamp(Math.floor(fit * (state.ui.zoomMul || 1) * 100) / 100, 0.1, 8);
 }
 
-function setZoom(mul, cx, cy) {
+function setZoom(mul, cx, cy, fixed) {
   const wrap = $('#board-wrap'), board = $('#board');
   if (!wrap) return;
   mul = clamp(mul, 1, ZOOM_MAX);
-  if (Math.abs(mul - (state.ui.zoomMul || 1)) < 0.01) return;
   const wr = wrap.getBoundingClientRect(), br = board.getBoundingClientRect(), cell = cellSize();
   if (cx == null) { cx = wr.left + wr.width / 2; cy = wr.top + wr.height / 2; }
-  const anchor = { px: (cx - br.left) / cell, py: (cy - br.top) / cell, ox: cx - wr.left - wrap.clientLeft, oy: cy - wr.top - wrap.clientTop };
+  const anchor = { px: fixed ? fixed.px : (cx - br.left) / cell, py: fixed ? fixed.py : (cy - br.top) / cell, ox: cx - wr.left - wrap.clientLeft, oy: cy - wr.top - wrap.clientTop };
+  if (Math.abs(mul - (state.ui.zoomMul || 1)) < 0.01) {
+    // Mismo zoom: con dos dedos solo se desplaza el mapa
+    if (fixed) { view = { x: anchor.ox - anchor.px * cell, y: anchor.oy - anchor.py * cell }; applyView(); }
+    return;
+  }
+  const wasFit = (state.ui.zoomMul || 1) <= 1;
   state.ui.zoomMul = mul;
   save();
-  renderMesa({ anchor });
+  renderMesa({ anchor: mul > 1 ? anchor : null });
+  if (wasFit && mul > 1 && !panHintShown) {
+    panHintShown = true;
+    toast('Con zoom, arrastra para moverte por el mapa. Para mover una pieza, tócala primero y luego arrástrala.');
+  }
 }
 
 /* La rueda y el pellizco piden muchos zooms seguidos: se aplica uno por fotograma. */
 let zoomQueued = null, zoomRaf = 0;
-function queueZoom(mul, cx, cy) {
-  zoomQueued = [mul, cx, cy];
+function queueZoom(mul, cx, cy, fixed) {
+  zoomQueued = [mul, cx, cy, fixed];
   if (!zoomRaf) zoomRaf = requestAnimationFrame(() => { zoomRaf = 0; setZoom(...zoomQueued); zoomQueued = null; });
 }
 
@@ -3130,7 +3166,10 @@ function bind() {
   });
 
   /* Atajo: «R» para tirar (si no se está escribiendo) */
+  addEventListener('keyup', e => { if (e.key === ' ') spaceDown = false; });
+  addEventListener('blur', () => (spaceDown = false));
   document.addEventListener('keydown', e => {
+    if (e.key === ' ' && state.tab === 'mesa' && !e.target.closest('input, textarea, select, button, dialog')) { spaceDown = true; e.preventDefault(); return; }
     if (e.key === 'Escape') {
       closePopovers();
       if (ctxFor) return closeCtx();

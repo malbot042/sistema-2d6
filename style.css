@@ -988,8 +988,8 @@ body[data-tab="mesa"] { overflow: hidden; }
 /* =========================================================
    Mapa siempre completo, centrado y sin scroll
    ========================================================= */
-#tab-mesa .board-wrap { overflow: hidden; display: flex; position: relative; touch-action: none; }
-#tab-mesa .board-wrap .board { margin: auto; }
+#tab-mesa .board-wrap { overflow: hidden; display: block; position: relative; touch-action: none; }
+#tab-mesa .board-wrap .board { position: absolute; margin: 0; }
 .board { flex: none; }
 
 /* Fondo neutro (tapete gris) cuando el tablero no tiene mapa: igual en todos los estilos */
@@ -1091,7 +1091,7 @@ body[data-tab="mesa"] { overflow: hidden; }
 /* =========================================================
    Herramientas del mapa: zoom, regla, rejilla, deshacer
    ========================================================= */
-#tab-mesa .board-wrap.zoomed { overflow: auto; cursor: grab; }
+#tab-mesa .board-wrap.zoomed, #tab-mesa .board-wrap.zoomed .token:not(.selected) { cursor: grab; }
 .board-wrap.measuring, .board-wrap.measuring .token { cursor: crosshair; }
 .board-wrap.placing, .board-wrap.placing .token { cursor: copy; }
 .map-tools {
