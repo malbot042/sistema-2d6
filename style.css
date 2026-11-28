@@ -1285,3 +1285,7 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
 @media (max-width: 760px) {
   .map-bar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "tools zoom" "sel sel"; }
 }
+
+/* Llegada por un enlace (#dados, #personajes/<nombre>): un destello señala el destino */
+@keyframes flash-ring { 0%, 60% { box-shadow: 0 0 0 4px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.flash { animation: flash-ring 1.6s ease-out; }

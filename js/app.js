@@ -27,7 +27,7 @@
      Selección múltiple y conjuntos · Construir · Generador de planos ·
      Exportar e importar un mapa · Menú contextual · Atajos ·
      Deshacer · vistas de Personajes, Relojes, Amenazas, Reglas y
-     Manual · Eventos · arranque.
+     Manual · Direcciones navegables (#mapa, #dados…) · Eventos · arranque.
    Documentación ampliada: js/README.md.
    ========================================================= */
 
@@ -796,6 +796,7 @@ function renderChrome() {
   const actor = charById(state.roller.charId);
   $('#fab-dice span').textContent = actor ? `Tirar · ${actor.name.split(' ')[0]}` : 'Tirar';
   if (!$('#skin-pop').hidden) renderSkinPop();
+  syncRoute();
 }
 
 /* Un solo selector: cada estilo pertenece a una ambientación, que fija
@@ -3791,6 +3792,81 @@ function quickRefHTML() {
     </details>`;
 }
 
+/* ---------- Direcciones navegables (#mapa, #dados, #relojes…) ----------
+   Cada pantalla tiene su dirección: se puede enlazar, guardar en favoritos y
+   usar «atrás» y «adelante» del navegador.
+     #mapa[/<escenario>]  la Mesa (alias #mesa)       #dados        panel de dados
+     #aventuras · #personajes[/<nombre>] · #relojes · #amenazas
+     #reglas (hoja rápida) · #reglas/manual[/<sección>]
+   La dirección se calcula del estado (routeOf) y se escribe al pintar (syncRoute);
+   al abrir un enlace o ir atrás se aplica al estado (applyRoute). */
+const ROUTE_TABS = { mapa: 'mesa', mesa: 'mesa', aventuras: 'aventuras', personajes: 'personajes', relojes: 'relojes', amenazas: 'amenazas', reglas: 'reglas' };
+let diceFocus = false;       // se llegó por #dados (en pantallas grandes el panel ya está a la vista)
+let charFocus = '';          // personaje enlazado con #personajes/<nombre>
+let routeReplace = true;     // la próxima dirección sustituye a la actual en vez de añadirse al historial
+let routeTab = null;         // pantalla de la última dirección escrita
+
+/* Nombre para la dirección; si dos escenarios se llaman igual, el segundo lleva -2, etc. */
+function boardSlug(b) {
+  const slug = fileSlug(b.name), same = state.boards.filter(x => fileSlug(x.name) === slug);
+  return same.length > 1 && same.indexOf(b) > 0 ? `${slug}-${same.indexOf(b) + 1}` : slug;
+}
+
+function routeOf() {
+  if (diceOpen || diceFocus) return 'dados';
+  if (state.tab === 'mesa') return 'mapa/' + boardSlug(activeBoard());
+  if (state.tab === 'reglas') return state.ui.rules === 'manual' ? 'reglas/manual/' + manualSection().id : 'reglas';
+  if (state.tab === 'personajes' && charFocus) return 'personajes/' + charFocus;
+  return state.tab;
+}
+
+function syncRoute() {
+  if (PLAYER) return;
+  // Al cambiar de pantalla, escenario o sección se olvidan los enlaces a un personaje o a los dados
+  const key = [state.tab, state.activeBoard, state.ui.rules, state.ui.manual].join('|');
+  if (routeTab !== null && routeTab !== key) { diceFocus = false; charFocus = ''; }
+  routeTab = key;
+  const want = '#' + routeOf();
+  if (decodeURIComponent(location.hash) === want) { routeReplace = false; return; }
+  history[routeReplace ? 'replaceState' : 'pushState'](null, '', want);
+  routeReplace = false;
+}
+
+function applyRoute(hash) {
+  const [head = '', ...rest] = decodeURIComponent(hash.replace(/^#\/?/, '')).split('/').filter(Boolean);
+  routeReplace = true;
+  diceFocus = false;
+  charFocus = '';
+  if (head === 'dados') {
+    if (isCompact()) { diceOpen = true; sheetOpen = false; }
+    else {
+      state.ui.dice = true;
+      diceFocus = true;
+      requestAnimationFrame(() => { const p = $('#dice-panel'); p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash'); });
+    }
+    routeTab = [state.tab, state.activeBoard, state.ui.rules, state.ui.manual].join('|');
+    return;
+  }
+  const tab = ROUTE_TABS[head];
+  if (!tab) return;
+  diceOpen = false;
+  state.tab = tab;
+  if (tab === 'mesa' && rest[0]) {
+    const b = state.boards.find(x => boardSlug(x) === rest[0]);
+    if (b && b.id !== state.activeBoard) { state.activeBoard = b.id; clearSel(); pendingFit = true; }
+  } else if (tab === 'reglas') {
+    state.ui.rules = rest[0] === 'manual' ? 'manual' : 'quick';
+    if (rest[1] && MANUAL.some(m => m.id === rest[1])) state.ui.manual = rest[1];
+  } else if (tab === 'personajes' && rest[0]) {
+    const c = state.characters.find(x => fileSlug(x.name) === rest[0]);
+    if (c) {
+      charFocus = rest[0];
+      requestAnimationFrame(() => { const el = $(`#tab-personajes [data-char="${c.id}"]`); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } });
+    }
+  }
+  routeTab = [state.tab, state.activeBoard, state.ui.rules, state.ui.manual].join('|');
+}
+
 /* =========================================================
    Eventos
    ========================================================= */
@@ -4448,5 +4524,10 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 
 bind();
 bindReglas();
+if (!PLAYER) {
+  if (location.hash) applyRoute(location.hash);
+  // Atrás / adelante del navegador, o un enlace #… dentro de la página
+  addEventListener('hashchange', () => { applyRoute(location.hash); window.scrollTo(0, 0); render(); });
+}
 trackUndo();
 render();

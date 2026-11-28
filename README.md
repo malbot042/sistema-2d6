@@ -35,6 +35,8 @@ La partida se guarda sola en el navegador de quien la abre. Para pasarla a otro 
 - **Reglas**: hoja rápida de una página y el manual completo con buscador (reglas, módulos 1–5, apéndices, aventuras y pregenerados).
 - **Seis estilos visuales** agrupados por ambientación: Expediente, Neón mutante, Puente holográfico, Terminal, Pergamino y Grimorio.
 
+Cada pantalla tiene su dirección (`#mapa`, `#mapa/<escenario>`, `#dados`, `#personajes`, `#relojes`, `#amenazas`, `#reglas/manual/<sección>`…), así que se puede enlazar y el botón **atrás** del navegador funciona; la lista completa está en [ui.md](ui.md#direcciones-de-cada-pantalla).
+
 Atajos: **R** tira los dados y **Esc** cierra los menús. En la mesa: rueda o **+ − 0** para el zoom, **M** regla, **Supr** quita, **Ctrl+D** duplica, **Ctrl+C / Ctrl+V** copia y pega, **Ctrl+Z / Ctrl+Y** deshace y rehace, **Ctrl+A** selecciona todo, **Q / E** giran, **[ ]** cambian el orden, las flechas mueven lo seleccionado, **B** construir, **N** niebla, **H** ocultar a los jugadores y **1–9** colocan un elemento reciente.
 
 ## Estructura

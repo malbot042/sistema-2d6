@@ -151,6 +151,7 @@ La aplicación completa. Está ordenado por bloques, señalados con comentarios 
 | Atajos de teclado | `mapKey` |
 | Deshacer y rehacer | Instantáneas del tablero activo (`trackUndo`, `undo`) |
 | Personajes, Relojes, Amenazas, Reglas, Manual (vistas) | Pantallas de cada pestaña y sus diálogos |
+| Direcciones navegables | `#mapa/<escenario>`, `#dados`, `#personajes/<nombre>`, `#reglas/manual/<sección>`…: `routeOf` calcula la dirección del estado, `syncRoute` la escribe al pintar (añadiendo al historial) y `applyRoute` la aplica al abrir un enlace o ir atrás |
 | **Eventos** | `bind()`: un oyente por zona (delegación de eventos) que despacha por `data-*` |
 | Arranque (final) | Registro de `sw.js` y del manifiesto, `bind()`, primer `render()` |
 

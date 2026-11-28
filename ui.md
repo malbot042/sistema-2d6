@@ -13,6 +13,7 @@ Recorrido por la web, sección a sección. Las reglas del juego están en [HOWTO
 - [Reglas](#reglas)
 - [Móvil y tableta](#móvil-y-tableta)
 - [Guardado y copias](#guardado-y-copias)
+- [Direcciones de cada pantalla](#direcciones-de-cada-pantalla)
 
 ---
 
@@ -212,3 +213,28 @@ Las amenazas son PNJ sin hoja: concepto, un Reloj y dos o tres consecuencias.
 - Para pasar **un solo mapa**: **Mesa → 🗺 Mapa → 💾 Exportar mapa / 📂 Importar mapa**.
 - **⋯ → Reiniciar todo** borra la partida y conserva el estilo elegido. Exporta antes si quieres conservarla.
 - El navegador limita el espacio a unos 5 MB. Si aparece «No se pudo guardar», exporta la partida y reduce las imágenes grandes.
+
+---
+
+## Direcciones de cada pantalla
+
+Cada pantalla tiene su propia dirección: se puede **enlazar**, **guardar en favoritos** o abrir en otra pestaña, y los botones **atrás** y **adelante** del navegador recorren lo visitado. La dirección de la barra cambia sola al moverte por la web.
+
+| Dirección | Abre |
+|---|---|
+| `…/#mapa` (o `#mesa`) | La Mesa, con el escenario activo |
+| `…/#mapa/catacumbas` | La Mesa con ese escenario (su nombre en minúsculas, sin tildes y con guiones; si dos se llaman igual, el segundo lleva `-2`) |
+| `…/#dados` | El panel de dados (en el móvil se abre; en pantallas grandes se resalta) |
+| `…/#aventuras` | Aventuras |
+| `…/#personajes` | Personajes |
+| `…/#personajes/ilsa-rama-alta` | Personajes, con esa hoja a la vista |
+| `…/#relojes` | Relojes |
+| `…/#amenazas` | Amenazas |
+| `…/#reglas` | Reglas: hoja rápida |
+| `…/#reglas/manual` | El manual, en la sección abierta |
+| `…/#reglas/manual/<sección>` | Una sección concreta del manual |
+| `…/?vista=jugadores` | La vista de jugadores (solo el mapa) |
+
+`…` es la dirección de la web, por ejemplo `https://malbot042.github.io/sistema-2d6/#relojes`.
+
+Las direcciones no llevan la partida: abren esa pantalla con la partida guardada en el navegador de quien la abre. Para pasar una partida a otra persona, usa **⋯ → Exportar partida**.
