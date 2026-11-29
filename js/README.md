@@ -9,11 +9,13 @@ La web es **JavaScript sin dependencias ni paso de compilación**: los archivos 
 | [`js/layouts.js`](#jslayoutsjs) | 170 | Fondos, estilos de suelos y muros, planos de ejemplo y conjuntos |
 | [`js/pieces.js`](#jspiecesjs) | 610 | Dibujos de piezas vistas desde arriba, kits de escena y la biblioteca de elementos |
 | [`js/manual.js`](#jsmanualjs) | 120 | Manual completo, **generado** desde `docs/manual.md` |
+| [`js/prompt.js`](#jspromptjs) | 15 | Copia de la guía del narrador, **generada** desde `prompts/narrador.md` |
 | [`js/narrador.js`](#jsnarradorjs) | 820 | Narrador IA con Claude (asistente o DJ completo) y ⚙️ Opciones |
 | [`js/app.js`](#jsappjs) | 4500 | La aplicación: estado, vistas, mapa, eventos |
 | [`sw.js`](#swjs) (raíz) | 50 | Service worker: uso sin conexión |
 | [`tools/screenshots.mjs`](#toolsscreenshotsmjs) | 210 | Capturas de la documentación (Node, fuera de la web) |
 | [`tools/build-manual.py`](#herramientas) | 60 | Genera `js/manual.js` (Python) |
+| [`tools/build-prompt.py`](#herramientas) | 30 | Genera `js/prompt.js` (Python, sin dependencias) |
 
 ---
 
@@ -125,11 +127,18 @@ uv run --with markdown-it-py python tools/build-manual.py
 
 ---
 
+## js/prompt.js
+
+`AI_GUIDE_FALLBACK`: el texto de `prompts/narrador.md` tal cual. **No se edita a mano**: tras cambiar la guía, ejecuta `python3 tools/build-prompt.py`. Solo se usa si la web no puede leer el `.md` (abierta desde el disco, donde el navegador no deja hacer `fetch` de archivos).
+
+---
+
 ## js/narrador.js
 
 El narrador IA. Llama a la **API de Claude** (`POST https://api.anthropic.com/v1/messages`) directamente desde el navegador con la clave de quien juega; no hay servidor.
 
 - **Por qué `fetch` y no el SDK oficial**: la web no tiene paso de compilación ni dependencias externas y funciona sin conexión; el SDK habría que empaquetarlo o cargarlo de fuera. Las cabeceras: `x-api-key`, `anthropic-version: 2026-10-21` y `anthropic-dangerous-direct-browser-access: true` (necesaria para llamar desde un navegador).
+- **Guía y post-prompt** (`aiLoadGuide`, `aiSystem`): la guía de cómo hacer de DJ o de asistente está en [`prompts/narrador.md`](../prompts/narrador.md), no en el código. `aiSend` la vuelve a leer con `fetch` al empezar cada partida (cuando la conversación está vacía) y `aiRequest` si aún no se ha cargado; sin el `.md`, usa `AI_GUIDE_FALLBACK` (`js/prompt.js`). El comentario `<!-- -->` de cabecera no se envía. El `system` va en este orden: guía, reglas del manual, aventura en juego y, al final, el post-prompt de quien juega (`aiCfg().post`, «Qué partida queréis»), con la caché en el último bloque. Se escribe en ⚙️ Opciones o en la franja antes de empezar (`#ai-post`).
 - **Clave**: en `localStorage` (`sd2d6-ia-clave`), aparte del estado de la partida, así no sale al exportar.
 - **Petición** (`aiRequest`): para el menor coste, fija y sin opción de cambiarla: `claude-haiku-5-5` (`AI_MODEL`), `thinking: {type: "disabled"}`, esfuerzo `low`, `max_tokens` 4096, streaming SSE y caché de prompt (`cache_control` en el último bloque fijo del `system` y automática en la conversación). Haiku 5.5 no tiene `fallbacks`.
 - **Control del coste** (solo mide y muestra; el cuerpo de las peticiones no cambia y las anotaciones de coste del registro, de tipo `gasto`, no entran en el `<contexto>`):
@@ -146,7 +155,7 @@ El narrador IA. Llama a la **API de Claude** (`POST https://api.anthropic.com/v1
 - **Historial**: solo se añade; al enviarlo se quitan los `<contexto>` antiguos y los bloques de razonamiento de conversaciones anteriores con otros modelos (`aiWire`). Si la respuesta es `refusal`, no se ejecuta nada. **🧹 Nueva** (`aiReset`) empieza otra conversación con un resumen.
 - **Tiradas** (`aiOnRoll`): app.js la llama al fijar una tirada; en modo DJ completo se envía sola al narrador.
 - **En la mesa**: `aiDockHTML` es la franja bajo el tablero (plegada o desplegada con `state.ui.aiFull`; se abre con `setAiDock`, `state.ui.ai`); `onAiPointer` la despliega o pliega al deslizar o tocar su cabecera; en tableta y móvil, desplegada es una hoja sobre el tablero (solo CSS); `renderAiPanel` la repinta sola y `paintLive` el texto que llega. `aiBoardHTML` pinta en el tablero las propuestas fantasma con ✓/✕ (`aiGhostOf`), lo que acaba de cambiar (`aiApplyShown` compara el mapa antes y después de cada herramienta y guarda las zonas en `aiFx`; `aiFocusFx` lleva la vista allí), la tarjeta de la tirada pedida (`state.ai.roll`, `aiRollCardHTML`, `aiRollNow`) y el resultado sobre la ficha (`state.ai.lastRoll`). `aiNameLinker` enlaza en el chat los nombres de las fichas del mapa (`aiFocusToken`) y `aiMention` escribe «@Nombre» al tocar una ficha con el cuadro activo. `onAiClick`; `openOptions` y `onOptionsEvent` para ⚙️ Opciones. Voz con `speechSynthesis` y dictado con `SpeechRecognition`, si el navegador los tiene.
-- **Estado**: `state.aiCfg` (modo, jugadores, voz, rótulo, límites, `costLog`, `budget`) y `state.ai` (`messages` para la API, `chat` para la pantalla, `usage` con tokens por clase, `costBy`, `cost`, `calls`, `turns` y `warned`, `costLog` (una fila por petición), `lastPrompt`, `lastCallAt`, `lastTurn`, `caption` para la vista de jugadores, `roll` y `lastRoll`).
+- **Estado**: `state.aiCfg` (modo, jugadores, voz, rótulo, límites, `post`, `costLog`, `budget`) y `state.ai` (`messages` para la API, `chat` para la pantalla, `usage` con tokens por clase, `costBy`, `cost`, `calls`, `turns` y `warned`, `costLog` (una fila por petición), `lastPrompt`, `lastCallAt`, `lastTurn`, `caption` para la vista de jugadores, `roll` y `lastRoll`).
 
 ---
 
@@ -259,3 +268,4 @@ Habla con el navegador por el protocolo de depuración de Chrome (WebSocket), si
 ## Herramientas
 
 - `tools/build-manual.py`: convierte `docs/manual.md` en `js/manual.js` (ver arriba).
+- `tools/build-prompt.py`: copia `prompts/narrador.md` en `js/prompt.js` (ver arriba).

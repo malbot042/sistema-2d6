@@ -4321,6 +4321,7 @@ function bind() {
     const b = activeBoard();
     const t = e.target;
     const tok = b.tokens.find(x => x.id === selectedToken);
+    if (t.id === 'ai-post') { state.aiCfg = { ...aiCfg(), post: t.value.trim() }; save(); return; }
     if (t.id === 'ai-who') { aiSpeaker = t.value; $$('#tab-mesa .pc-chip').forEach(x => x.classList.toggle('speaking', x.dataset.pc === aiSpeaker)); return; }
     if (t.id === 'b-switch') { state.activeBoard = t.value; selectedToken = null; pendingFit = true; }
     else if (t.id === 'b-name') b.name = t.value.trim() || b.name;

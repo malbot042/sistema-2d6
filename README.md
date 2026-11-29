@@ -53,13 +53,16 @@ Atajos: **R** tira los dados y **Esc** cierra los menús. En la mesa: rueda o **
 | `js/pieces.js` | Piezas vistas desde arriba, kits de escena y la biblioteca de elementos |
 | `js/manual.js` | Manual completo para la web, **generado** desde `docs/manual.md` |
 | `js/narrador.js` | Narrador IA con la API de Claude y el diálogo ⚙️ Opciones |
+| `prompts/narrador.md` | **Guía del narrador IA** (su prompt de sistema): cómo hacer de DJ o de asistente. Se carga al empezar cada partida |
+| `js/prompt.js` | Copia de la guía, **generada** desde `prompts/narrador.md`, para cuando la web se abre desde el disco |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Uso sin conexión y aplicación instalable (`sw.js` va en la raíz para controlar toda la web) |
 | `fonts/` | Tipografías incluidas (licencias en `fonts/LICENCIAS.md`) |
 | `style.css`, `themes/` | Estilo base y los seis temas |
 | `tools/build-manual.py` | Regenera `js/manual.js`: `uv run --with markdown-it-py python tools/build-manual.py` |
+| `tools/build-prompt.py` | Regenera `js/prompt.js`: `python3 tools/build-prompt.py` |
 | `docs/` | Documentación: manual del juego (`manual.md`), guía de mapas (`mapas.md`), interfaz (`ui.md`) y sus capturas (`img/`) |
 | `tools/screenshots.mjs` | Capturas de las guías: `node tools/screenshots.mjs` las regenera (Node 22+ y Chromium) |
 
-Si editas `docs/manual.md`, vuelve a generar `js/manual.js` con el comando de la tabla para que la web muestre los cambios.
+Si editas `docs/manual.md`, vuelve a generar `js/manual.js` con el comando de la tabla para que la web muestre los cambios. Si editas `prompts/narrador.md`, la web servida lo lee tal cual, pero regenera `js/prompt.js` para que la copia (la que se usa abriendo la web desde el disco) no quede atrás.
 
 Al publicar cambios, sube el número `?v=` de los `<link>` y `<script>` de `index.html` para que los navegadores (sobre todo en el móvil) no mezclen archivos nuevos con otros viejos guardados en caché. Ese mismo número renueva la copia sin conexión (`sw.js` se registra con él); si añades un archivo nuevo a la web, añádelo también a la lista de `sw.js`.

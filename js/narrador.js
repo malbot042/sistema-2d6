@@ -13,6 +13,11 @@
    necesitaría empaquetarse o cargarse de fuera. La petición es la
    del Messages API tal cual (POST /v1/messages con streaming SSE).
 
+   Guía del narrador: prompts/narrador.md (cómo hacer de DJ o de
+   asistente), leída al empezar cada partida (aiLoadGuide; si no se
+   puede, la copia de js/prompt.js). En el system van la guía, las
+   reglas, la aventura y el post-prompt de quien juega (aiCfg().post).
+
    Cómo funciona un turno (aiSend → aiTurn):
    1. Se añade un mensaje «user» con el contexto actual de la
       partida (personajes, relojes, amenazas, mapa, últimas
@@ -72,7 +77,7 @@ const AI_MAX_LOOPS = 8;
 const AI_CACHE_TTL = 5 * 60 * 1000; // lo que dura la caché sin usarse (la de 5 minutos)
 const AI_CHARS_TOKEN = 3;           // estimación de la salida mientras llega (caracteres por token)
 
-const aiCfg = () => ({ mode: 'asistente', players: 'solo', voice: false, caption: true, limits: '', costLog: true, budget: 0, ...(state.aiCfg || {}) });
+const aiCfg = () => ({ mode: 'asistente', players: 'solo', voice: false, caption: true, limits: '', post: '', costLog: true, budget: 0, ...(state.aiCfg || {}) });
 const aiState = () => (state.ai ||= { messages: [], chat: [], usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 } });
 function aiKey() { try { return localStorage.getItem(AI_KEY) || ''; } catch (e) { return ''; } }
 function setAiKey(v) { try { if (v) localStorage.setItem(AI_KEY, v); else localStorage.removeItem(AI_KEY); } catch (e) { /* sin almacenamiento */ } }
@@ -88,29 +93,25 @@ let aiFlight = null;         // la petición que está llegando: { u (uso al emp
 
 /* ---------- Instrucciones fijas (system) ---------- */
 
-const AI_ROLE = `Eres el narrador de una partida del Sistema Dinámico 2d6 que se juega en la web «Mesa 2d6». Escribes siempre en español de España.
-
-Cada mensaje del usuario empieza con un bloque <contexto> que describe la partida en ese momento (modo, jugadores, personajes, relojes, amenazas, mapa y últimas tiradas). Es la fuente de verdad: si algo cambió fuera del chat, manda el contexto.
-
-MODOS (lo indica el contexto):
-- «asistente del DJ»: hay un DJ humano que dirige. Le ayudas: describes escenas, propones complicaciones para un 7–9 o un 6−, das voz a PNJ, inventas nombres, pistas y ganchos, resumes. Sé breve y concreto; ofrece 2–3 opciones cuando pida ideas. Las herramientas que uses son PROPUESTAS: el DJ decide si se aplican.
-- «DJ completo»: diriges tú la partida. Narras en segunda persona, presentas la situación y terminas preguntando qué hacen los personajes. Cuando una acción tiene riesgo o incertidumbre, pide la tirada con la herramienta pedir_tirada (personaje, Atributo y, si encaja, el Aspecto que ayuda) y ESPERA: no narres el resultado hasta recibirlo. Cuando llegue la tirada, interprétala por bandas y aplica las consecuencias con las herramientas.
-
-JUGADORES (lo indica el contexto):
-- «solitario»: una sola persona lleva a todo el grupo. Puedes dirigirte a cualquiera de sus personajes.
-- «grupo»: varias personas en la mesa. Reparte el protagonismo, nombra a quién le toca y pregunta a cada personaje por su nombre. Los mensajes llegan con el nombre de quien habla.
-
-REGLAS QUE NUNCA ROMPES:
-- Los dados los tira la aplicación, nunca tú. No inventes resultados ni números.
-- Bandas: 10+ éxito limpio; 7–9 éxito con coste (Estado, Herida, tiempo, recurso o +1 a un Reloj); 6− fallo o giro duro (empeora, se activa una amenaza, +2 a un Reloj si aplica). El +1 de Impulso del 6− ya lo suma la aplicación: no lo apliques tú.
-- Escala con Relojes y Estados, no con números. Los PNJ no tiran dados.
-- Lo marcado como oculto en el mapa y los secretos de la aventura solo los conoce el DJ: en modo DJ completo no los reveles hasta que los personajes los descubran; en modo asistente puedes hablar de ellos con el DJ.
-
-HERRAMIENTAS: puedes hacer en la aplicación todo lo que hace el DJ a mano, salvo tirar los dados: crear, editar y borrar personajes (con su hoja completa), amenazas, Relojes y escenarios; construir salas, paredes, puertas y suelos; colocar elementos, conjuntos y fichas; mover cualquier ficha, también los personajes jugadores, dentro de un escenario o de uno a otro (cada personaje está como mucho en un mapa), y sacarlas del mapa; niebla, visibilidad, Estados, Heridas, Impulso y notas en el registro; y crear, añadir y borrar escenas (en la mesa, cada escena es un escenario: una pestaña sobre el mapa; herramienta escenario). Úsalas en lugar de pedir a nadie que lo haga a mano. Borrar un personaje siempre lo confirma el DJ; un escenario lo borras tú en modo DJ completo y el DJ puede recuperarlo.
-
-MAPA: las posiciones van en casillas: x es la columna (0 a la izquierda) e y la fila (0 arriba); el contexto también da la casilla en formato A1. Coloca las cosas en casillas libres y dentro del tablero.
-
-ESTILO: 1–3 párrafos cortos, vivos y concretos, con el tono de la ambientación. Sin títulos ni listas largas; negrita solo para nombres o datos clave. Termina, en modo DJ completo, con una pregunta abierta a los personajes.`;
+/* La guía del narrador (cómo hacer de DJ o de asistente) vive en prompts/narrador.md: se lee al
+   empezar cada partida (cada conversación nueva) y va la primera en el system. Si no se puede leer
+   (web abierta desde el disco), se usa la copia generada en js/prompt.js (AI_GUIDE_FALLBACK). */
+const AI_GUIDE_URL = 'prompts/narrador.md';
+const AI_POST_HINT = 'Ej.: una aventura corta de intriga en una ciudad portuaria, tono pulp, con mucha persecución y poco combate; 2 o 3 escenas.';
+let aiGuideText = '';        // la guía cargada (sin el comentario de cabecera)
+let aiGuideFrom = '';        // de dónde salió: «prompts/narrador.md» o «copia de js/prompt.js»
+async function aiLoadGuide() {
+  let md = '';
+  try {
+    const v = new URL(document.querySelector('script[src*="narrador.js"]')?.src || location.href).searchParams.get('v');
+    const res = await fetch(`${AI_GUIDE_URL}${v ? `?v=${v}` : ''}`, { cache: 'no-cache' });
+    if (res.ok) md = await res.text();
+  } catch (e) { /* desde el disco el navegador no deja leerlo: se usa la copia */ }
+  aiGuideFrom = md ? AI_GUIDE_URL : 'copia de js/prompt.js';
+  if (!md) md = typeof AI_GUIDE_FALLBACK === 'string' ? AI_GUIDE_FALLBACK : '';
+  aiGuideText = md.replace(/<!--[\s\S]*?-->/g, '').trim();
+  return aiGuideText;
+}
 
 /* El manual (reglas, sin las aventuras) como texto, para el system. */
 let _aiRules = null;
@@ -121,10 +122,13 @@ function htmlToText(html) {
 }
 function aiSystem() {
   _aiRules ||= MANUAL.filter(m => m.group !== 'Aventuras').map(m => `## ${m.title}\n${htmlToText(m.html)}`).join('\n\n');
-  const blocks = [{ type: 'text', text: AI_ROLE }, { type: 'text', text: '# Reglas del Sistema Dinámico 2d6\n\n' + _aiRules }];
+  const blocks = [{ type: 'text', text: aiGuideText || AI_GUIDE_FALLBACK }, { type: 'text', text: '# Reglas del Sistema Dinámico 2d6\n\n' + _aiRules }];
   const adv = ADVENTURES.find(a => a.id === state.adventure);
   const sec = adv && adv.manual && MANUAL.find(m => m.id === adv.manual);
   if (adv) blocks.push({ type: 'text', text: `# Aventura en juego: ${adv.title} (información del DJ)\n\n${adv.premise || ''}\n\n${sec ? htmlToText(sec.html) : ''}` });
+  // El post-prompt de quien juega va el último: lo que quieren en esta partida
+  const post = aiCfg().post.trim();
+  if (post) blocks.push({ type: 'text', text: `# Partida que quiere quien juega (post-prompt)\n\n${post}` });
   // Todo lo fijo se guarda en caché: las siguientes peticiones lo leen mucho más barato
   blocks[blocks.length - 1].cache_control = { type: 'ephemeral' };
   return blocks;
@@ -749,6 +753,7 @@ function aiWire(messages) {
 /* kind: «turno», «herramienta» (las vueltas tras usar herramientas) o «resumen»; solo para medir el coste. */
 async function aiRequest(messages, onText, signal, kind = 'turno') {
   await aiCheckBudget();
+  if (!aiGuideText) await aiLoadGuide();
   const body = {
     model: AI_MODEL,
     max_tokens: AI_MAX_TOKENS,
@@ -840,6 +845,8 @@ async function aiSend(text, { who = '', kind = 'pj' } = {}) {
   if (!aiKey()) { toast('Configura tu clave de Claude en ⚙️ Opciones.', true); return openOptions(); }
   if (aiAbort) return toast('El narrador está respondiendo: espera o pulsa Detener.');
   const ai = aiState();
+  // Al empezar la partida (conversación nueva) se vuelve a leer la guía, por si ha cambiado
+  if (!ai.messages.length || !aiGuideText) await aiLoadGuide();
   ai.chat.push({ kind, who, text });
   ai.messages.push({ role: 'user', content: [{ type: 'text', text: aiContext() }, { type: 'text', text: who ? `${who}: ${text}` : text }] });
   save();
@@ -1493,7 +1500,9 @@ function aiDockHTML() {
   const speakers = [['', cfg.mode === 'dj' ? 'Mesa' : 'DJ'], ...state.characters.map(c => [c.id, c.name])];
   const link = aiNameLinker();
   return `<section class="ai-dock ${full ? 'full' : ''}" id="ai-dock">${head}
-    <div class="ai-log" id="ai-log">${shown.map(e => aiEntryHTML(e, link)).join('') || (aiLive ? '' : `<p class="muted">${cfg.mode === 'dj' ? 'Pulsa «Empezar» o escribe qué hacéis. El narrador pedirá tiradas y aplicará consecuencias en la mesa.' : 'Pregunta lo que necesites: describir, complicar, dar voz a un PNJ… Sus acciones en la mesa llegan como propuestas.'}</p>`)}
+    <div class="ai-log" id="ai-log">${shown.map(e => aiEntryHTML(e, link)).join('') || (aiLive ? '' : `<p class="muted">${cfg.mode === 'dj' ? 'Pulsa «Empezar» o escribe qué hacéis. El narrador pedirá tiradas y aplicará consecuencias en la mesa.' : 'Pregunta lo que necesites: describir, complicar, dar voz a un PNJ… Sus acciones en la mesa llegan como propuestas.'}</p>
+      <label class="ai-post">🎬 ¿Qué partida queréis? <small class="muted">(opcional; también en ⚙️ Opciones)</small>
+        <textarea id="ai-post" rows="2" placeholder="${esc(AI_POST_HINT)}">${esc(cfg.post)}</textarea></label>`)}
       ${aiLive ? `<div class="ai-msg ai-ia live"><div id="ai-live">${aiMarkdown(aiLive.text)}</div><small class="muted" id="ai-status">${esc(aiLive.status)}</small></div>` : ''}
     </div>
     ${r && !onMap ? aiRollCardHTML(r) : ''}
@@ -1621,6 +1630,8 @@ function openOptions() {
       <small class="muted">Asistente: un DJ humano dirige y la IA describe, propone y da voz a PNJ; sus cambios en la mesa son propuestas. DJ completo: la IA narra, pide tiradas y aplica consecuencias.</small>
       <div class="seg"><button type="button" class="${cfg.players === 'solo' ? 'active' : ''}" data-op-players="solo">En solitario</button><button type="button" class="${cfg.players === 'grupo' ? 'active' : ''}" data-op-players="grupo">Grupo en la mesa</button></div>
       <small class="muted">En grupo, el narrador reparte el protagonismo y cada mensaje lleva el nombre de quien habla.</small>
+      <label>Qué partida queréis (post-prompt) <textarea id="op-post" rows="3" placeholder="${esc(AI_POST_HINT)}">${esc(cfg.post)}</textarea></label>
+      <small class="muted">Se añade a la guía del narrador (<code>prompts/narrador.md</code>${aiGuideFrom ? `, cargada desde ${esc(aiGuideFrom)}` : ''}): tipo de aventura, tono, ritmo, temas… Vale para esta partida y se aplica desde el siguiente mensaje.</small>
       <label>Límites y tono <textarea id="op-limits" rows="2" placeholder="Ej.: violencia moderada, sin terror explícito, tono pulp…">${esc(cfg.limits)}</textarea></label>
       <label class="inline"><input type="checkbox" id="op-voice" ${cfg.voice ? 'checked' : ''}> Leer en voz alta las respuestas</label>
       <label class="inline"><input type="checkbox" id="op-caption" ${cfg.caption ? 'checked' : ''}> En modo DJ completo, mostrar la narración en la vista de jugadores</label>
@@ -1647,6 +1658,7 @@ function onOptionsEvent(e) {
   }
   if (t.id === 'op-key') { setAiKey(t.value.trim()); if (state.tab === 'mesa') renderMesa(); }
   else if (t.id === 'op-limits') set({ limits: t.value.trim() });
+  else if (t.id === 'op-post') set({ post: t.value.trim() });
   else if (t.id === 'op-voice') set({ voice: t.checked });
   else if (t.id === 'op-caption') set({ caption: t.checked });
   else if (t.id === 'op-costlog') set({ costLog: t.checked });

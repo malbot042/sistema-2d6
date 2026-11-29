@@ -192,6 +192,10 @@ Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 Narrador**. 
 
 ![El narrador bajo el tablero, con la tirada que pide junto a la ficha](img/narrador-mesa.webp)
 
+**Cómo sabe hacer su trabajo.** Al empezar cada partida, el narrador carga su guía, [`prompts/narrador.md`](../prompts/narrador.md): cómo hacer de DJ o de asistente, las reglas que nunca rompe, cómo usar las herramientas y ejemplos. Detrás van las reglas del manual y la aventura en juego. Para retocar cómo se comporta, se edita ese archivo.
+
+**Qué partida queréis (post-prompt).** Antes de empezar, la franja pregunta **🎬 ¿Qué partida queréis?** (también en ⚙️ Opciones). Lo que escribas, por ejemplo «una aventura corta de intriga en un puerto, tono pulp, poco combate», va después de la guía y el narrador lo sigue para elegir y preparar la aventura, sin saltarse las reglas ni los límites.
+
 **Dos modos** (se cambian arriba del panel o en Opciones):
 
 | Modo | Quién dirige | Qué hace la IA |
@@ -255,6 +259,7 @@ Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje** siempre l
 | Modelo | Siempre **Claude Haiku 5.5**, el más económico, sin razonamiento extendido. No se puede cambiar. |
 | Coste de la sesión | Desglose por tipo de token, Poner a cero, Exportar costes (CSV), Límite por sesión ($) y Mostrar coste en el registro |
 | Cómo se juega | Asistente del DJ o DJ completo; en solitario o grupo en la mesa (en grupo reparte el protagonismo y nombra a quién le toca) |
+| Qué partida queréis | El **post-prompt**: lo que queréis en esta partida (tipo de aventura, tono, ritmo, temas…). Se añade a la guía del narrador y se aplica desde el siguiente mensaje. También se escribe en la franja del narrador antes de empezar |
 | Límites y tono | Lo que quieras evitar o el tono buscado («violencia moderada», «tono pulp»…) |
 | Voz y vista de jugadores | Leer las respuestas en voz alta; mostrar la narración del DJ IA en la vista de jugadores |
 
