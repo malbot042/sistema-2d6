@@ -1347,7 +1347,7 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
 .ai-dock-head .icon-btn { width: 28px; height: 28px; font-size: .85em; }
 .ai-dock-head .grow { flex: 1; }
 .ai-usage { font-size: .72em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.ai-dock .ai-log { min-height: 0; max-height: 8.5em; }
+.ai-dock .ai-log { min-height: 0; max-height: 6.5em; }
 .ai-dock.full .ai-log { max-height: 42dvh; }
 .ai-nokey { margin: 0; font-size: .88em; }
 .ai-compose { display: flex; gap: .3em; align-items: flex-end; }
@@ -1386,7 +1386,6 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
   .party-clocks { margin-left: 0; }
   .ai-compose select { max-width: 5.5em; font-size: .85em; }
   .ai-dock { padding: .3em .4em .4em; gap: .25em; }
-  .ai-dock:not(.full) .ai-tools, .ai-dock:not(.full) .ai-quick.has-chat { display: none; }
   .ai-dock .ai-log { max-height: 5.2em; }
   .ai-dock.full .ai-log { max-height: 38dvh; }
 }
@@ -1409,3 +1408,33 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
 .ai-ghost-lines marker path { fill: var(--accent); }
 .ai-name { all: unset; cursor: pointer; font-weight: 600; color: var(--accent); border-bottom: 1px dotted currentColor; }
 .ai-name:hover, .ai-name:focus-visible { border-bottom-style: solid; }
+
+/* Franja del narrador en tableta y móvil: se despliega como hoja sobre el tablero
+   (deslizando o tocando la cabecera) y, plegada, ocupa lo mínimo */
+.ai-dock { position: relative; }
+.ai-dock-head { touch-action: none; user-select: none; cursor: pointer; }
+.ai-dock-head .seg, .ai-dock-head button { cursor: pointer; }
+@media (max-height: 820px) { .ai-dock:not(.full) .ai-log { max-height: 4.6em; } }
+/* Plegada, la última respuesta deja sitio a la narración: sin 🔊/📺 ni las acciones ya hechas */
+.ai-dock:not(.full) .ai-tools, .ai-dock:not(.full) .ai-act.hecha, .ai-dock:not(.full) .ai-act.descartada { display: none; }
+/* Plegada en pantallas justas, los botones rápidos esperan en la vista desplegada */
+@media (max-width: 1100px), (max-height: 900px) { .ai-dock:not(.full) .ai-quick.has-chat { display: none; } }
+@media (max-width: 1100px) {
+  .ai-dock::before { content: ''; position: absolute; top: 3px; left: 50%; width: 38px; height: 4px; border-radius: 2px; background: var(--line); transform: translateX(-50%); }
+  .ai-dock { padding-top: .55em; }
+  .ai-dock.full {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 77; margin: 0; max-height: 80dvh;
+    display: flex; flex-direction: column; padding: .7em .8em calc(.6em + env(safe-area-inset-bottom));
+    border-radius: 14px 14px 0 0; border-width: 2px 0 0; box-shadow: 0 -8px 24px rgba(0,0,0,.45);
+  }
+  .ai-dock.full .ai-log { flex: 1; min-height: 0; max-height: none; }
+}
+@media (max-width: 760px) {
+  /* El mapa gana alto: sin barra de escenarios (vuelve al cerrar el narrador) y el grupo en una fila */
+  body.ai-on #tab-mesa .scene-bar { display: none; }
+  body.ai-on #tab-mesa .party-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ai-dock:not(.full) .ai-log { max-height: 3.4em; }
+  .ai-dock:not(.full) .ai-msg { padding: .3em .5em; }
+  .ai-dock-head b { white-space: nowrap; }
+  .ai-usage { display: none; }
+}

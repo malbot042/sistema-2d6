@@ -215,6 +215,51 @@ try {
     await sleep(500);
     await D.shot('ui-' + tab, { x: 0, y: 0, width: 1440, height: 900 });
   }
+
+  /* Narrador IA: respuestas de la API simuladas (no se llama a Claude ni hace falta clave real) */
+  await D.ev(`(()=>{
+    const sse = evs => evs.map(e => 'event: ' + e.type + '\\ndata: ' + JSON.stringify(e) + '\\n\\n').join('');
+    window.__queue = [];
+    window.__reply = (blocks, stop) => sse([{type:'message_start', message:{id:'m', model:'claude-opus-5-5', usage:{input_tokens:120, cache_read_input_tokens:9000, output_tokens:1}}},
+      ...blocks.flatMap((b, i) => b.text
+        ? [{type:'content_block_start', index:i, content_block:{type:'text', text:''}}, {type:'content_block_delta', index:i, delta:{type:'text_delta', text:b.text}}, {type:'content_block_stop', index:i}]
+        : [{type:'content_block_start', index:i, content_block:{type:'tool_use', id:b.id, name:b.name, input:{}}}, {type:'content_block_delta', index:i, delta:{type:'input_json_delta', partial_json:JSON.stringify(b.input)}}, {type:'content_block_stop', index:i}]),
+      {type:'message_delta', delta:{stop_reason:stop}, usage:{output_tokens:80}}, {type:'message_stop'}]);
+    window.fetch = async () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(window.__queue.shift() || __reply([{text:'…'}], 'end_turn'))); c.close(); } }), { status: 200 });
+    localStorage.setItem('sd2d6-ia-clave', 'sk-ant-ejemplo');
+    state.aiCfg = { mode: 'dj', players: 'grupo' }; state.ai = null; state.tab = 'mesa'; state.ui.ai = true; state.ui.aiFull = false;
+    // En la cripta generada, con el grupo en la entrada y una amenaza cerca
+    const b = state.boards.find(x => x.name === 'Cripta'), s = b.tokens.find(t => t.charId);
+    if (!b.tokens.some(t => t.label === state.threats[0].name)) b.tokens.push(threatToken(state.threats[0], b, { x: s.x + 4, y: s.y + 2 }));
+    state.activeBoard = b.id; pendingFit = true; current = null; state.ui.dice = false; commit();
+  })()`);
+  const who = await D.ev(`state.characters[1].name`), npc = await D.ev(`state.threats[0].name`);
+  const mesaIA = await D.rect('#tab-mesa', 4);
+  await D.ev(`__queue.push(__reply([{text:'La losa de la entrada se cierra a vuestra espalda. Al fondo de la sala, **${npc}** levanta la lanza y os da el alto.'}], 'end_turn'),
+    __reply([{text:'${who.split(' ')[0]} se pega a la pared y busca un hueco entre las columnas.'}, {id:'r1', name:'pedir_tirada', input:{personaje:'${who}', atributo:'agi', motivo:'colarse sin que la vean'}}], 'tool_use'),
+    __reply([{text:'**${who}**, tira Agilidad: un paso en falso y el eco te delata.'}], 'end_turn'))`);
+  await D.ev(`aiSend('Empieza la partida.')`);
+  await D.ev(`aiSend('Intento rodearlo sin que me vea', { who: '${who}' })`);
+  await sleep(400);
+  await D.shot('narrador-mesa', mesaIA);
+  await D.ev(`state.ui.aiFull = true; renderMesa()`);
+  await D.shot('narrador-franja', await D.rect('#ai-dock', 2));
+  // Modo asistente: propuestas en el mapa
+  const sp = await D.ev(`(()=>{const t=activeBoard().tokens.find(t=>t.charId); return [t.x, t.y]})()`);
+  await D.ev(`state.ui.aiFull = false; state.ai.roll = null; state.aiCfg = { ...state.aiCfg, mode: 'asistente' }; commit();
+    __queue.push(__reply([{text:'Para un 7–9: el guardia da la alarma y aparece un segundo centinela.'}, {id:'p1', name:'colocar', input:{elemento:'orco', x:${sp[0] + 6}, y:${sp[1] + 3}}}, {id:'p2', name:'mover', input:{ficha:'${npc}', x:${sp[0] + 3}, y:${sp[1]}}}], 'tool_use'),
+      __reply([{text:'Acéptalas en el mapa o aquí.'}], 'end_turn'))`);
+  await D.ev(`aiSend('Dame una complicación para un 7–9.', { who: 'DJ' })`);
+  await sleep(400);
+  await D.shot('narrador-propuestas', mesaIA);
+  // Móvil: plegada y desplegada
+  await D.viewport(390, 844, 2, true);
+  await D.ev(`pendingFit=true; render()`);
+  await sleep(600);
+  await D.shot('narrador-movil', { x: 0, y: 0, width: 390, height: 844 }, 0.75);
+  await D.ev(`state.ui.aiFull = true; render()`);
+  await sleep(300);
+  await D.shot('narrador-movil-desplegado', { x: 0, y: 0, width: 390, height: 844 }, 0.75);
   D.ws.close();
 } finally {
   chrome.kill();

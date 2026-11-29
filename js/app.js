@@ -1099,6 +1099,7 @@ function renderMesa(opts = {}) {
   if (PLAYER) return renderPlayer(opts);
   // El narrador era una pestaña del panel: ahora es una franja propia bajo el tablero
   if (state.ui.drawer === 'narrador') { state.ui.drawer = 'fichas'; state.ui.ai = true; }
+  document.body.classList.toggle('ai-on', !!state.ui.ai);
   const b = activeBoard();
   if (pendingFit) { state.ui.zoomMul = 1; view = { x: null, y: null }; }
   const cell = cellSize();
@@ -4063,6 +4064,8 @@ function bind() {
     fitTimer = setTimeout(() => { if (state.tab === 'mesa') renderMesa(); }, 120);
   }).observe(mesa);
   mesa.addEventListener('pointerdown', onBoardPointerDown);
+  mesa.addEventListener('pointerdown', onAiPointer);
+  ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, onAiPointer));
   // Mantener pulsado un retrato del grupo abre la hoja de ese personaje
   mesa.addEventListener('pointerdown', e => {
     const chip = e.target.closest('.pc-chip');

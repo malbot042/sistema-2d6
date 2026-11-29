@@ -190,6 +190,8 @@ Las amenazas son PNJ sin hoja: concepto, un Reloj y dos o tres consecuencias.
 
 Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 Narrador**. Se abre como una franja **bajo el tablero**, así el mapa, el grupo y los Relojes siguen a la vista mientras habláis. Necesita tu clave de la API de Anthropic, que se pone en [⚙️ Opciones](#opciones). Funciona con conexión a internet; lo demás de la web sigue funcionando sin ella.
 
+![El narrador bajo el tablero, con la tirada que pide junto a la ficha](img/narrador-mesa.webp)
+
 **Dos modos** (se cambian arriba del panel o en Opciones):
 
 | Modo | Quién dirige | Qué hace la IA |
@@ -208,12 +210,21 @@ Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 Narrador**. 
 - Lo que cambia la IA (fichas nuevas, movidas, ocultadas o quitadas, salas y suelos) **parpadea** unos segundos. Con el mapa ampliado, la vista se desplaza hasta allí si no estaba a la vista.
 - En modo asistente, cada propuesta con sitio en el mapa sale como **casilla fantasma** (discontinua) con su etiqueta y **✓ / ✕**. Al mover, una flecha va de la ficha a su destino.
 
+![Propuestas del narrador en el mapa, con ✓ y ✕](img/narrador-propuestas.webp)
+
 Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje o un escenario** siempre lo confirma el DJ, también en modo DJ completo. **Los dados los tira siempre la web**, nunca la IA.
 
 **Qué sabe**: las reglas del manual, la guía de la aventura que estéis jugando (si es una de las incluidas) y, en cada mensaje, el estado de la partida: personajes, Relojes, amenazas, lo que hay en el mapa (incluido lo oculto, que en modo DJ no revela) y las últimas tiradas.
 
 **Cómo se usa**
-- **Plegada**, la franja muestra solo la última respuesta y el cuadro para escribir. **▲** la despliega con toda la conversación, el uso de tokens y **🧹 Nueva**; **▼** la vuelve a plegar. **×** la cierra.
+- **Plegada**, la franja muestra solo la última respuesta (sin las acciones ya hechas) y el cuadro para escribir. **▲** la despliega con toda la conversación, los botones rápidos, el uso de tokens y **🧹 Nueva**; **▼** la vuelve a plegar. También se puede **deslizar la cabecera** hacia arriba o hacia abajo, o tocarla. **×** la cierra.
+
+  ![La franja desplegada](img/narrador-franja.webp)
+- **En tableta y móvil**, desplegada sube como una hoja sobre el tablero, y al plegarla el mapa vuelve a verse entero. En el móvil, mientras el narrador está abierto, se oculta la barra de escenarios y el grupo queda en una sola fila, para que el mapa tenga más alto; al cerrarlo con **×** vuelven.
+
+  | Plegada | Desplegada |
+  |---|---|
+  | ![Móvil con la franja plegada](img/narrador-movil.webp) | ![Móvil con la franja desplegada](img/narrador-movil-desplegado.webp) |
 - Los **nombres** de personajes y PNJ que están en el mapa salen enlazados en la conversación: al tocarlos se selecciona su ficha y se centra.
 - Con el cuadro de texto activo, **tocar una ficha del mapa escribe su nombre** («Ataco a @Guardia del Concilio») en lugar de moverla.
 - Escribe en el cuadro y pulsa **Intro** o **➤** (**Mayús+Intro** salta de línea). Quién habla se elige **tocando su retrato** en la barra del grupo o en el desplegable: el DJ / la mesa, o un personaje (útil en grupo). **🎤** dicta, si el navegador lo permite.

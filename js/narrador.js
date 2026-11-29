@@ -992,7 +992,7 @@ function aiBoardHTML(b, cell) {
       if (g.from) h += `<div class="ai-ghost from" style="${px(g.from)}"></div>`;
       if (g.from && g.dest) { const [x1, y1] = mid(g.from), [x2, y2] = mid(g.dest); lines += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#ai-arrow)"/>`; }
       // Etiqueta con ✓/✕ encima de la casilla (debajo si está arriba del todo), sin salirse por los lados
-      const at = g.dest || g.from, below = at.y < 1, half = Math.min(130, b.cols * cell / 2);
+      const at = g.dest || g.from, below = at.y * cell < 36, half = Math.min(130, b.cols * cell / 2);
       if (g.dest) h += `<div class="ai-ghost" style="${px(at)}"></div>`;
       h += `<span class="ai-ghost-tag" style="left:${clamp(mid(at)[0], half, b.cols * cell - half)}px;top:${(below ? at.y + at.h : at.y) * cell}px;transform:translate(-50%, ${below ? '4px' : 'calc(-100% - 4px)'})">
         <span>${esc(a.label)}</span><button class="btn tiny" data-ai-ok="${a.id}" title="Aplicar">✓</button><button class="btn ghost tiny" data-ai-no="${a.id}" title="Descartar">✕</button></span>`;
@@ -1006,7 +1006,7 @@ function aiBoardHTML(b, cell) {
   const r = aiPendingRoll(), t = r && at(r.charId);
   if (t) {
     // Centrada bajo la ficha (o encima, si está en el borde de abajo) sin salirse del tablero por los lados
-    const s = t.size || 1, below = t.y + s < b.rows - 1.5, half = Math.min(120, b.cols * cell / 2);
+    const s = t.size || 1, below = (t.y + s) * cell + 56 < b.rows * cell, half = Math.min(120, b.cols * cell / 2);
     h += aiRollCardHTML(r, `left:${clamp((t.x + s / 2) * cell, half, b.cols * cell - half)}px;top:${(below ? t.y + s : t.y) * cell}px;transform:translate(-50%, ${below ? '6px' : 'calc(-100% - 6px)'})`);
   }
   const last = state.ai.lastRoll, lt = last && at(last.charId), lage = last ? Date.now() - last.at : 1e9;
@@ -1085,7 +1085,7 @@ function aiRollCardHTML(r, style = '') {
 function aiDockHTML() {
   if (!state.ui.ai) return '';
   const cfg = aiCfg(), ai = aiState(), u = ai.usage, full = !!state.ui.aiFull;
-  const head = `<div class="ai-dock-head">
+  const head = `<div class="ai-dock-head" title="Desliza hacia arriba o abajo (o toca) para desplegar o plegar">
       <b>🎭 Narrador</b>
       ${aiKey() ? `<div class="seg ai-mode"><button class="${cfg.mode === 'asistente' ? 'active' : ''}" data-ai-mode="asistente" title="Ayuda a un DJ humano: propone, no aplica">Asistente</button><button class="${cfg.mode === 'dj' ? 'active' : ''}" data-ai-mode="dj" title="La IA dirige la partida">DJ</button></div>` : ''}
       <span class="grow"></span>
@@ -1136,6 +1136,25 @@ function paintLive() {
   aiScroll();
 }
 const aiScroll = () => requestAnimationFrame(() => { const l = $('#ai-log'); if (l) l.scrollTop = l.scrollHeight; });
+
+/* Cabecera de la franja: deslizar hacia arriba la despliega, hacia abajo la pliega; tocarla, alterna. */
+let aiSwipe = null;
+function onAiPointer(e) {
+  if (e.type === 'pointerdown') {
+    const head = e.target.closest('.ai-dock-head');
+    aiSwipe = head && !e.target.closest('button, select, input') ? { y: e.clientY } : null;
+    return;
+  }
+  if (!aiSwipe) return;
+  const dy = e.clientY - aiSwipe.y;
+  aiSwipe = null;
+  if (e.type === 'pointercancel') return;
+  const full = Math.abs(dy) < 12 ? !state.ui.aiFull : dy < 0;
+  if (full === !!state.ui.aiFull) return;
+  state.ui.aiFull = full;
+  save();
+  renderAiPanel();
+}
 
 /* Abre o cierra la franja del narrador en la mesa. */
 function setAiDock(on) {
