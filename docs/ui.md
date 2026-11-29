@@ -35,7 +35,7 @@ Recorrido por la web, sección a sección. Las reglas del juego están en [manua
 |---|---|
 | Logotipo | Vuelve a la Mesa |
 | Pestañas | Mesa, Aventuras, Personajes, Relojes, Amenazas y Reglas. En el móvil van abajo |
-| **⚙️ Opciones** | Configuración del narrador IA: clave, modelo, modo de juego y voz (ver [Opciones](#opciones)) |
+| **⚙️ Opciones** | Configuración del narrador IA: clave, modo de juego y voz (ver [Opciones](#opciones)) |
 | **🎨 Estilo** | Elige uno de los seis estilos visuales: Expediente, Neón mutante, Puente holográfico, Terminal, Pergamino y Grimorio. Cada estilo pertenece a una **ambientación** (urbano-noir, ciencia ficción o fantasía), que fija los nombres de los Estados, los rostros generados y el género por defecto de la biblioteca |
 | **🎲** | Muestra u oculta el panel de dados |
 | **⋯** | Exportar partida, importar partida y reiniciar todo |
@@ -233,7 +233,7 @@ Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje o un escena
 - En cada respuesta: **🔊** la lee en voz alta y **📺** la muestra en la vista de jugadores. En modo DJ completo, la narración puede aparecer sola en la vista de jugadores (Opciones).
 - En modo asistente, al fijar una tirada aparece en el chat con **🎭 Sugerir consecuencias**.
 - **■ Detener** corta la respuesta. **🧹 Nueva** empieza otra conversación, con un resumen de lo jugado o desde cero: las conversaciones muy largas son más lentas y caras.
-- Desplegada, arriba se ve cuánto se ha usado (tokens enviados, cuántos salieron de la caché, más baratos, y generados).
+- Desplegada, arriba se ve el **coste aproximado** de la partida en dólares y los tokens usados (enviados, cuántos salieron de la caché, más baratos, y generados).
 
 ---
 
@@ -244,13 +244,17 @@ Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje o un escena
 | Opción | Detalle |
 |---|---|
 | Clave de la API | Se crea en console.anthropic.com → API Keys. Se guarda **solo en este navegador** (no va en las partidas exportadas) y solo se envía a la API de Anthropic. **Probar la clave** hace una petición mínima; **Borrar la clave** la quita del navegador |
-| Modelo | Claude Opus 5.5 (mejor narración, recomendado), Sonnet 5.5 (equilibrio) o Haiku 5.5 (rápido y barato) |
-| Respuesta | Rápida, Normal o Pensada (razona más antes de contestar) |
+| Modelo | Siempre **Claude Haiku 5.5**, el más económico, sin razonamiento extendido. No se puede cambiar. Muestra lo gastado en la partida |
 | Cómo se juega | Asistente del DJ o DJ completo; en solitario o grupo en la mesa (en grupo reparte el protagonismo y nombra a quién le toca) |
 | Límites y tono | Lo que quieras evitar o el tono buscado («violencia moderada», «tono pulp»…) |
 | Voz y vista de jugadores | Leer las respuestas en voz alta; mostrar la narración del DJ IA en la vista de jugadores |
 
-El uso de la IA se paga en tu cuenta de Anthropic según el modelo y lo que se hable. La conversación se guarda con la partida (y se exporta con ella); la clave no.
+El uso de la IA se paga en tu cuenta de Anthropic según lo que se hable. Para que cueste poco:
+- El estado de la mesa (personajes, Relojes, mapa…) solo se envía con el mensaje actual, no se repite en cada mensaje anterior.
+- Las reglas y la aventura van en caché, que cuesta una décima parte.
+- Antes de que una petición se acerque a los 100.000 tokens (a partir de ahí la tarifa es 5 veces más cara), la conversación **se resume sola** y el narrador sigue con el resumen; la conversación visible no se borra.
+
+Una sesión normal debería costar céntimos. La conversación se guarda con la partida (y se exporta con ella); la clave no.
 
 ---
 

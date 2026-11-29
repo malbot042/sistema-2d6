@@ -16,7 +16,8 @@
    Cómo funciona un turno (aiSend → aiTurn):
    1. Se añade un mensaje «user» con el contexto actual de la
       partida (personajes, relojes, amenazas, mapa, últimas
-      tiradas) y lo que dice el jugador o el DJ.
+      tiradas) y lo que dice el jugador o el DJ. Al enviar, el
+      contexto de los mensajes anteriores se omite (aiWire).
    2. Se pide la respuesta en streaming: el texto va apareciendo
       en el chat. Las reglas (manual) van en el «system» con caché.
    3. Si Claude usa herramientas (pedir una tirada, aplicar una
@@ -31,9 +32,10 @@
    (aiDockHTML): el mapa y el grupo siguen a la vista. La tirada que
    pide el narrador sale como tarjeta «🎲 Tirar» junto a la ficha del
    personaje en el mapa (aiBoardHTML).
-   El historial solo crece (nunca se editan turnos anteriores), como
-   pide la API para conservar el razonamiento; «Nueva conversación»
-   empieza otra con un resumen.
+   Coste: siempre Claude Haiku 5.5 sin razonamiento (no se puede
+   cambiar). El contexto de la mesa solo viaja en el mensaje actual
+   (aiWire), lo fijo va en caché y, al pasar de AI_RESUMIR tokens, la
+   conversación se resume sola; «🧹 Nueva» hace lo mismo a mano.
 
    Depende de app.js (estado y acciones de la mesa) en tiempo de
    ejecución; aquí solo se declaran funciones, así que puede cargarse
@@ -43,18 +45,19 @@
 const AI_KEY = 'sd2d6-ia-clave';
 const AI_API = 'https://api.anthropic.com/v1/messages';
 const AI_VERSION = '2026-10-21';
-const AI_MODELS = [
-  ['claude-opus-5-5', 'Claude Opus 5.5 — la mejor narración (recomendado)'],
-  ['claude-sonnet-5-5', 'Claude Sonnet 5.5 — buen equilibrio entre calidad y coste'],
-  ['claude-haiku-5-5', 'Claude Haiku 5.5 — rápido y muy barato'],
-];
-// Si el modelo declina por sus filtros de seguridad, la API reintenta con otro modelo adecuado (solo Opus y Sonnet)
-const AI_FALLBACK = ['claude-opus-5-5', 'claude-sonnet-5-5'];
-const AI_EFFORTS = [['low', 'Rápida'], ['medium', 'Normal'], ['high', 'Pensada']];
+/* Coste mínimo, fijo y sin opción de cambiarlo: el modelo más barato (Claude Haiku 5.5), sin
+   razonamiento (thinking desactivado) y con esfuerzo bajo. Haiku 5.5 cobra 5 veces más si la petición
+   pasa de 100.000 tokens, así que la conversación se resume sola antes (AI_RESUMIR). */
+const AI_MODEL = 'claude-haiku-5-5';
+const AI_EFFORT = 'low';
+const AI_MAX_TOKENS = 4096;       // tope de cada respuesta (narraciones cortas y llamadas a herramientas)
+const AI_RESUMIR = 60000;          // tokens de la petición a partir de los que se resume y empieza otra conversación
+// Precio en dólares por millón de tokens (hasta 100K de petición / por encima): entrada, salida; caché: lectura 0,1×, escritura 1,25×
+const AI_PRICE = { input: [0.10, 0.50], output: [0.50, 2.50] };
 const AI_MAX_LOOPS = 8;
 
-const aiCfg = () => ({ model: 'claude-opus-5-5', effort: 'medium', mode: 'asistente', players: 'solo', voice: false, caption: true, limits: '', ...(state.aiCfg || {}) });
-const aiState = () => (state.ai ||= { messages: [], chat: [], usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } });
+const aiCfg = () => ({ mode: 'asistente', players: 'solo', voice: false, caption: true, limits: '', ...(state.aiCfg || {}) });
+const aiState = () => (state.ai ||= { messages: [], chat: [], usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 } });
 function aiKey() { try { return localStorage.getItem(AI_KEY) || ''; } catch (e) { return ''; } }
 function setAiKey(v) { try { if (v) localStorage.setItem(AI_KEY, v); else localStorage.removeItem(AI_KEY); } catch (e) { /* sin almacenamiento */ } }
 
@@ -633,16 +636,32 @@ function aiCallLabel(name, i) {
 
 /* ---------- Llamada a la API (streaming) ---------- */
 
+/* Lo que se envía de la conversación: el bloque <contexto> (estado de la mesa, ~1.000 tokens) solo va en
+   el mensaje que se está contestando; en los anteriores sobra y, si se quedara, cada mensaje lo repetiría.
+   Cada mensaje cambia una sola vez (cuando deja de ser el actual), así que la caché sigue sirviendo para
+   todo lo anterior. Sin razonamiento no hay bloques «thinking» que conservar (los de conversaciones
+   antiguas con otro modelo se quitan). */
+const aiIsCtx = b => b.type === 'text' && b.text.startsWith('<contexto>');
+function aiWire(messages) {
+  let cur = messages.length - 1;
+  while (cur > 0 && !(messages[cur].role === 'user' && messages[cur].content.some(aiIsCtx))) cur--;
+  return messages.map((m, i) => {
+    let content = m.content.filter(b => !['thinking', 'redacted_thinking'].includes(b.type) && (i === cur || !aiIsCtx(b)));
+    if (!content.length) content = [{ type: 'text', text: '…' }];
+    return content.length === m.content.length ? m : { ...m, content };
+  });
+}
+
 async function aiRequest(messages, onText, signal) {
-  const cfg = aiCfg();
   const body = {
-    model: cfg.model,
-    max_tokens: 64000,
+    model: AI_MODEL,
+    max_tokens: AI_MAX_TOKENS,
     stream: true,
     system: aiSystem(),
     tools: aiTools(),
-    messages,
-    output_config: { effort: cfg.effort },
+    messages: aiWire(messages),
+    thinking: { type: 'disabled' },
+    output_config: { effort: AI_EFFORT },
     cache_control: { type: 'ephemeral' },
   };
   const headers = {
@@ -651,7 +670,6 @@ async function aiRequest(messages, onText, signal) {
     'anthropic-version': AI_VERSION,
     'anthropic-dangerous-direct-browser-access': 'true',
   };
-  if (AI_FALLBACK.includes(cfg.model)) { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
   const res = await fetch(AI_API, { method: 'POST', headers, body: JSON.stringify(body), signal });
   if (!res.ok) {
     let msg = `error ${res.status}`;
@@ -661,7 +679,7 @@ async function aiRequest(messages, onText, signal) {
     throw err;
   }
   // Se reconstruye el mensaje a partir de los eventos: los bloques tal cual (también los de razonamiento, con su firma)
-  const msg = { content: [], stop_reason: null, stop_details: null, model: cfg.model, usage: {} };
+  const msg = { content: [], stop_reason: null, stop_details: null, model: AI_MODEL, usage: {} };
   const partial = {};
   const reader = res.body.getReader(), dec = new TextDecoder();
   let buf = '';
@@ -734,7 +752,7 @@ async function aiTurn() {
   aiFx = null;
   aiLive = { text: '', status: 'Pensando…' };
   renderAiPanel();
-  const entry = { kind: 'ia', text: '', actions: [], model: cfg.model };
+  const entry = { kind: 'ia', text: '', actions: [], model: AI_MODEL };
   try {
     for (let loop = 0; loop < AI_MAX_LOOPS; loop++) {
       const msg = await aiRequest(ai.messages, t => { aiLive.text += t; aiLive.status = ''; paintLive(); }, aiAbort.signal);
@@ -800,6 +818,8 @@ async function aiTurn() {
   if (cfg.voice && entry.text) aiSpeak(entry.text);
   commit();
   aiScroll();
+  // Antes de que la petición se acerque a los 100.000 tokens (tarifa 5 veces más cara), se resume sola
+  if ((ai.lastPrompt || 0) > AI_RESUMIR && !aiPendingRoll() && !ai.chat.some(e => (e.actions || []).some(a => a.status === 'propuesta'))) await aiReset(true, true);
 }
 
 function aiErrorText(e) {
@@ -812,13 +832,19 @@ function aiErrorText(e) {
   return `No se ha podido hablar con Claude: ${e.message}`;
 }
 
+/* Suma el uso de una petición y su coste aproximado en dólares (con la tarifa según el tamaño de la petición). */
 function aiAddUsage(u) {
-  const t = aiState().usage;
-  t.input += u.input_tokens || 0;
-  t.output += u.output_tokens || 0;
-  t.cacheRead += u.cache_read_input_tokens || 0;
-  t.cacheWrite += u.cache_creation_input_tokens || 0;
+  const ai = aiState(), t = ai.usage;
+  const inp = u.input_tokens || 0, out = u.output_tokens || 0, rd = u.cache_read_input_tokens || 0, wr = u.cache_creation_input_tokens || 0;
+  t.input += inp;
+  t.output += out;
+  t.cacheRead += rd;
+  t.cacheWrite += wr;
+  ai.lastPrompt = inp + rd + wr;
+  const k = ai.lastPrompt > 100000 ? 1 : 0, pin = AI_PRICE.input[k];
+  t.cost = (t.cost || 0) + (inp * pin + rd * pin * 0.1 + wr * pin * 1.25 + out * AI_PRICE.output[k]) / 1e6;
 }
+const aiMoney = v => v < 0.01 ? 'menos de 0,01 $' : '≈ ' + v.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 3 }) + ' $';
 
 /* Tirada fijada en la mesa: en modo DJ completo se cuenta al narrador; en modo asistente se anota en el chat. */
 function aiOnRoll(cur) {
@@ -852,7 +878,8 @@ function aiResolve(id, ok) {
 }
 
 /* Nueva conversación: se pide un resumen y se empieza otra con él (el historial anterior no se edita). */
-async function aiReset(summarize) {
+/* auto: resumen automático por tamaño; la conversación visible se conserva y solo se avisa. */
+async function aiReset(summarize, auto = false) {
   const ai = aiState();
   let summary = '';
   if (summarize && ai.messages.length && aiKey()) {
@@ -868,9 +895,11 @@ async function aiReset(summarize) {
     } catch (e) { toast(aiErrorText(e), true); }
     aiLive = null;
   }
+  if (auto && !summary) return renderAiPanel();
   ai.messages = [];
   ai.roll = null;
-  ai.chat = summary ? [{ kind: 'evento', text: 'Nueva conversación. Resumen de lo anterior:\n\n' + summary }] : [];
+  if (auto) ai.chat.push({ kind: 'evento', text: '📝 La conversación se ha resumido sola para que siga costando poco. El narrador continúa con este resumen:\n\n' + summary });
+  else ai.chat = summary ? [{ kind: 'evento', text: 'Nueva conversación. Resumen de lo anterior:\n\n' + summary }] : [];
   ai.summary = summary;
   if (summary) ai.messages.push({ role: 'user', content: [{ type: 'text', text: aiContext() }, { type: 'text', text: `Seguimos una partida empezada. Resumen de lo jugado:\n\n${summary}\n\nRetoma desde aquí cuando te hablen.` }] }, { role: 'assistant', content: [{ type: 'text', text: 'Entendido: retomo la partida desde ese punto.' }] });
   commit();
@@ -1089,7 +1118,7 @@ function aiDockHTML() {
       <b>🎭 Narrador</b>
       ${aiKey() ? `<div class="seg ai-mode"><button class="${cfg.mode === 'asistente' ? 'active' : ''}" data-ai-mode="asistente" title="Ayuda a un DJ humano: propone, no aplica">Asistente</button><button class="${cfg.mode === 'dj' ? 'active' : ''}" data-ai-mode="dj" title="La IA dirige la partida">DJ</button></div>` : ''}
       <span class="grow"></span>
-      ${full && aiKey() ? `<small class="muted ai-usage" title="Tokens enviados (leídos de caché) y generados">${(u.input + u.cacheRead + u.cacheWrite).toLocaleString('es-ES')} ent. (${u.cacheRead.toLocaleString('es-ES')} caché) · ${u.output.toLocaleString('es-ES')} sal.</small>
+      ${full && aiKey() ? `<small class="muted ai-usage" title="Coste aproximado de esta partida con Claude Haiku 5.5 · tokens enviados (leídos de caché) y generados">${aiMoney(u.cost || 0)} · ${(u.input + u.cacheRead + u.cacheWrite).toLocaleString('es-ES')} ent. (${u.cacheRead.toLocaleString('es-ES')} caché) · ${u.output.toLocaleString('es-ES')} sal.</small>
         <button class="icon-btn" data-ai-reset title="Nueva conversación (con un resumen de la anterior)">🧹</button>` : ''}
       <button class="icon-btn" data-options title="Opciones del narrador">⚙️</button>
       <button class="icon-btn" data-ai-full title="${full ? 'Plegar: ver solo lo último' : 'Desplegar toda la conversación'}" aria-expanded="${full}">${full ? '▼' : '▲'}</button>
@@ -1216,9 +1245,7 @@ function openOptions() {
         <button type="button" class="icon-btn" data-op="show" title="Mostrar u ocultar">👁</button></span></label>
       <small class="muted">Se crea en <b>console.anthropic.com</b> → API Keys. Se guarda <b>solo en este navegador</b> (no va en las partidas exportadas) y se envía únicamente a la API de Anthropic. El uso se paga en tu cuenta. Usa una clave propia de esta web y bórrala aquí si usas un equipo compartido.</small>
       <div class="row"><button type="button" class="btn ghost tiny" data-op="test">Probar la clave</button>${key ? '<button type="button" class="btn ghost danger tiny" data-op="forget">Borrar la clave</button>' : ''}<small id="op-test" class="muted"></small></div>
-      <label>Modelo <select id="op-model">${AI_MODELS.map(([v, n]) => `<option value="${v}" ${v === cfg.model ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-      <label>Respuesta <select id="op-effort">${AI_EFFORTS.map(([v, n]) => `<option value="${v}" ${v === cfg.effort ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-      <small class="muted">«Pensada» razona más antes de contestar (mejor para dirigir; más lenta y algo más cara).</small>
+      <small class="muted">Modelo: <b>Claude Haiku 5.5</b>, el más económico, sin razonamiento extendido. Las conversaciones largas se resumen solas para que cada petición siga en la tarifa barata. Gastado en esta partida: <b>${aiMoney(aiState().usage.cost || 0)}</b>.</small>
       <div class="sec-title">Cómo se juega</div>
       <div class="seg"><button type="button" class="${cfg.mode === 'asistente' ? 'active' : ''}" data-op-mode="asistente">Asistente del DJ</button><button type="button" class="${cfg.mode === 'dj' ? 'active' : ''}" data-op-mode="dj">DJ completo</button></div>
       <small class="muted">Asistente: un DJ humano dirige y la IA describe, propone y da voz a PNJ; sus cambios en la mesa son propuestas. DJ completo: la IA narra, pide tiradas y aplica consecuencias.</small>
@@ -1247,8 +1274,6 @@ function onOptionsEvent(e) {
     return;
   }
   if (t.id === 'op-key') { setAiKey(t.value.trim()); if (state.tab === 'mesa') renderMesa(); }
-  else if (t.id === 'op-model') set({ model: t.value });
-  else if (t.id === 'op-effort') set({ effort: t.value });
   else if (t.id === 'op-limits') set({ limits: t.value.trim() });
   else if (t.id === 'op-voice') set({ voice: t.checked });
   else if (t.id === 'op-caption') set({ caption: t.checked });
@@ -1264,7 +1289,7 @@ async function aiTestKey() {
     const res = await fetch(AI_API, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': AI_VERSION, 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: aiCfg().model, max_tokens: 1024, output_config: { effort: 'low' }, messages: [{ role: 'user', content: 'Responde solo: OK' }] }),
+      body: JSON.stringify({ model: AI_MODEL, max_tokens: 16, thinking: { type: 'disabled' }, output_config: { effort: AI_EFFORT }, messages: [{ role: 'user', content: 'Responde solo: OK' }] }),
     });
     if (!res.ok) { const err = new Error((await res.json().catch(() => ({}))).error?.message || res.status); err.status = res.status; throw err; }
     out.textContent = '✓ Funciona.';
