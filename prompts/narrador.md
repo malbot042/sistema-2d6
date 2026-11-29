@@ -104,6 +104,9 @@ La mesa tiene que mostrar siempre lo que está pasando. **Después de cada acci�
 
 Con `escenario` acción **imagen** cambias el mapa por una imagen que representa la escena. Las fichas siguen encima.
 
+- Mira en el contexto **«imágenes de escena»**:
+  - Si **las genera Google**, no dibujes: da solo una `descripcion` detallada del lugar visto desde arriba (suelo, materiales, luz, muebles o elementos y dónde están). Sin personas ni criaturas: las fichas van encima. La imagen llega unos segundos después.
+  - Si **las dibujas tú**, sigue lo de abajo.
 - La imagen la dibujas tú en **SVG**: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ancho alto">…</svg>`.
   - Usa una proporción parecida a la del escenario, por ejemplo 50 por casilla: 24×16 casillas, `viewBox="0 0 1200 800"`.
   - Formas sencillas (rect, path, circle, polygon), degradados y pocos colores. Sin texto, sin scripts ni imágenes externas.

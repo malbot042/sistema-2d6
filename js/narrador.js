@@ -78,8 +78,22 @@ const AI_SVG_MAX = 20000;          // tamaño máximo del SVG con el que el narr
 const AI_CACHE_TTL = 5 * 60 * 1000; // lo que dura la caché sin usarse (la de 5 minutos)
 const AI_CHARS_TOKEN = 3;           // estimación de la salida mientras llega (caracteres por token)
 
-const aiCfg = () => ({ mode: 'asistente', players: 'solo', voice: false, caption: true, limits: '', post: '', costLog: true, budget: 0, ...(state.aiCfg || {}) });
+const aiCfg = () => ({ mode: 'asistente', players: 'solo', voice: false, caption: true, limits: '', post: '', costLog: true, budget: 0, img: 'svg', imgModel: '', ...(state.aiCfg || {}) });
 const aiState = () => (state.ai ||= { messages: [], chat: [], usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 } });
+/* Imágenes de escena con Google (API de Gemini, modelos «Nano Banana»): opcional, con su propia clave. */
+const IMG_KEY = 'sd2d6-img-clave';
+const IMG_API = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+const IMG_REVISION = '2026-05-20';
+const IMG_MODELS = { // id → [nombre, $ por imagen de 1K, estimación]
+  'gemini-nano-banana-2.1': ['Nano Banana 2.1 (recomendado)', 0.034],
+  'gemini-3.1-flash-lite-image': ['Nano Banana 2 Lite (el más rápido)', 0.034],
+  'gemini-3-pro-image': ['Nano Banana Pro (más calidad, más caro)', 0.134],
+};
+const IMG_RATIOS = ['1:1', '5:4', '4:3', '3:2', '16:9', '4:5', '3:4', '2:3', '9:16'];
+function imgKey() { try { return localStorage.getItem(IMG_KEY) || ''; } catch (e) { return ''; } }
+function setImgKey(v) { try { if (v) localStorage.setItem(IMG_KEY, v); else localStorage.removeItem(IMG_KEY); } catch (e) { /* sin almacenamiento */ } }
+const aiImgGoogle = () => aiCfg().img === 'google' && !!imgKey();
+const aiImgModel = () => (IMG_MODELS[aiCfg().imgModel] ? aiCfg().imgModel : Object.keys(IMG_MODELS)[0]);
 function aiKey() { try { return localStorage.getItem(AI_KEY) || ''; } catch (e) { return ''; } }
 function setAiKey(v) { try { if (v) localStorage.setItem(AI_KEY, v); else localStorage.removeItem(AI_KEY); } catch (e) { /* sin almacenamiento */ } }
 
@@ -162,7 +176,8 @@ function aiContext() {
   return `<contexto>
 modo: ${cfg.mode === 'dj' ? 'DJ completo' : 'asistente del DJ'}
 jugadores: ${cfg.players === 'grupo' ? 'grupo en la mesa' : 'solitario (una persona lleva a todo el grupo)'}
-ambientación: ${TONOS[state.tono].label}${cfg.limits ? `\nlímites y tono pedidos: ${cfg.limits}` : ''}
+ambientación: ${TONOS[state.tono].label}
+imágenes de escena: ${aiImgGoogle() ? 'las genera Google a partir de «descripcion» (no hace falta svg)' : 'las dibujas tú en SVG'}${cfg.limits ? `\nlímites y tono pedidos: ${cfg.limits}` : ''}
 personajes:
 ${state.characters.map(charLine).join('\n') || '- (ninguno todavía)'}
 relojes:
@@ -276,8 +291,8 @@ const aiTools = () => (_aiTools ||= [
       nombre: { type: 'string', description: 'Escenario o escena a la que ir o que borrar; nombre del nuevo (crear_escena, generar, crear, renombrar); título de la escena preparada (anadir_escena); en actualizar, imagen y quitar_imagen, el escenario (por defecto, el activo)' },
       nuevo_nombre: { type: 'string', description: 'actualizar: nombre nuevo del escenario' },
       rejilla: { type: 'boolean', description: 'actualizar: mostrar u ocultar la rejilla' },
-      svg: { type: 'string', description: `imagen: la imagen de la escena, un SVG completo (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ancho alto">…</svg>) de menos de ${AI_SVG_MAX} caracteres, sin scripts ni imágenes externas` },
-      descripcion: { type: 'string', description: 'imagen: qué representa, en una frase' },
+      svg: { type: 'string', description: `imagen (si la dibujas tú): la imagen de la escena, un SVG completo (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ancho alto">…</svg>) de menos de ${AI_SVG_MAX} caracteres, sin scripts ni imágenes externas` },
+      descripcion: { type: 'string', description: 'imagen: qué representa, en una frase; si las imágenes las genera Google, una descripción detallada del lugar (materiales, luz, elementos y dónde están) y sin svg' },
       quitar_mapa: { type: 'boolean', description: 'imagen: quitar los suelos, muros y caminos del mapa (por defecto, sí); se guardan y vuelven con quitar_imagen' },
       kit: { type: 'string', enum: Object.keys(KITS), description: 'crear_escena: kit de terreno y unidades (por defecto, el de la ambientación)' },
       unidades: { type: 'array', description: 'crear_escena: unidades del kit (si no se dan, las de serie del kit)', items: { type: 'object', properties: { nombre: { type: 'string' }, bando: { type: 'string', enum: ['aliado', 'enemigo'] }, cantidad: { type: 'integer', minimum: 1, maximum: 30 } } } },
@@ -393,6 +408,63 @@ const aiBoard = name => {
 const aiCell = (b, x, y, s = 1) => ({ x: clamp(x, 0, Math.max(0, b.cols - s)), y: clamp(y, 0, Math.max(0, b.rows - s)) });
 /* Tras cambiar el tamaño de un escenario, las fichas que quedan fuera vuelven al borde (los suelos y muros no). */
 const aiKeepInside = b => b.tokens.filter(t => !t.tile).forEach(t => { t.x = clamp(t.x, 0, Math.max(0, b.cols - tW(t))); t.y = clamp(t.y, 0, Math.max(0, b.rows - tH(t))); });
+
+/* Pone una imagen de escena de fondo. El mapa de antes se guarda una vez (el original) para volver
+   a él con quitar_imagen. Sin el mapa, la rejilla toma la proporción de la imagen; sobre el mapa,
+   el tablero no cambia. */
+function aiSetSceneImage(tb, im, note, clear) {
+  tb.mapPrev ??= { bg: tb.bg, bgW: tb.bgW, bgH: tb.bgH, bgS: tb.bgS, bgX: tb.bgX, bgY: tb.bgY, rows: tb.rows, paint: tb.paint || {}, tiles: tb.tokens.filter(t => t.tile) };
+  Object.assign(tb, { bg: im.url, bgW: im.w, bgH: im.h, bgS: 1, bgX: 0, bgY: 0, bgNote: note || '' });
+  if (clear) { tb.rows = clamp(Math.round(tb.cols * im.h / im.w), 4, 80); tb.paint = {}; tb.tokens = tb.tokens.filter(t => !t.tile); }
+  aiKeepInside(tb);
+  if (tb === activeBoard()) pendingFit = true;
+}
+
+/* Genera la imagen de una escena con Google y la pone de fondo cuando llega. */
+async function aiImgGenerate(boardId, desc, clear, svg) {
+  const model = aiImgModel(), b0 = boardById(boardId);
+  const ratio = IMG_RATIOS.reduce((a, r) => { const [w, h] = r.split(':'), [aw, ah] = a.split(':'); return Math.abs(Math.log(w / h * b0.rows / b0.cols)) < Math.abs(Math.log(aw / ah * b0.rows / b0.cols)) ? r : a; });
+  const prompt = `Top-down battle map for a tabletop role-playing game, seen from directly above (orthographic, no perspective), realistic textures and natural lighting. Setting: ${TONOS[state.tono].label}. Scene: ${desc}. No text or labels, no grid lines, no people or creatures (game tokens go on top), no frame or border.`;
+  toast('🖼 Generando la imagen de la escena con Google…');
+  try {
+    let res;
+    try {
+      res = await fetch(IMG_API, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': imgKey(), 'Api-Revision': IMG_REVISION },
+        body: JSON.stringify({ model, input: [{ type: 'text', text: prompt }], response_format: { type: 'image', mime_type: 'image/jpeg', aspect_ratio: ratio, image_size: '1K' } }),
+      });
+    } catch (e) { throw new Error('no se pudo conectar con Google (¿sin conexión?)'); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error?.message || `error ${res.status}`);
+    const img = aiFindImage(data);
+    if (!img) throw new Error('la respuesta no trae imagen (puede que la haya rechazado por su contenido)');
+    const bytes = Uint8Array.from(atob(img.data), c => c.charCodeAt(0));
+    // Se reduce y se guarda en WebP para no llenar el almacenamiento del navegador
+    const im = await readImage(new Blob([bytes], { type: img.mime }), 1600, false, 'image/webp');
+    const tb = boardById(boardId);
+    if (!tb) return;
+    aiSetSceneImage(tb, im, desc, clear);
+    addLog(`🎭 Imagen de la escena en «${tb.name}» (Google)`, 'clock');
+    if (aiCfg().costLog) addLog(`💰 Imagen de Google (${IMG_MODELS[model][0].replace(/ \(.*/, '')}): ≈${aiUsd(IMG_MODELS[model][1])}, estimación, se paga en Google`, 'gasto');
+    commit();
+  } catch (e) {
+    const tb = boardById(boardId);
+    let back = '';
+    if (svg && tb) { try { aiSetSceneImage(tb, aiSvgImage(svg, !clear), desc, clear); back = ' Se ha puesto el dibujo del narrador.'; } catch (e2) { /* sin reserva */ } }
+    addLog(`⚠️ No se pudo generar la imagen con Google: ${e.message}`, 'clock');
+    toast(`No se pudo generar la imagen con Google: ${e.message}.${back}`, true);
+    commit();
+  }
+}
+/* Busca en la respuesta el primer bloque de imagen ({ type: 'image', data, mime_type }). */
+function aiFindImage(o) {
+  if (!o || typeof o !== 'object') return null;
+  const mime = o.mime_type || o.mimeType || '';
+  if (typeof o.data === 'string' && o.data.length > 100 && (o.type === 'image' || mime.startsWith('image/'))) return { data: o.data, mime: mime || 'image/jpeg' };
+  for (const v of Object.values(o)) { const f = aiFindImage(v); if (f) return f; }
+  return null;
+}
 
 /* El SVG con el que el narrador dibuja una escena: se limpia (sin scripts, eventos ni enlaces
    externos) y se convierte en una imagen de fondo con su proporción. Con «fill» se recorta para
@@ -682,14 +754,13 @@ function aiApply(name, inp) {
       return aiLog(`Escenario «${tb.name}»: ${done.join(', ')}`);
     }
     if (inp.accion === 'imagen') {
-      const tb = inp.nombre ? aiBoard(inp.nombre) : b, clear = inp.quitar_mapa !== false, im = aiSvgImage(need(inp.svg, 'el SVG de la imagen'), !clear);
-      // El mapa de antes se guarda una vez (el original) para volver a él con quitar_imagen
-      tb.mapPrev ??= { bg: tb.bg, bgW: tb.bgW, bgH: tb.bgH, bgS: tb.bgS, bgX: tb.bgX, bgY: tb.bgY, rows: tb.rows, paint: tb.paint || {}, tiles: tb.tokens.filter(t => t.tile) };
-      Object.assign(tb, { bg: im.url, bgW: im.w, bgH: im.h, bgS: 1, bgX: 0, bgY: 0, bgNote: inp.descripcion || '' });
-      // Sin el mapa, la rejilla toma la proporción de la imagen; sobre el mapa, el tablero no cambia
-      if (clear) { tb.rows = clamp(Math.round(tb.cols * im.h / im.w), 4, 80); tb.paint = {}; tb.tokens = tb.tokens.filter(t => !t.tile); }
-      aiKeepInside(tb);
-      if (tb === b) pendingFit = true;
+      const tb = inp.nombre ? aiBoard(inp.nombre) : b, clear = inp.quitar_mapa !== false;
+      if (aiImgGoogle()) {
+        // La genera Google en segundo plano; el SVG, si lo hay, queda de reserva por si falla
+        aiImgGenerate(tb.id, need(inp.descripcion, 'la descripción de la imagen (con Google basta «descripcion», sin SVG)'), clear, inp.svg);
+        return aiLog(`Imagen de la escena encargada a Google para «${tb.name}»: ${inp.descripcion} (llega en unos segundos)`);
+      }
+      aiSetSceneImage(tb, aiSvgImage(need(inp.svg, 'el SVG de la imagen'), !clear), inp.descripcion, clear);
       return aiLog(`Imagen de la escena en «${tb.name}»${inp.descripcion ? `: ${inp.descripcion}` : ''} (${tb.cols}×${tb.rows} casillas${clear ? ', sin el mapa' : ', sobre el mapa'})`);
     }
     if (inp.accion === 'quitar_imagen') {
@@ -1702,6 +1773,16 @@ function openOptions() {
       <label>Límite por sesión ($) <input type="number" id="op-budget" min="0" step="0.01" inputmode="decimal" value="${cfg.budget || ''}" placeholder="Sin límite"></label>
       <small class="muted">Opcional. Avisa al llegar al 80 % y, desde el 100 %, pide confirmación antes de cada nueva petición.</small>
       <label class="inline"><input type="checkbox" id="op-costlog" ${cfg.costLog ? 'checked' : ''}> Mostrar coste en el registro</label>
+      <div class="sec-title">🖼 Imágenes de escena</div>
+      <div class="seg"><button type="button" class="${cfg.img !== 'google' ? 'active' : ''}" data-op-img="svg">Dibujo de Claude (SVG)</button><button type="button" class="${cfg.img === 'google' ? 'active' : ''}" data-op-img="google">Imagen realista (Google)</button></div>
+      ${cfg.img === 'google' ? `<label>Clave de la API de Gemini (Google)
+        <span class="row"><input type="password" id="op-imgkey" class="grow" value="${esc(imgKey())}" placeholder="AIza…" autocomplete="off" spellcheck="false">
+        <button type="button" class="icon-btn" data-op="imgshow" title="Mostrar u ocultar">👁</button></span></label>
+      <small class="muted">Se crea en <b>aistudio.google.com</b> → Get API key. La generación de imágenes no entra en el nivel gratuito: hay que activar la facturación en el proyecto de Google. Se guarda <b>solo en este navegador</b> y se envía únicamente a Google.${imgKey() ? '' : ' <b>Sin clave, el narrador sigue dibujando en SVG.</b>'}</small>
+      ${imgKey() ? '<div class="row"><button type="button" class="btn ghost danger tiny" data-op="imgforget">Borrar la clave de Google</button></div>' : ''}
+      <label>Modelo <select id="op-imgmodel">${Object.entries(IMG_MODELS).map(([k, [n, c]]) => `<option value="${k}" ${k === aiImgModel() ? 'selected' : ''}>${n} · ≈${aiUsd(c)}/imagen</option>`).join('')}</select></label>
+      <small class="muted">El narrador describe el lugar y Google genera un mapa visto desde arriba, que se pone en lugar del mapa del escenario. Precio orientativo por imagen, sin IVA; la cifra oficial es la de Google. Las imágenes llevan la marca de agua invisible SynthID.</small>`
+      : '<small class="muted">El narrador dibuja la escena con formas sencillas. No necesita otra clave y cuesta muy poco (salida de Claude).</small>'}
       <div class="sec-title">Cómo se juega</div>
       <div class="seg"><button type="button" class="${cfg.mode === 'asistente' ? 'active' : ''}" data-op-mode="asistente">Asistente del DJ</button><button type="button" class="${cfg.mode === 'dj' ? 'active' : ''}" data-op-mode="dj">DJ completo</button></div>
       <small class="muted">Asistente: un DJ humano dirige y la IA describe, propone y da voz a PNJ; sus cambios en la mesa son propuestas. DJ completo: la IA narra, pide tiradas y aplica consecuencias.</small>
@@ -1725,6 +1806,9 @@ function onOptionsEvent(e) {
     const b = t.closest('button');
     if (!b) return;
     if (b.dataset.opMode) { set({ mode: b.dataset.opMode }); openOptions(); }
+    else if (b.dataset.opImg) { set({ img: b.dataset.opImg }); openOptions(); }
+    else if (b.dataset.op === 'imgshow') { const i = $('#op-imgkey'); i.type = i.type === 'password' ? 'text' : 'password'; }
+    else if (b.dataset.op === 'imgforget') { setImgKey(''); openOptions(); toast('Clave de Google borrada de este navegador.'); }
     else if (b.dataset.opPlayers) { set({ players: b.dataset.opPlayers }); openOptions(); }
     else if (b.dataset.op === 'show') { const i = $('#op-key'); i.type = i.type === 'password' ? 'text' : 'password'; }
     else if (b.dataset.op === 'forget') { setAiKey(''); openOptions(); renderMesa(); toast('Clave borrada de este navegador.'); }
@@ -1734,6 +1818,8 @@ function onOptionsEvent(e) {
     return;
   }
   if (t.id === 'op-key') { setAiKey(t.value.trim()); if (state.tab === 'mesa') renderMesa(); }
+  else if (t.id === 'op-imgkey') { setImgKey(t.value.trim()); openOptions(); }
+  else if (t.id === 'op-imgmodel') set({ imgModel: t.value });
   else if (t.id === 'op-limits') set({ limits: t.value.trim() });
   else if (t.id === 'op-post') set({ post: t.value.trim() });
   else if (t.id === 'op-voice') set({ voice: t.checked });
