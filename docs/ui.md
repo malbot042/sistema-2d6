@@ -200,23 +200,24 @@ Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 Narrador**. 
 
 | Modo | Quién dirige | Qué hace la IA |
 |---|---|---|
-| **Asistente** | Un DJ humano | Describe escenas, propone complicaciones para un 7–9 o un 6−, da voz a los PNJ, inventa ideas y resume. Lo que quiera cambiar en la mesa llega como **propuesta** con **✓ Aplicar** / **✕**, en el chat y **en el mapa** |
+| **Asistente** | Un DJ humano | Describe escenas, propone complicaciones para un 7–9 o un 6−, da voz a los PNJ, inventa ideas y resume. Maneja la mesa con libertad: crea, cambia y borra escenarios, mueve personajes entre ellos, coloca fichas, dibuja imágenes, crea Relojes y amenazas… y **se aplica al momento**. Si en Opciones desmarcas «aplicar sin pedir permiso», sus cambios llegan como **propuesta** con **✓ Aplicar** / **✕**, en el chat y **en el mapa** |
 | **DJ** | La IA | Narra, pregunta qué hacéis, **pide tiradas** (prepara el panel de dados con el personaje y el Atributo) y, al fijar el resultado, lo interpreta y **aplica las consecuencias** ella misma |
 
 **Qué puede hacer en la mesa**: todo lo que haces tú a mano, salvo tirar los dados:
 - **Personajes**: crearlos con su hoja completa (Atributos, Aspectos, Maniobras, Heridas, Impulso, notas), editarlos, colocarlos en el mapa; Estados, Heridas e Impulso.
 - **Amenazas y Relojes**: crear, editar, borrar, avanzar, vaciar, colocar en el mapa.
-- **Empezar en modo asistente**: el botón «Preparar partida» pide al narrador el arranque (situación, gancho, PNJ y amenazas, texto para leer) y propone la primera escena, sus Relojes y amenazas; el DJ acepta o descarta cada propuesta.
+- **Empezar en modo asistente**: el botón «Preparar partida» pide al narrador el arranque (situación, gancho, PNJ y amenazas, texto para leer) y monta la primera escena, sus Relojes y amenazas.
 - **Escenas**: crear una escena con el creador de escenas (kit, tamaño, unidades de cada bando, objetos y el grupo), añadir una escena preparada del catálogo (con sus escenarios y Relojes), generar un plano, ir a otra, cambiar varias cosas a la vez (nombre, tamaño, fondo, escala, rejilla) o borrarla. La guía le pide que **actualice la escena después de cada acción**: mover a quien se mueve, colocar lo que aparece, quitar lo que se va, revelar lo descubierto y cambiar de escena si cambian de lugar.
-- **Imagen de la escena**: el narrador puede dibujar la escena como una imagen (SVG) y ponerla en lugar del mapa; las fichas siguen encima y la rejilla toma la proporción de la imagen. Los suelos y muros que había se guardan, y «volver al mapa» los recupera. También puede ponerla bajo el mapa sin quitarlo. En modo asistente, la propuesta muestra la miniatura antes de aplicarla.
-- **Imagen realista con Google** (⚙️ Opciones → 🖼 Imágenes de escena): en lugar del dibujo SVG, el narrador describe el lugar y Google (API de Gemini, modelos «Nano Banana») genera un mapa visto desde arriba, que llega unos segundos después. Necesita una clave de la API de Gemini (aistudio.google.com → Get API key) con la facturación activada, porque las imágenes no entran en el nivel gratuito. La clave se guarda solo en el navegador. Cuesta unos 0,03 $ por imagen (estimación; se paga en Google y se anota en el registro). Si falla y el narrador ha dado también un SVG, se pone el dibujo. Cada imagen son unos 2.000–4.000 tokens de salida (≈0,001–0,002 $). En modo DJ completo, una escena borrada por el narrador se puede **↶ Recuperar** desde su mensaje durante la sesión; en modo asistente, crear y borrar son propuestas, como todo lo demás.
+- **Imagen de la escena**: el narrador puede dibujar la escena como una imagen (SVG) y ponerla en lugar del mapa; las fichas siguen encima y la rejilla toma la proporción de la imagen. Los suelos y muros que había se guardan, y «volver al mapa» los recupera. También puede ponerla bajo el mapa sin quitarlo. Cuando es una propuesta, muestra la miniatura antes de aplicarla. Cada imagen son unos 2.000–4.000 tokens de salida (≈0,001–0,002 $).
+- **Imagen realista con Google** (⚙️ Opciones → 🖼 Imágenes de escena): en lugar del dibujo SVG, el narrador describe el lugar y Google (API de Gemini, modelos «Nano Banana») genera un mapa visto desde arriba, que llega unos segundos después. Necesita una clave de la API de Gemini (aistudio.google.com → Get API key) con la facturación activada, porque las imágenes no entran en el nivel gratuito. La clave se guarda solo en el navegador. Cuesta unos 0,03 $ por imagen (estimación; se paga en Google y se anota en el registro). Si falla y el narrador ha dado también un SVG, se pone el dibujo.
+- **Borrados**: una escena borrada por el narrador se puede **↶ Recuperar** desde su mensaje durante la sesión. Borrar un personaje (su hoja) lo confirma siempre el DJ.
 - **Mapa**: colocar elementos, conjuntos, emoji o fichas propias; mover cualquier ficha (también los personajes, y de un escenario a otro), quitarla del mapa, ocultarla o mostrarla; construir salas, paredes, puertas y suelos; niebla.
 - **Escenarios**: ir a otro, generar uno, crear uno vacío, cambiar nombre, tamaño, fondo o escala.
 - **Partida**: nueva escena, escena segura, notas en el registro y estilo visual.
 
 **Se ve en el mapa**:
 - Lo que cambia la IA (fichas nuevas, movidas, ocultadas o quitadas, salas y suelos) **parpadea** unos segundos. Con el mapa ampliado, la vista se desplaza hasta allí si no estaba a la vista.
-- En modo asistente, cada propuesta con sitio en el mapa sale como **casilla fantasma** (discontinua) con su etiqueta y **✓ / ✕**. Al mover, una flecha va de la ficha a su destino.
+- Con propuestas (opción desmarcada), cada propuesta con sitio en el mapa sale como **casilla fantasma** (discontinua) con su etiqueta y **✓ / ✕**. Al mover, una flecha va de la ficha a su destino.
 
 ![Propuestas del narrador en el mapa, con ✓ y ✕](img/narrador-propuestas.webp)
 

@@ -28,7 +28,9 @@
    3. Si Claude usa herramientas (pedir una tirada, aplicar una
       consecuencia, avanzar un Reloj, colocar fichas, niebla…):
       - en modo DJ completo se aplican al momento;
-      - en modo asistente quedan como propuestas que el DJ acepta.
+      - en modo asistente también, salvo que en Opciones se pida que sean
+        propuestas que el DJ acepta (aiAuto);
+      - borrar un personaje lo confirma siempre el DJ.
       Los resultados vuelven a Claude y el turno sigue (máx. 8 vueltas).
    4. Los dados los tira siempre la aplicación. Al fijar una tirada,
       en modo DJ completo el resultado se envía solo a Claude.
@@ -78,7 +80,9 @@ const AI_SVG_MAX = 20000;          // tamaño máximo del SVG con el que el narr
 const AI_CACHE_TTL = 5 * 60 * 1000; // lo que dura la caché sin usarse (la de 5 minutos)
 const AI_CHARS_TOKEN = 3;           // estimación de la salida mientras llega (caracteres por token)
 
-const aiCfg = () => ({ mode: 'asistente', players: 'solo', voice: false, caption: true, limits: '', post: '', costLog: true, budget: 0, img: 'svg', imgModel: '', ...(state.aiCfg || {}) });
+const aiCfg = () => ({ mode: 'asistente', players: 'solo', voice: false, caption: true, limits: '', post: '', costLog: true, budget: 0, auto: true, img: 'svg', imgModel: '', ...(state.aiCfg || {}) });
+/* ¿Se aplican al momento los cambios del narrador en la mesa? En DJ completo siempre; en asistente, según Opciones. */
+const aiAuto = (cfg = aiCfg()) => cfg.mode === 'dj' || cfg.auto;
 const aiState = () => (state.ai ||= { messages: [], chat: [], usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 } });
 /* Imágenes de escena con Google (API de Gemini, modelos «Nano Banana»): opcional, con su propia clave. */
 const IMG_KEY = 'sd2d6-img-clave';
@@ -174,7 +178,7 @@ function aiContext() {
   };
   const fog = b.fog?.on ? `sí (${Object.keys(b.fog.open).length} de ${b.cols * b.rows} casillas reveladas)` : 'no';
   return `<contexto>
-modo: ${cfg.mode === 'dj' ? 'DJ completo' : 'asistente del DJ'}
+modo: ${cfg.mode === 'dj' ? 'DJ completo' : 'asistente del DJ'}${cfg.mode === 'dj' ? '' : aiAuto(cfg) ? ' (tus herramientas se aplican al momento en la mesa)' : ' (tus herramientas son propuestas que el DJ acepta)'}
 jugadores: ${cfg.players === 'grupo' ? 'grupo en la mesa' : 'solitario (una persona lleva a todo el grupo)'}
 ambientación: ${TONOS[state.tono].label}
 imágenes de escena: ${aiImgGoogle() ? 'las genera Google a partir de «descripcion» (no hace falta svg)' : 'las dibujas tú en SVG'}${cfg.limits ? `\nlímites y tono pedidos: ${cfg.limits}` : ''}
@@ -283,7 +287,7 @@ const aiTools = () => (_aiTools ||= [
   },
   {
     name: 'escenario',
-    description: 'Escenas y escenarios de la partida (cada escena es un escenario, una pestaña sobre el mapa): crear una escena con el creador de escenas (terreno, tamaño, unidades de cada bando, objetos y el grupo), añadir una escena preparada del catálogo (con sus escenarios y Relojes), generar un plano con el generador, crear uno vacío, ir a uno, borrar uno (en modo DJ completo se borra al momento y el DJ puede recuperarlo), cambiar el nombre, el tamaño, el fondo o la escala del activo (o varias cosas a la vez con «actualizar»), o cambiar el mapa por una imagen que representa la escena (un SVG que dibujas tú) y volver al mapa.'
+    description: 'Escenas y escenarios de la partida (cada escena es un escenario, una pestaña sobre el mapa): crear una escena con el creador de escenas (terreno, tamaño, unidades de cada bando, objetos y el grupo), añadir una escena preparada del catálogo (con sus escenarios y Relojes), generar un plano con el generador, crear uno vacío, ir a uno, borrar uno (el DJ puede recuperarlo), cambiar el nombre, el tamaño, el fondo o la escala del activo (o varias cosas a la vez con «actualizar»), o cambiar el mapa por una imagen que representa la escena (un SVG que dibujas tú) y volver al mapa.'
       + ` Kits del creador de escenas: ${Object.entries(KITS).map(([k, v]) => `${k} (unidades: ${v.units.map(u => u.name).join(', ')}; objetos: ${v.props.map(x => PIECE_NAMES[x.id] || x.id).join(', ')})`).join(' · ')}.`
       + ` Escenas preparadas: ${SCENES.map(x => `«${x.title}»`).join(', ')}.`,
     input_schema: { type: 'object', properties: {
@@ -1027,7 +1031,7 @@ async function aiTurn() {
         if (bad) return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: `No se ha hecho: ${bad}. Corrige la llamada.` };
         const act = { id: call.id, name: call.name, input: call.input, label: aiCallLabel(call.name, call.input) };
         entry.actions.push(act);
-        if ((cfg.mode === 'asistente' && call.name !== 'pedir_tirada') || aiNeedsConfirm(call.name, call.input)) {
+        if ((!aiAuto(cfg) && call.name !== 'pedir_tirada') || aiNeedsConfirm(call.name, call.input)) {
           act.status = 'propuesta';
           return { type: 'tool_result', tool_use_id: call.id, content: aiNeedsConfirm(call.name, call.input) ? 'Pendiente de que el DJ confirme el borrado. No lo des por hecho.' : 'Propuesta mostrada al DJ: se aplicará si la acepta. No la des por hecha.' };
         }
@@ -1608,7 +1612,7 @@ function aiEntryHTML(e, link = h => h) {
 }
 
 const AI_QUICK = {
-  asistente: [['Preparar partida', 'Vamos a empezar una partida y yo dirijo. Prepárame el arranque siguiendo lo que hemos pedido para esta partida: en pocas líneas, la situación inicial, el gancho, qué está en juego y 2–3 PNJ o amenazas, y lo primero que puedo leer a los jugadores. Propón con herramientas la primera escena (y su imagen si encaja), los Relojes y las amenazas que hagan falta.'], ['Describe la escena', 'Describe la escena actual en 3–4 frases evocadoras, apoyándote en lo que hay en el mapa.'], ['Complicación 7–9', 'Dame 3 complicaciones posibles para un 7–9 en esta situación.'], ['Voz de PNJ', 'Interpreta al PNJ más relevante de la escena: qué dice y qué quiere.'], ['Ideas', 'Dame 3 ideas para lo que puede pasar ahora: un giro, una pista y un peligro.']],
+  asistente: [['Preparar partida', 'Vamos a empezar una partida y yo dirijo. Prepárame el arranque siguiendo lo que hemos pedido para esta partida: en pocas líneas, la situación inicial, el gancho, qué está en juego y 2–3 PNJ o amenazas, y lo primero que puedo leer a los jugadores. Monta con herramientas la primera escena (y su imagen si encaja), los Relojes y las amenazas que hagan falta.'], ['Describe la escena', 'Describe la escena actual en 3–4 frases evocadoras, apoyándote en lo que hay en el mapa.'], ['Complicación 7–9', 'Dame 3 complicaciones posibles para un 7–9 en esta situación.'], ['Voz de PNJ', 'Interpreta al PNJ más relevante de la escena: qué dice y qué quiere.'], ['Ideas', 'Dame 3 ideas para lo que puede pasar ahora: un giro, una pista y un peligro.']],
   dj: [['Empezar', 'Empieza la partida: presenta la situación inicial a los personajes y pregúntales qué hacen.'], ['Continuar', 'Continúa la escena.'], ['¿Dónde estamos?', 'Recuérdanos brevemente dónde estamos, qué sabemos y qué está en juego.']],
 };
 
@@ -1630,7 +1634,7 @@ function aiDockHTML() {
   const cfg = aiCfg(), ai = aiState(), full = !!state.ui.aiFull;
   const head = `<div class="ai-dock-head" title="Desliza hacia arriba o abajo (o toca) para desplegar o plegar">
       <b>🎭 <span class="ai-title">Narrador</span></b>
-      ${aiKey() ? `<div class="seg ai-mode"><button class="${cfg.mode === 'asistente' ? 'active' : ''}" data-ai-mode="asistente" title="Ayuda a un DJ humano: propone, no aplica">Asistente</button><button class="${cfg.mode === 'dj' ? 'active' : ''}" data-ai-mode="dj" title="La IA dirige la partida">DJ</button></div>` : ''}
+      ${aiKey() ? `<div class="seg ai-mode"><button class="${cfg.mode === 'asistente' ? 'active' : ''}" data-ai-mode="asistente" title="Ayuda a un DJ humano${cfg.auto ? '' : ': propone, no aplica'}">Asistente</button><button class="${cfg.mode === 'dj' ? 'active' : ''}" data-ai-mode="dj" title="La IA dirige la partida">DJ</button></div>` : ''}
       <span class="grow"></span>
       ${aiKey() ? aiCostHTML() : ''}
       ${full && aiKey() ? `<button class="icon-btn" data-ai-reset title="Nueva conversación (con un resumen de la anterior)">🧹</button>` : ''}
@@ -1648,7 +1652,7 @@ function aiDockHTML() {
   const speakers = [['', cfg.mode === 'dj' ? 'Mesa' : 'DJ'], ...state.characters.map(c => [c.id, c.name])];
   const link = aiNameLinker();
   return `<section class="ai-dock ${full ? 'full' : ''}" id="ai-dock">${head}
-    <div class="ai-log" id="ai-log">${shown.map(e => aiEntryHTML(e, link)).join('') || (aiLive ? '' : `<p class="muted">${cfg.mode === 'dj' ? 'Pulsa «Empezar» o escribe qué hacéis. El narrador pedirá tiradas y aplicará consecuencias en la mesa.' : 'Pulsa «Preparar partida» para que te proponga el arranque (escena, Relojes, amenazas) o pregunta lo que necesites: describir, complicar, dar voz a un PNJ… Sus acciones en la mesa llegan como propuestas.'}</p>
+    <div class="ai-log" id="ai-log">${shown.map(e => aiEntryHTML(e, link)).join('') || (aiLive ? '' : `<p class="muted">${cfg.mode === 'dj' ? 'Pulsa «Empezar» o escribe qué hacéis. El narrador pedirá tiradas y aplicará consecuencias en la mesa.' : `Pulsa «Preparar partida» para que te prepare el arranque (escena, Relojes, amenazas) o pregunta lo que necesites: describir, complicar, dar voz a un PNJ… ${cfg.auto ? 'Sus cambios en la mesa se aplican al momento.' : 'Sus acciones en la mesa llegan como propuestas.'}`}</p>
       <label class="ai-post">🎬 ¿Qué partida queréis? <small class="muted">(opcional; también en ⚙️ Opciones)</small>
         <textarea id="ai-post" rows="2" placeholder="${esc(AI_POST_HINT)}">${esc(cfg.post)}</textarea></label>`)}
       ${aiLive ? `<div class="ai-msg ai-ia live"><div id="ai-live">${aiMarkdown(aiLive.text)}</div><small class="muted" id="ai-status">${esc(aiLive.status)}</small></div>` : ''}
@@ -1785,7 +1789,9 @@ function openOptions() {
       : '<small class="muted">El narrador dibuja la escena con formas sencillas. No necesita otra clave y cuesta muy poco (salida de Claude).</small>'}
       <div class="sec-title">Cómo se juega</div>
       <div class="seg"><button type="button" class="${cfg.mode === 'asistente' ? 'active' : ''}" data-op-mode="asistente">Asistente del DJ</button><button type="button" class="${cfg.mode === 'dj' ? 'active' : ''}" data-op-mode="dj">DJ completo</button></div>
-      <small class="muted">Asistente: un DJ humano dirige y la IA describe, propone y da voz a PNJ; sus cambios en la mesa son propuestas. DJ completo: la IA narra, pide tiradas y aplica consecuencias.</small>
+      <small class="muted">Asistente: un DJ humano dirige y la IA describe, propone y da voz a PNJ; DJ completo: la IA narra, pide tiradas y aplica consecuencias.</small>
+      <label class="inline"><input type="checkbox" id="op-auto" ${cfg.auto ? 'checked' : ''}> En modo asistente, aplicar sus cambios en la mesa sin pedir permiso</label>
+      <small class="muted">Escenarios, fichas, mapas, imágenes, Relojes, amenazas… se aplican al momento (puedes deshacer). Sin marcar, llegan como propuestas con ✓/✕. Borrar un personaje lo confirmas siempre tú.</small>
       <div class="seg"><button type="button" class="${cfg.players === 'solo' ? 'active' : ''}" data-op-players="solo">En solitario</button><button type="button" class="${cfg.players === 'grupo' ? 'active' : ''}" data-op-players="grupo">Grupo en la mesa</button></div>
       <small class="muted">En grupo, el narrador reparte el protagonismo y cada mensaje lleva el nombre de quien habla.</small>
       <label>Qué partida queréis (post-prompt) <textarea id="op-post" rows="3" placeholder="${esc(AI_POST_HINT)}">${esc(cfg.post)}</textarea></label>
@@ -1824,6 +1830,7 @@ function onOptionsEvent(e) {
   else if (t.id === 'op-post') set({ post: t.value.trim() });
   else if (t.id === 'op-voice') set({ voice: t.checked });
   else if (t.id === 'op-caption') set({ caption: t.checked });
+  else if (t.id === 'op-auto') set({ auto: t.checked });
   else if (t.id === 'op-costlog') set({ costLog: t.checked });
   else if (t.id === 'op-budget') {
     // Un límite nuevo vuelve a avisar al 80 % y al 100 %
