@@ -66,7 +66,7 @@ const AI_VERSION = '2026-10-21';
    pasa de 100.000 tokens, así que la conversación se resume sola antes (AI_RESUMIR). */
 const AI_MODEL = 'claude-haiku-5-5';
 const AI_EFFORT = 'low';
-const AI_MAX_TOKENS = 4096;       // tope de cada respuesta (narraciones cortas y llamadas a herramientas)
+const AI_MAX_TOKENS = 8192;       // tope de cada respuesta (narraciones cortas y herramientas; un SVG de escena cabe)
 const AI_RESUMIR = 60000;          // tokens de la petición a partir de los que se resume y empieza otra conversación
 /* Tarifas de Claude Haiku 5.5 en dólares por millón de tokens, con el prompt de la petición hasta
    `tramo` tokens; si lo pasa, todas se multiplican por `recargo`. Es la única fuente de precios. */
@@ -74,6 +74,7 @@ const AI_PRICE = { input: 0.10, output: 0.50, cacheRead: 0.01, cacheWrite5m: 0.1
 const AI_TOKEN_KINDS = ['input', 'cacheWrite5m', 'cacheWrite1h', 'cacheRead', 'output'];
 const AI_AVISO = { coste: 0.01, escrituraCache: 10000 }; // una interacción por encima de esto avisa (y dice por qué)
 const AI_MAX_LOOPS = 8;
+const AI_SVG_MAX = 20000;          // tamaño máximo del SVG con el que el narrador dibuja una escena (caracteres)
 const AI_CACHE_TTL = 5 * 60 * 1000; // lo que dura la caché sin usarse (la de 5 minutos)
 const AI_CHARS_TOKEN = 3;           // estimación de la salida mientras llega (caracteres por token)
 
@@ -168,10 +169,10 @@ relojes:
 ${state.clocks.map(k => `- «${k.name}» ${k.filled}/${k.segments} (${(CLOCK_TYPES[k.type] || {}).label || k.type})${k.consequence ? ` → al llenarse: ${k.consequence}` : ''}`).join('\n') || '- (ninguno)'}
 amenazas:
 ${state.threats.map(th => `- ${th.name}: ${th.trait || ''}${th.coste ? ` · en 7–9: ${th.coste}` : ''}${th.fallo ? ` · en 6−: ${th.fallo}` : ''}`).join('\n') || '- (ninguna)'}
-escenario activo: «${b.name}», ${b.cols}×${b.rows} casillas (1 casilla = ${fmtM(sc)}), niebla: ${fog}${b.tokens.some(t => t.tile) ? `, ${b.tokens.filter(t => t.tile).length} suelos, muros y caminos` : ''}
+escenario activo: «${b.name}», ${b.cols}×${b.rows} casillas (1 casilla = ${fmtM(sc)}), niebla: ${fog}${b.bg ? `, fondo: ${b.bgNote ? `imagen de la escena («${b.bgNote}»)` : 'imagen'}${b.mapPrev ? ' (su mapa está guardado: quitar_imagen)' : ''}` : ''}${b.tokens.some(t => t.tile) ? `, ${b.tokens.filter(t => t.tile).length} suelos, muros y caminos` : ''}
 en el mapa:
 ${pieces.slice(0, 80).map(tokLine).join('\n') || '- (nada)'}${pieces.length > 80 ? `\n- … y ${pieces.length - 80} piezas más` : ''}
-otros escenarios: ${state.boards.filter(x => x !== b).map(x => `«${x.name}» (${x.cols}×${x.rows}${x.tokens.some(t => t.charId) ? ', con ' + x.tokens.filter(t => t.charId).map(t => charById(t.charId)?.name).filter(Boolean).join(', ') : ''})`).join(', ') || 'ninguno'}
+otros escenarios: ${state.boards.filter(x => x !== b).map(x => `«${x.name}» (${x.cols}×${x.rows}${x.bg ? ', con imagen' : ''}${x.tokens.some(t => t.charId) ? ', con ' + x.tokens.filter(t => t.charId).map(t => charById(t.charId)?.name).filter(Boolean).join(', ') : ''})`).join(', ') || 'ninguno'}
 últimas anotaciones del registro (la más reciente primero):
 ${state.log.filter(l => l.kind !== 'gasto').slice(0, 6).map(l => `- ${l.text}`).join('\n') || '- (vacío)'}
 </contexto>`;
@@ -267,12 +268,17 @@ const aiTools = () => (_aiTools ||= [
   },
   {
     name: 'escenario',
-    description: 'Escenas y escenarios de la partida (cada escena es un escenario, una pestaña sobre el mapa): crear una escena con el creador de escenas (terreno, tamaño, unidades de cada bando, objetos y el grupo), añadir una escena preparada del catálogo (con sus escenarios y Relojes), generar un plano con el generador, crear uno vacío, ir a uno, borrar uno (en modo DJ completo se borra al momento y el DJ puede recuperarlo), o cambiar el nombre, el tamaño, el fondo o la escala del activo.'
+    description: 'Escenas y escenarios de la partida (cada escena es un escenario, una pestaña sobre el mapa): crear una escena con el creador de escenas (terreno, tamaño, unidades de cada bando, objetos y el grupo), añadir una escena preparada del catálogo (con sus escenarios y Relojes), generar un plano con el generador, crear uno vacío, ir a uno, borrar uno (en modo DJ completo se borra al momento y el DJ puede recuperarlo), cambiar el nombre, el tamaño, el fondo o la escala del activo (o varias cosas a la vez con «actualizar»), o cambiar el mapa por una imagen que representa la escena (un SVG que dibujas tú) y volver al mapa.'
       + ` Kits del creador de escenas: ${Object.entries(KITS).map(([k, v]) => `${k} (unidades: ${v.units.map(u => u.name).join(', ')}; objetos: ${v.props.map(x => PIECE_NAMES[x.id] || x.id).join(', ')})`).join(' · ')}.`
       + ` Escenas preparadas: ${SCENES.map(x => `«${x.title}»`).join(', ')}.`,
     input_schema: { type: 'object', properties: {
-      accion: { type: 'string', enum: ['crear_escena', 'anadir_escena', 'cambiar', 'generar', 'crear', 'renombrar', 'tamano', 'fondo', 'escala', 'borrar'] },
-      nombre: { type: 'string', description: 'Escenario o escena a la que ir o que borrar; nombre del nuevo (crear_escena, generar, crear, renombrar); título de la escena preparada (anadir_escena)' },
+      accion: { type: 'string', enum: ['crear_escena', 'anadir_escena', 'cambiar', 'generar', 'crear', 'renombrar', 'tamano', 'fondo', 'escala', 'actualizar', 'imagen', 'quitar_imagen', 'borrar'] },
+      nombre: { type: 'string', description: 'Escenario o escena a la que ir o que borrar; nombre del nuevo (crear_escena, generar, crear, renombrar); título de la escena preparada (anadir_escena); en actualizar, imagen y quitar_imagen, el escenario (por defecto, el activo)' },
+      nuevo_nombre: { type: 'string', description: 'actualizar: nombre nuevo del escenario' },
+      rejilla: { type: 'boolean', description: 'actualizar: mostrar u ocultar la rejilla' },
+      svg: { type: 'string', description: `imagen: la imagen de la escena, un SVG completo (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ancho alto">…</svg>) de menos de ${AI_SVG_MAX} caracteres, sin scripts ni imágenes externas` },
+      descripcion: { type: 'string', description: 'imagen: qué representa, en una frase' },
+      quitar_mapa: { type: 'boolean', description: 'imagen: quitar los suelos, muros y caminos del mapa (por defecto, sí); se guardan y vuelven con quitar_imagen' },
       kit: { type: 'string', enum: Object.keys(KITS), description: 'crear_escena: kit de terreno y unidades (por defecto, el de la ambientación)' },
       unidades: { type: 'array', description: 'crear_escena: unidades del kit (si no se dan, las de serie del kit)', items: { type: 'object', properties: { nombre: { type: 'string' }, bando: { type: 'string', enum: ['aliado', 'enemigo'] }, cantidad: { type: 'integer', minimum: 1, maximum: 30 } } } },
       objetos: { type: 'array', description: 'crear_escena: objetos del kit (si no se dan, los de serie)', items: { type: 'object', properties: { nombre: { type: 'string' }, cantidad: { type: 'integer', minimum: 1, maximum: 30 } } } },
@@ -385,6 +391,35 @@ const aiBoard = name => {
   return b;
 };
 const aiCell = (b, x, y, s = 1) => ({ x: clamp(x, 0, Math.max(0, b.cols - s)), y: clamp(y, 0, Math.max(0, b.rows - s)) });
+/* Tras cambiar el tamaño de un escenario, las fichas que quedan fuera vuelven al borde (los suelos y muros no). */
+const aiKeepInside = b => b.tokens.filter(t => !t.tile).forEach(t => { t.x = clamp(t.x, 0, Math.max(0, b.cols - tW(t))); t.y = clamp(t.y, 0, Math.max(0, b.rows - tH(t))); });
+
+/* El SVG con el que el narrador dibuja una escena: se limpia (sin scripts, eventos ni enlaces
+   externos) y se convierte en una imagen de fondo con su proporción. Con «fill» se recorta para
+   cubrir el tablero sin deformarse (cuando el tablero conserva su tamaño). */
+function aiSvgImage(src, fill = false) {
+  src = String(src).trim().replace(/^```\w*\s*|\s*```$/g, '');
+  if (src.length > AI_SVG_MAX) throw new Error(`el SVG tiene ${src.length} caracteres y el máximo es ${AI_SVG_MAX}: simplifícalo`);
+  if (!/<svg[^>]*\sxmlns=/.test(src)) src = src.replace(/<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"');
+  const doc = new DOMParser().parseFromString(src, 'image/svg+xml'), svg = doc.documentElement;
+  if (svg.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) throw new Error('el SVG no es válido: debe ser un único <svg viewBox="0 0 ancho alto">…</svg> bien cerrado');
+  [...svg.querySelectorAll('script, foreignObject')].forEach(n => n.remove());
+  for (const el of [svg, ...svg.querySelectorAll('*')]) for (const a of [...el.attributes]) {
+    if (/^on/i.test(a.name) || (/href$/i.test(a.name) && !/^(#|data:image\/)/.test(a.value.trim()))) el.removeAttribute(a.name);
+  }
+  let [, , w, h] = (svg.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
+  if (!(w > 0 && h > 0)) {
+    w = parseFloat(svg.getAttribute('width')); h = parseFloat(svg.getAttribute('height'));
+    if (!(w > 0 && h > 0)) throw new Error('el SVG necesita viewBox="0 0 ancho alto"');
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  }
+  // Con tamaño propio se dibuja igual en el mapa, en la miniatura y al exportar la imagen
+  svg.setAttribute('width', w); svg.setAttribute('height', h);
+  svg.setAttribute('preserveAspectRatio', fill ? 'xMidYMid slice' : 'none');
+  let bin = '';
+  for (const c of new TextEncoder().encode(new XMLSerializer().serializeToString(svg))) bin += String.fromCharCode(c);
+  return { url: 'data:image/svg+xml;base64,' + btoa(bin), w, h };
+}
 
 /* Ejecuta una herramienta sobre la partida. Devuelve el texto que se le devuelve a Claude (o lanza un error). */
 function aiApply(name, inp) {
@@ -636,6 +671,39 @@ function aiApply(name, inp) {
       pendingFit = true;
       return aiLog(`«${b.name}» mide ${b.cols}×${b.rows} casillas`);
     }
+    if (inp.accion === 'actualizar') {
+      const tb = inp.nombre ? aiBoard(inp.nombre) : b, done = [];
+      if (inp.nuevo_nombre) { tb.name = inp.nuevo_nombre; done.push(`nombre «${tb.name}»`); }
+      if (inp.columnas || inp.filas) { tb.cols = inp.columnas || tb.cols; tb.rows = inp.filas || tb.rows; aiKeepInside(tb); pendingFit = true; done.push(`${tb.cols}×${tb.rows} casillas`); }
+      if (inp.fondo) { tb.tint = inp.fondo; done.push(`fondo ${TINTS[tb.tint][0]}${tb.bg ? ' (bajo la imagen)' : ''}`); }
+      if (inp.metros) { tb.scale = clamp(inp.metros, 0.1, 1000); done.push(`1 casilla = ${fmtM(tb.scale)}`); }
+      if (inp.rejilla !== undefined) { tb.showGrid = inp.rejilla; done.push(inp.rejilla ? 'con rejilla' : 'sin rejilla'); }
+      if (!done.length) throw new Error('no hay nada que cambiar: da nuevo_nombre, columnas, filas, fondo, metros o rejilla');
+      return aiLog(`Escenario «${tb.name}»: ${done.join(', ')}`);
+    }
+    if (inp.accion === 'imagen') {
+      const tb = inp.nombre ? aiBoard(inp.nombre) : b, clear = inp.quitar_mapa !== false, im = aiSvgImage(need(inp.svg, 'el SVG de la imagen'), !clear);
+      // El mapa de antes se guarda una vez (el original) para volver a él con quitar_imagen
+      tb.mapPrev ??= { bg: tb.bg, bgW: tb.bgW, bgH: tb.bgH, bgS: tb.bgS, bgX: tb.bgX, bgY: tb.bgY, rows: tb.rows, paint: tb.paint || {}, tiles: tb.tokens.filter(t => t.tile) };
+      Object.assign(tb, { bg: im.url, bgW: im.w, bgH: im.h, bgS: 1, bgX: 0, bgY: 0, bgNote: inp.descripcion || '' });
+      // Sin el mapa, la rejilla toma la proporción de la imagen; sobre el mapa, el tablero no cambia
+      if (clear) { tb.rows = clamp(Math.round(tb.cols * im.h / im.w), 4, 80); tb.paint = {}; tb.tokens = tb.tokens.filter(t => !t.tile); }
+      aiKeepInside(tb);
+      if (tb === b) pendingFit = true;
+      return aiLog(`Imagen de la escena en «${tb.name}»${inp.descripcion ? `: ${inp.descripcion}` : ''} (${tb.cols}×${tb.rows} casillas${clear ? ', sin el mapa' : ', sobre el mapa'})`);
+    }
+    if (inp.accion === 'quitar_imagen') {
+      const tb = inp.nombre ? aiBoard(inp.nombre) : b, p = tb.mapPrev;
+      if (!tb.bg && !p) throw new Error(`«${tb.name}» no tiene imagen`);
+      if (p) {
+        Object.assign(tb, { bg: p.bg || '', bgW: p.bgW, bgH: p.bgH, bgS: p.bgS, bgX: p.bgX, bgY: p.bgY, rows: p.rows, paint: p.paint });
+        tb.tokens = tb.tokens.filter(t => !t.tile).concat(p.tiles);
+      } else tb.bg = '';
+      delete tb.mapPrev; delete tb.bgNote;
+      aiKeepInside(tb);
+      if (tb === b) pendingFit = true;
+      return aiLog(`«${tb.name}» vuelve a su mapa`);
+    }
     if (inp.accion === 'fondo') { b.tint = need(inp.fondo, 'el fondo'); b.bg = ''; return aiLog(`Fondo de «${b.name}»: ${TINTS[b.tint][0]}`); }
     if (inp.accion === 'escala') { b.scale = clamp(need(inp.metros, 'los metros'), 0.1, 1000); return aiLog(`Escala de «${b.name}»: 1 casilla = ${fmtM(b.scale)}`); }
     if (inp.accion === 'cambiar') {
@@ -722,7 +790,7 @@ function aiCallLabel(name, i) {
     quitar: () => `🗑 Quitar ${i.ficha} del mapa${i.escenario ? ` «${i.escenario}»` : ''}`,
     visibilidad: () => `${i.oculta ? '🙈 Ocultar' : '👁 Mostrar'} ${i.ficha}`,
     niebla: () => `🌫 Niebla: ${i.accion.replace('_', ' ')}${at(i.x, i.y)}${i.ancho ? ` (${i.ancho}×${i.alto || 1})` : ''}`,
-    escenario: () => `🗺 ${{ crear_escena: `Crear escena${i.kit ? ` (${KITS[i.kit]?.name || i.kit})` : ''}`, anadir_escena: 'Añadir escena' }[i.accion] || 'Escenario: ' + ({ generar: `generar ${i.tipo || ''}`, cambiar: 'ir a', crear: 'crear', renombrar: 'renombrar como', tamano: `tamaño ${i.columnas || ''}×${i.filas || ''}`, fondo: `fondo ${i.fondo || ''}`, escala: `${i.metros} m por casilla`, borrar: '🗑 borrar' }[i.accion] || i.accion)} ${i.nombre ? `«${i.nombre}»` : ''}`,
+    escenario: () => `🗺 ${{ crear_escena: `Crear escena${i.kit ? ` (${KITS[i.kit]?.name || i.kit})` : ''}`, anadir_escena: 'Añadir escena' }[i.accion] || 'Escenario: ' + ({ generar: `generar ${i.tipo || ''}`, cambiar: 'ir a', crear: 'crear', renombrar: 'renombrar como', tamano: `tamaño ${i.columnas || ''}×${i.filas || ''}`, fondo: `fondo ${i.fondo || ''}`, escala: `${i.metros} m por casilla`, actualizar: 'actualizar', imagen: `🖼 imagen${i.descripcion ? ` (${i.descripcion})` : ''}`, quitar_imagen: 'volver al mapa', borrar: '🗑 borrar' }[i.accion] || i.accion)} ${i.nombre ? `«${i.nombre}»` : ''}`,
     personaje: () => `🧑 Personaje: ${{ crear: 'crear', editar: 'editar', borrar: '🗑 borrar', colocar: 'colocar' }[i.accion]} ${i.nombre}${i.concepto ? ` (${i.concepto})` : ''}`,
     gestionar_amenaza: () => `💀 Amenaza ${i.nombre}: ${{ editar: 'editar', borrar: '🗑 borrar', colocar: 'colocar' }[i.accion]}${at(i.x, i.y)}`,
     construir: () => `🔨 ${{ sala: 'Sala', pared: 'Pared', suelo: 'Suelo', puerta: 'Puerta', borrar: 'Borrar' }[i.tipo]}${at(i.x, i.y)}${i.ancho ? ` (${i.ancho}×${i.alto || 1})` : ''}`,
@@ -1447,11 +1515,20 @@ function aiMarkdown(t) {
     .split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
 }
 
+/* Miniatura de la imagen de escena que dibuja el narrador, para verla antes de aplicarla. */
+const aiImgCache = new Map();
+function aiActImg(a) {
+  if (a.name !== 'escenario' || a.input?.accion !== 'imagen' || !a.input.svg) return '';
+  if (!aiImgCache.has(a.id)) { try { aiImgCache.set(a.id, aiSvgImage(a.input.svg).url); } catch { aiImgCache.set(a.id, ''); } }
+  const url = aiImgCache.get(a.id);
+  return url ? `<img class="ai-act-img" src="${url}" alt="${esc(a.input.descripcion || 'Imagen de la escena')}">` : '';
+}
+
 function aiEntryHTML(e, link = h => h) {
   const cost = aiCostLine(e.cost);
   if (e.kind === 'evento') return `<div class="ai-msg ai-ev">${link(aiMarkdown(e.text))}${cost}${e.ask && aiCfg().mode === 'asistente' ? `<button class="btn ghost tiny" data-ai-quick="Sugiere consecuencias para esta tirada (2–3 opciones) y qué Reloj avanzar si procede.">🎭 Sugerir consecuencias</button>` : ''}</div>`;
   if (e.kind === 'ia') return `<div class="ai-msg ai-ia">${link(aiMarkdown(e.text))}
-    ${(e.actions || []).map(a => `<div class="ai-act ${a.status}"><span>${esc(a.label)}</span>
+    ${(e.actions || []).map(a => `<div class="ai-act ${a.status}"><span>${esc(a.label)}</span>${aiActImg(a)}
       ${a.status === 'propuesta' ? `<button class="btn tiny" data-ai-ok="${a.id}">✓ Aplicar</button><button class="btn ghost tiny" data-ai-no="${a.id}">✕</button>`
         : `<small>${a.status === 'hecha' ? '✓' : a.status === 'descartada' ? 'descartada' : '⚠️ ' + esc(a.result || '')}</small>`}${a.trash && aiTrash.has(a.trash) ? `<button class="btn ghost tiny" data-ai-restore="${a.trash}" title="Volver a poner el escenario borrado">↶ Recuperar</button>` : ''}</div>`).join('')}
     ${cost}

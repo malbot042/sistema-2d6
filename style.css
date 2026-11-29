@@ -1311,6 +1311,8 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
 .ai-act.hecha > small { color: var(--ok, #5cb85c); }
 .ai-act.descartada { opacity: .55; text-decoration: line-through; }
 .ai-act.error > small { color: var(--fail, #e05a4f); }
+.ai-act-img { display: block; flex-basis: 100%; order: 9; max-width: 100%; max-height: 9em; object-fit: contain; border-radius: var(--radius); border: 1px solid var(--line); }
+.ai-act:has(.ai-act-img) { flex-wrap: wrap; }
 .ai-tools { display: flex; justify-content: flex-end; gap: .2em; margin-top: .2em; }
 .ai-tools .icon-btn { width: 26px; height: 26px; font-size: .8em; }
 .ai-quick { display: flex; flex-wrap: wrap; gap: .25em; }

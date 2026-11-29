@@ -59,6 +59,7 @@ const DEFAULT_SCALE = 1.5;  // metros por casilla
 
    Tablero: { id, name, cols, rows, scale (m por casilla), tint, showGrid, coords,
      bg + bgW/bgH/bgS/bgX/bgY (imagen de fondo y ajuste de su rejilla),
+     bgNote + mapPrev (imagen de escena dibujada por el narrador y el mapa que había antes),
      paint { 'x,y': estilo } (suelo pintado), fog { on, open { 'x,y': 1 } }, tokens }
 
    Ficha (todo lo que hay en el mapa):
