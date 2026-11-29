@@ -1390,3 +1390,22 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
   .ai-dock .ai-log { max-height: 5.2em; }
   .ai-dock.full .ai-log { max-height: 38dvh; }
 }
+
+/* Lo que hace el narrador en el mapa: cambios que parpadean, propuestas fantasma y nombres enlazados */
+.ai-fx { position: absolute; z-index: 5; pointer-events: none; border-radius: 6px; box-shadow: 0 0 0 3px var(--accent), 0 0 18px 4px color-mix(in srgb, var(--accent) 60%, transparent); animation: ai-fx 3.5s ease-out forwards; }
+.ai-fx.gone { box-shadow: 0 0 0 3px var(--fail); background: color-mix(in srgb, var(--fail) 25%, transparent); }
+@keyframes ai-fx { 0%, 15%, 35% { opacity: 1; } 25% { opacity: .35; } 100% { opacity: 0; } }
+.ai-ghost { position: absolute; z-index: 5; pointer-events: none; border: 2px dashed var(--accent); border-radius: 6px; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.ai-ghost.from { background: none; border-style: dotted; }
+.ai-ghost-tag {
+  position: absolute; z-index: 6; pointer-events: auto;
+  display: flex; align-items: center; gap: .3em; max-width: 260px; padding: .2em .25em .2em .5em; white-space: nowrap;
+  font-size: 12px; background: var(--panel); color: var(--text); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.ai-ghost-tag > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ai-ghost-tag .btn { padding: .1em .45em; }
+.ai-ghost-lines { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; }
+.ai-ghost-lines line { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 6 5; }
+.ai-ghost-lines marker path { fill: var(--accent); }
+.ai-name { all: unset; cursor: pointer; font-weight: 600; color: var(--accent); border-bottom: 1px dotted currentColor; }
+.ai-name:hover, .ai-name:focus-visible { border-bottom-style: solid; }

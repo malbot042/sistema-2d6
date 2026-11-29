@@ -194,7 +194,7 @@ Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 Narrador**. 
 
 | Modo | Quién dirige | Qué hace la IA |
 |---|---|---|
-| **Asistente** | Un DJ humano | Describe escenas, propone complicaciones para un 7–9 o un 6−, da voz a los PNJ, inventa ideas y resume. Lo que quiera cambiar en la mesa llega como **propuesta** con **✓ Aplicar** / **✕** |
+| **Asistente** | Un DJ humano | Describe escenas, propone complicaciones para un 7–9 o un 6−, da voz a los PNJ, inventa ideas y resume. Lo que quiera cambiar en la mesa llega como **propuesta** con **✓ Aplicar** / **✕**, en el chat y **en el mapa** |
 | **DJ** | La IA | Narra, pregunta qué hacéis, **pide tiradas** (prepara el panel de dados con el personaje y el Atributo) y, al fijar el resultado, lo interpreta y **aplica las consecuencias** ella misma |
 
 **Qué puede hacer en la mesa**: todo lo que haces tú a mano, salvo tirar los dados:
@@ -204,12 +204,18 @@ Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 Narrador**. 
 - **Escenarios**: ir a otro, generar uno, crear uno vacío, cambiar nombre, tamaño, fondo o escala.
 - **Partida**: nueva escena, escena segura, notas en el registro y estilo visual.
 
+**Se ve en el mapa**:
+- Lo que cambia la IA (fichas nuevas, movidas, ocultadas o quitadas, salas y suelos) **parpadea** unos segundos. Con el mapa ampliado, la vista se desplaza hasta allí si no estaba a la vista.
+- En modo asistente, cada propuesta con sitio en el mapa sale como **casilla fantasma** (discontinua) con su etiqueta y **✓ / ✕**. Al mover, una flecha va de la ficha a su destino.
+
 Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje o un escenario** siempre lo confirma el DJ, también en modo DJ completo. **Los dados los tira siempre la web**, nunca la IA.
 
 **Qué sabe**: las reglas del manual, la guía de la aventura que estéis jugando (si es una de las incluidas) y, en cada mensaje, el estado de la partida: personajes, Relojes, amenazas, lo que hay en el mapa (incluido lo oculto, que en modo DJ no revela) y las últimas tiradas.
 
 **Cómo se usa**
 - **Plegada**, la franja muestra solo la última respuesta y el cuadro para escribir. **▲** la despliega con toda la conversación, el uso de tokens y **🧹 Nueva**; **▼** la vuelve a plegar. **×** la cierra.
+- Los **nombres** de personajes y PNJ que están en el mapa salen enlazados en la conversación: al tocarlos se selecciona su ficha y se centra.
+- Con el cuadro de texto activo, **tocar una ficha del mapa escribe su nombre** («Ataco a @Guardia del Concilio») en lugar de moverla.
 - Escribe en el cuadro y pulsa **Intro** o **➤** (**Mayús+Intro** salta de línea). Quién habla se elige **tocando su retrato** en la barra del grupo o en el desplegable: el DJ / la mesa, o un personaje (útil en grupo). **🎤** dicta, si el navegador lo permite.
 - **Tiradas pedidas**: cuando el narrador pide una tirada, aparece una tarjeta **«Personaje · Atributo · 🎲 Tirar»** junto a su ficha en el mapa (o en la franja, si no está en el mapa). Al pulsarla se tira con lo pedido; aún puedes gastar Impulso o activar Maniobras en el panel de dados antes de **✓ Fijar**. El resultado se ve unos segundos sobre la ficha y, en modo DJ, le llega solo al narrador.
 - Los botones rápidos lanzan peticiones habituales: *Describe la escena*, *Complicación 7–9*, *Voz de PNJ*, *Ideas* (asistente) o *Empezar*, *Continuar*, *¿Dónde estamos?* (DJ).

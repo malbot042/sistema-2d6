@@ -1876,7 +1876,8 @@ function showGhost(p, a) {
 
 function onBoardPointerDown(e) {
   const wrap = e.target.closest('#board-wrap');
-  if (!wrap || e.button === 2 || e.target.closest('.ai-roll')) return;   // el botón derecho abre el menú (contextmenu)
+  if (!wrap || e.button === 2 || e.target.closest('.ai-roll, .ai-ghost-tag')) return;
+  if (aiMention(e)) return;   // el botón derecho abre el menú (contextmenu)
   closeCtx();
   // Un primer dedo nuevo significa que no queda ninguno de antes (por si se perdió alguna suelta)
   if (e.isPrimary) { pointers.clear(); pinch = null; }

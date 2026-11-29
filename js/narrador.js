@@ -731,6 +731,7 @@ async function aiSend(text, { who = '', kind = 'pj' } = {}) {
 async function aiTurn() {
   const ai = aiState(), cfg = aiCfg();
   aiAbort = new AbortController();
+  aiFx = null;
   aiLive = { text: '', status: 'Pensando…' };
   renderAiPanel();
   const entry = { kind: 'ia', text: '', actions: [], model: cfg.model };
@@ -767,7 +768,7 @@ async function aiTurn() {
           return { type: 'tool_result', tool_use_id: call.id, content: aiNeedsConfirm(call.name, call.input) ? 'Pendiente de que el DJ confirme el borrado. No lo des por hecho.' : 'Propuesta mostrada al DJ: se aplicará si la acepta. No la des por hecha.' };
         }
         try {
-          act.result = aiApply(call.name, call.input);
+          act.result = aiApplyShown(call.name, call.input);
           act.status = 'hecha';
           return { type: 'tool_result', tool_use_id: call.id, content: act.result };
         } catch (e) {
@@ -779,6 +780,7 @@ async function aiTurn() {
       ai.messages.push({ role: 'user', content: results });
       save();
       render();
+      aiFocusFx();
       aiLive.status = 'Continuando…';
       paintLive();
     }
@@ -841,9 +843,11 @@ function aiResolve(id, ok) {
   for (const e of aiState().chat) for (const a of e.actions || []) {
     if (a.id !== id || a.status !== 'propuesta') continue;
     if (!ok) { a.status = 'descartada'; return commit(); }
-    try { a.result = aiApply(a.name, a.input); a.status = 'hecha'; }
+    aiFx = null;
+    try { a.result = aiApplyShown(a.name, a.input); a.status = 'hecha'; }
     catch (err) { a.status = 'error'; a.result = err.message; toast(err.message, true); }
-    return commit();
+    commit();
+    return aiFocusFx();
   }
 }
 
@@ -897,6 +901,152 @@ function aiListen() {
   renderAiPanel();
 }
 
+/* ---------- Lo que hace el narrador, visto en el mapa ---------- */
+
+let aiFx = null;   // zonas que acaba de cambiar: { board, rects: [{x, y, w, h, gone}], at, focus }
+const AI_FX_MS = 3500;
+
+/* Aplica una herramienta y marca en el mapa lo que ha cambiado (fichas nuevas, movidas, ocultadas,
+   quitadas y suelo pintado), para que parpadee y la vista lo siga. */
+function aiApplyShown(name, inp) {
+  const b0 = activeBoard();
+  const before = { board: b0.id, toks: new Map(b0.tokens.map(t => [t.id, { x: t.x, y: t.y, w: tW(t), h: tH(t), hidden: !!t.hidden }])), paint: { ...(b0.paint || {}) } };
+  const res = aiApply(name, inp);
+  const b = activeBoard();
+  if (b.id !== before.board) return res;
+  let rects = [];
+  for (const t of b.tokens) {
+    const o = before.toks.get(t.id);
+    if (!o || o.x !== t.x || o.y !== t.y || o.hidden !== !!t.hidden) rects.push({ x: t.x, y: t.y, w: tW(t), h: tH(t) });
+  }
+  const now = new Set(b.tokens.map(t => t.id));
+  for (const [id, o] of before.toks) if (!now.has(id)) rects.push({ ...o, gone: true });
+  const paint = b.paint || {}, cells = Object.keys({ ...before.paint, ...paint }).filter(k => before.paint[k] !== paint[k]).map(k => k.split(',').map(Number));
+  if (cells.length) rects.push(aiBox(cells.map(([x, y]) => ({ x, y, w: 1, h: 1 }))));
+  // Una sala son muchas piezas: se marca el conjunto
+  if (rects.length > 6) rects = [aiBox(rects)];
+  if (rects.length) {
+    if (!aiFx || aiFx.board !== b.id || Date.now() - aiFx.at > AI_FX_MS) aiFx = { board: b.id, rects: [] };
+    aiFx.rects.push(...rects);
+    aiFx.at = Date.now();
+    aiFx.focus = true;
+  }
+  return res;
+}
+
+const aiBox = rs => {
+  const x = Math.min(...rs.map(r => r.x)), y = Math.min(...rs.map(r => r.y));
+  return { x, y, w: Math.max(...rs.map(r => r.x + r.w)) - x, h: Math.max(...rs.map(r => r.y + r.h)) - y };
+};
+
+/* Con el mapa ampliado, lleva la vista a lo último que ha cambiado si no está a la vista. */
+function aiFocusFx() {
+  if (!aiFx?.focus || aiFx.board !== state.activeBoard) return;
+  aiFx.focus = false;
+  const box = aiBox(aiFx.rects);
+  requestAnimationFrame(() => {
+    const wrap = $('#board-wrap');
+    if (!wrap || (state.ui.zoomMul || 1) <= 1) return;
+    const cell = cellSize(), cx = (box.x + box.w / 2) * cell, cy = (box.y + box.h / 2) * cell;
+    const inX = view.x + box.x * cell >= 0 && view.x + (box.x + box.w) * cell <= wrap.clientWidth;
+    const inY = view.y + box.y * cell >= 0 && view.y + (box.y + box.h) * cell <= wrap.clientHeight;
+    if (inX && inY) return;
+    view = { x: wrap.clientWidth / 2 - cx, y: wrap.clientHeight / 2 - cy };
+    applyView();
+  });
+}
+
+/* Selecciona una ficha nombrada en el chat, la hace parpadear y la centra si hace falta. */
+function aiFocusToken(id) {
+  const b = activeBoard(), t = b.tokens.find(x => x.id === id);
+  if (!t) return toast('Esa ficha ya no está en este escenario.');
+  multi.clear();
+  selectedToken = id;
+  aiFx = { board: b.id, rects: [{ x: t.x, y: t.y, w: tW(t), h: tH(t) }], at: Date.now(), focus: true };
+  renderMesa();
+  aiFocusFx();
+}
+
+/* Dónde va en el mapa una propuesta del narrador (modo asistente): casilla de destino y, al mover,
+   quitar u ocultar, la ficha afectada. */
+function aiGhostOf(b, a) {
+  const i = a.input || {}, onMap = ['colocar', 'crear_amenaza', 'mover', 'construir', 'niebla', 'personaje', 'gestionar_amenaza'];
+  const tok = ['mover', 'quitar', 'visibilidad'].includes(a.name) ? aiToken(b, i.ficha) : null;
+  const dest = onMap.includes(a.name) && Number.isInteger(i.x) && Number.isInteger(i.y) ? { x: i.x, y: i.y, w: i.ancho || 1, h: i.alto || 1 } : null;
+  if (!dest && !tok) return null;
+  return { dest, from: tok ? { x: tok.x, y: tok.y, w: tW(tok), h: tH(tok) } : null };
+}
+
+/* Capa del narrador en el tablero: propuestas fantasma con ✓/✕, lo que acaba de cambiar,
+   la tirada pendiente junto a la ficha y el último resultado sobre ella. */
+function aiBoardHTML(b, cell) {
+  if (!state.ai) return '';
+  const px = r => `left:${r.x * cell}px;top:${r.y * cell}px;width:${r.w * cell}px;height:${r.h * cell}px`;
+  const mid = r => [(r.x + r.w / 2) * cell, (r.y + r.h / 2) * cell];
+  let h = '', lines = '';
+  if (state.ui.ai) {
+    for (const e of state.ai.chat.slice(-30)) for (const a of e.actions || []) {
+      if (a.status !== 'propuesta') continue;
+      const g = aiGhostOf(b, a);
+      if (!g) continue;
+      if (g.from) h += `<div class="ai-ghost from" style="${px(g.from)}"></div>`;
+      if (g.from && g.dest) { const [x1, y1] = mid(g.from), [x2, y2] = mid(g.dest); lines += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#ai-arrow)"/>`; }
+      // Etiqueta con ✓/✕ encima de la casilla (debajo si está arriba del todo), sin salirse por los lados
+      const at = g.dest || g.from, below = at.y < 1, half = Math.min(130, b.cols * cell / 2);
+      if (g.dest) h += `<div class="ai-ghost" style="${px(at)}"></div>`;
+      h += `<span class="ai-ghost-tag" style="left:${clamp(mid(at)[0], half, b.cols * cell - half)}px;top:${(below ? at.y + at.h : at.y) * cell}px;transform:translate(-50%, ${below ? '4px' : 'calc(-100% - 4px)'})">
+        <span>${esc(a.label)}</span><button class="btn tiny" data-ai-ok="${a.id}" title="Aplicar">✓</button><button class="btn ghost tiny" data-ai-no="${a.id}" title="Descartar">✕</button></span>`;
+    }
+  }
+  if (lines) h = `<svg class="ai-ghost-lines" width="${b.cols * cell}" height="${b.rows * cell}"><defs><marker id="ai-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>${lines}</svg>` + h;
+  const age = aiFx ? Date.now() - aiFx.at : 1e9;
+  if (aiFx && aiFx.board === b.id && age < AI_FX_MS) h += aiFx.rects.map(r => `<div class="ai-fx ${r.gone ? 'gone' : ''}" style="${px(r)};animation-delay:-${age}ms"></div>`).join('');
+  if (!state.ui.ai) return h;
+  const at = id => b.tokens.find(t => t.charId === id);
+  const r = aiPendingRoll(), t = r && at(r.charId);
+  if (t) {
+    // Centrada bajo la ficha (o encima, si está en el borde de abajo) sin salirse del tablero por los lados
+    const s = t.size || 1, below = t.y + s < b.rows - 1.5, half = Math.min(120, b.cols * cell / 2);
+    h += aiRollCardHTML(r, `left:${clamp((t.x + s / 2) * cell, half, b.cols * cell - half)}px;top:${(below ? t.y + s : t.y) * cell}px;transform:translate(-50%, ${below ? '6px' : 'calc(-100% - 6px)'})`);
+  }
+  const last = state.ai.lastRoll, lt = last && at(last.charId), lage = last ? Date.now() - last.at : 1e9;
+  if (lt && lage < 8000) {
+    const s = lt.size || 1;
+    h += `<div class="ai-roll-res ${last.band}" style="left:${(lt.x + s / 2) * cell}px;top:${lt.y * cell}px;animation-delay:-${lage}ms">${last.total} · ${esc(BANDS[last.band].label)}</div>`;
+  }
+  return h;
+}
+
+/* Nombres del chat que son fichas del mapa (personajes, también por su nombre de pila, y PNJ):
+   devuelve una función que los convierte en enlaces que seleccionan la ficha. */
+function aiNameLinker() {
+  const b = activeBoard(), ids = new Map();
+  const add = (n, id) => { if (n && n.length >= 3 && !ids.has(n)) ids.set(n, id); };
+  for (const t of b.tokens) add(t.charId ? charById(t.charId)?.name : t.kind === 'npc' ? t.label : '', t.id);
+  for (const t of b.tokens) if (t.charId) add(charById(t.charId)?.name.split(/\s+/)[0], t.id);
+  if (!ids.size) return html => html;
+  const byEsc = new Map([...ids].map(([n, id]) => [esc(n), id]));
+  const alts = [...byEsc.keys()].sort((x, y) => y.length - x.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const re = new RegExp(`(?<![\\p{L}\\d])(${alts.join('|')})(?![\\p{L}\\d])`, 'gu');
+  return html => html.replace(re, m => `<button class="ai-name" data-ai-focus="${byEsc.get(m)}" title="Ver en el mapa">${m}</button>`);
+}
+
+/* Con el cuadro del chat activo, tocar una ficha escribe su nombre («@Guardia») en lugar de moverla. */
+function aiMention(e) {
+  const ta = $('#ai-in'), el = e.target.closest('[data-token]');
+  if (!ta || document.activeElement !== ta || !el) return false;
+  const t = activeBoard().tokens.find(x => x.id === el.dataset.token);
+  const name = t && (t.charId ? charById(t.charId)?.name : t.label);
+  if (!name) return false;
+  e.preventDefault();
+  const at = ta.selectionStart ?? ta.value.length, pre = ta.value.slice(0, at), tag = `${pre && !/\s$/.test(pre) ? ' ' : ''}@${name} `;
+  ta.value = pre + tag + ta.value.slice(ta.selectionEnd ?? at);
+  aiDraft = ta.value;
+  const pos = at + tag.length;
+  setTimeout(() => { ta.focus(); ta.setSelectionRange(pos, pos); });
+  return true;
+}
+
 /* ---------- Narrador en la mesa: franja bajo el tablero (Mesa → 🎭) ---------- */
 
 function aiMarkdown(t) {
@@ -904,9 +1054,9 @@ function aiMarkdown(t) {
     .split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
 }
 
-function aiEntryHTML(e) {
-  if (e.kind === 'evento') return `<div class="ai-msg ai-ev">${aiMarkdown(e.text)}${e.ask && aiCfg().mode === 'asistente' ? `<button class="btn ghost tiny" data-ai-quick="Sugiere consecuencias para esta tirada (2–3 opciones) y qué Reloj avanzar si procede.">🎭 Sugerir consecuencias</button>` : ''}</div>`;
-  if (e.kind === 'ia') return `<div class="ai-msg ai-ia">${aiMarkdown(e.text)}
+function aiEntryHTML(e, link = h => h) {
+  if (e.kind === 'evento') return `<div class="ai-msg ai-ev">${link(aiMarkdown(e.text))}${e.ask && aiCfg().mode === 'asistente' ? `<button class="btn ghost tiny" data-ai-quick="Sugiere consecuencias para esta tirada (2–3 opciones) y qué Reloj avanzar si procede.">🎭 Sugerir consecuencias</button>` : ''}</div>`;
+  if (e.kind === 'ia') return `<div class="ai-msg ai-ia">${link(aiMarkdown(e.text))}
     ${(e.actions || []).map(a => `<div class="ai-act ${a.status}"><span>${esc(a.label)}</span>
       ${a.status === 'propuesta' ? `<button class="btn tiny" data-ai-ok="${a.id}">✓ Aplicar</button><button class="btn ghost tiny" data-ai-no="${a.id}">✕</button>`
         : `<small>${a.status === 'hecha' ? '✓' : a.status === 'descartada' ? 'descartada' : '⚠️ ' + esc(a.result || '')}</small>`}</div>`).join('')}
@@ -931,25 +1081,6 @@ function aiRollCardHTML(r, style = '') {
   </div>`;
 }
 
-/* Capa del tablero: la tirada pendiente bajo la ficha del personaje y el último resultado sobre ella. */
-function aiBoardHTML(b, cell) {
-  if (!state.ui.ai || !state.ai) return '';
-  const at = id => b.tokens.find(t => t.charId === id);
-  let h = '';
-  const r = aiPendingRoll(), t = r && at(r.charId);
-  if (t) {
-    // Centrada bajo la ficha (o encima, si está en el borde de abajo) sin salirse del tablero por los lados
-    const s = t.size || 1, below = t.y + s < b.rows - 1.5, half = Math.min(120, b.cols * cell / 2);
-    h += aiRollCardHTML(r, `left:${clamp((t.x + s / 2) * cell, half, b.cols * cell - half)}px;top:${(below ? t.y + s : t.y) * cell}px;transform:translate(-50%, ${below ? '6px' : 'calc(-100% - 6px)'})`);
-  }
-  const last = state.ai.lastRoll, lt = last && at(last.charId), age = last ? Date.now() - last.at : 1e9;
-  if (lt && age < 8000) {
-    const s = lt.size || 1;
-    h += `<div class="ai-roll-res ${last.band}" style="left:${(lt.x + s / 2) * cell}px;top:${lt.y * cell}px;animation-delay:-${age}ms">${last.total} · ${esc(BANDS[last.band].label)}</div>`;
-  }
-  return h;
-}
-
 /* Franja del narrador bajo el tablero: plegada muestra lo último; desplegada, toda la conversación. */
 function aiDockHTML() {
   if (!state.ui.ai) return '';
@@ -972,15 +1103,16 @@ function aiDockHTML() {
   const shown = full ? ai.chat : aiLive ? [] : ai.chat.slice(Math.max(0, lastIa));
   const r = aiPendingRoll(), onMap = r && activeBoard().tokens.some(t => t.charId === r.charId);
   const speakers = [['', cfg.mode === 'dj' ? 'Mesa' : 'DJ'], ...state.characters.map(c => [c.id, c.name])];
+  const link = aiNameLinker();
   return `<section class="ai-dock ${full ? 'full' : ''}" id="ai-dock">${head}
-    <div class="ai-log" id="ai-log">${shown.map(aiEntryHTML).join('') || (aiLive ? '' : `<p class="muted">${cfg.mode === 'dj' ? 'Pulsa «Empezar» o escribe qué hacéis. El narrador pedirá tiradas y aplicará consecuencias en la mesa.' : 'Pregunta lo que necesites: describir, complicar, dar voz a un PNJ… Sus acciones en la mesa llegan como propuestas.'}</p>`)}
+    <div class="ai-log" id="ai-log">${shown.map(e => aiEntryHTML(e, link)).join('') || (aiLive ? '' : `<p class="muted">${cfg.mode === 'dj' ? 'Pulsa «Empezar» o escribe qué hacéis. El narrador pedirá tiradas y aplicará consecuencias en la mesa.' : 'Pregunta lo que necesites: describir, complicar, dar voz a un PNJ… Sus acciones en la mesa llegan como propuestas.'}</p>`)}
       ${aiLive ? `<div class="ai-msg ai-ia live"><div id="ai-live">${aiMarkdown(aiLive.text)}</div><small class="muted" id="ai-status">${esc(aiLive.status)}</small></div>` : ''}
     </div>
     ${r && !onMap ? aiRollCardHTML(r) : ''}
     <div class="ai-quick ${ai.chat.length ? 'has-chat' : ''}">${AI_QUICK[cfg.mode === 'dj' ? 'dj' : 'asistente'].map(([l, p]) => `<button class="chip" data-ai-quick="${esc(p)}">${l}</button>`).join('')}</div>
     <div class="ai-compose">
       <select id="ai-who" aria-label="Quién habla" title="Quién habla (también se elige tocando su retrato arriba)">${speakers.map(([id, n]) => `<option value="${id}" ${id === aiSpeaker ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-      <textarea id="ai-in" rows="1" placeholder="${cfg.mode === 'dj' ? 'Qué hacéis…' : 'Pregunta o pide algo…'}" title="Intro envía; Mayús+Intro, otra línea" aria-label="Mensaje">${esc(aiDraft)}</textarea>
+      <textarea id="ai-in" rows="1" placeholder="${cfg.mode === 'dj' ? 'Qué hacéis…' : 'Pregunta o pide algo…'}" title="Intro envía; Mayús+Intro, otra línea. Con el cuadro activo, toca una ficha del mapa para nombrarla." aria-label="Mensaje">${esc(aiDraft)}</textarea>
       ${window.SpeechRecognition || window.webkitSpeechRecognition ? `<button class="icon-btn ${aiRec ? 'active' : ''}" data-ai-mic title="Dictar">🎤</button>` : ''}
       ${aiAbort ? '<button class="btn danger tiny" data-ai-stop>■</button>' : '<button class="btn tiny" data-ai-send title="Enviar (Intro; Mayús+Intro para otra línea)">➤</button>'}
     </div>
@@ -1030,6 +1162,7 @@ function onAiClick(e) {
   if (d.aiDock !== undefined) setAiDock(!state.ui.ai);
   else if (d.aiFull !== undefined) { state.ui.aiFull = !state.ui.aiFull; save(); renderAiPanel(); }
   else if (d.aiRoll !== undefined) aiRollNow();
+  else if (d.aiFocus) aiFocusToken(d.aiFocus);
   else if (d.aiSend !== undefined) {
     const text = ($('#ai-in')?.value || aiDraft).trim();
     if (!text) return true;
