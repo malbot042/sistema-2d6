@@ -86,7 +86,7 @@ REGLAS QUE NUNCA ROMPES:
 - Escala con Relojes y Estados, no con números. Los PNJ no tiran dados.
 - Lo marcado como oculto en el mapa y los secretos de la aventura solo los conoce el DJ: en modo DJ completo no los reveles hasta que los personajes los descubran; en modo asistente puedes hablar de ellos con el DJ.
 
-HERRAMIENTAS: puedes hacer en la aplicación todo lo que hace el DJ a mano, salvo tirar los dados: crear, editar y borrar personajes (con su hoja completa), amenazas, Relojes y escenarios; construir salas, paredes, puertas y suelos; colocar elementos, conjuntos y fichas; niebla, visibilidad, Estados, Heridas, Impulso, escenas y notas en el registro. Úsalas en lugar de pedir a nadie que lo haga a mano. Borrar un personaje o un escenario siempre lo confirma el DJ.
+HERRAMIENTAS: puedes hacer en la aplicación todo lo que hace el DJ a mano, salvo tirar los dados: crear, editar y borrar personajes (con su hoja completa), amenazas, Relojes y escenarios; construir salas, paredes, puertas y suelos; colocar elementos, conjuntos y fichas; mover cualquier ficha, también los personajes jugadores, dentro de un escenario o de uno a otro (cada personaje está como mucho en un mapa), y sacarlas del mapa; niebla, visibilidad, Estados, Heridas, Impulso, escenas y notas en el registro. Úsalas en lugar de pedir a nadie que lo haga a mano. Borrar un personaje o un escenario siempre lo confirma el DJ.
 
 MAPA: las posiciones van en casillas: x es la columna (0 a la izquierda) e y la fila (0 arriba); el contexto también da la casilla en formato A1. Coloca las cosas en casillas libres y dentro del tablero.
 
@@ -118,7 +118,14 @@ function aiContext() {
     + ` · Aspectos: ${c.aspects.filter(Boolean).map(x => `«${x}»`).join(', ') || 'ninguno'}`
     + ` · Impulso ${c.impulso}/${c.impulsoMax} · Heridas ${c.heridas}/${c.heridasMax}${isDown(c) ? ' (fuera de combate)' : ''}`
     + ` · Estados: ${c.estados.map(estadoName).join(', ') || 'ninguno'}`
-    + ` · Maniobras: ${c.maniobras.map(m => m.name).join(', ') || 'ninguna'}`;
+    + ` · Maniobras: ${c.maniobras.map(m => m.name).join(', ') || 'ninguna'}`
+    + ` · ${pcWhere(c)}`;
+  const pcWhere = c => {
+    const ob = state.boards.find(x => x.tokens.some(t => t.charId === c.id));
+    if (!ob) return 'no está en ningún mapa';
+    const t = ob.tokens.find(x => x.charId === c.id);
+    return ob === b ? 'en el escenario activo' : `en el escenario «${ob.name}», ${cellName(t.x, t.y)} [x=${Math.floor(t.x)}, y=${Math.floor(t.y)}]`;
+  };
   const where = t => `${cellName(t.x, t.y)} [x=${Math.floor(t.x)}, y=${Math.floor(t.y)}]`;
   const pieces = stackOrder(b).filter(t => !t.tile);
   const tokLine = t => {
@@ -140,7 +147,7 @@ ${state.threats.map(th => `- ${th.name}: ${th.trait || ''}${th.coste ? ` · en 7
 escenario activo: «${b.name}», ${b.cols}×${b.rows} casillas (1 casilla = ${fmtM(sc)}), niebla: ${fog}${b.tokens.some(t => t.tile) ? `, ${b.tokens.filter(t => t.tile).length} suelos, muros y caminos` : ''}
 en el mapa:
 ${pieces.slice(0, 80).map(tokLine).join('\n') || '- (nada)'}${pieces.length > 80 ? `\n- … y ${pieces.length - 80} piezas más` : ''}
-otros escenarios: ${state.boards.filter(x => x !== b).map(x => `«${x.name}»`).join(', ') || 'ninguno'}
+otros escenarios: ${state.boards.filter(x => x !== b).map(x => `«${x.name}» (${x.cols}×${x.rows}${x.tokens.some(t => t.charId) ? ', con ' + x.tokens.filter(t => t.charId).map(t => charById(t.charId)?.name).filter(Boolean).join(', ') : ''})`).join(', ') || 'ninguno'}
 últimas anotaciones del registro (la más reciente primero):
 ${state.log.slice(0, 6).map(l => `- ${l.text}`).join('\n') || '- (vacío)'}
 </contexto>`;
@@ -209,13 +216,17 @@ const aiTools = () => (_aiTools ||= [
   },
   {
     name: 'mover',
-    description: 'Mueve una ficha del mapa (personaje, PNJ u objeto) a otra casilla.',
-    input_schema: { type: 'object', properties: { ficha: { type: 'string', description: 'Nombre de la ficha' }, x: { type: 'integer' }, y: { type: 'integer' } }, required: ['ficha', 'x', 'y'] },
+    description: 'Mueve una ficha (personaje jugador, PNJ u objeto) a otra casilla, en el mismo escenario o en otro. La ficha se busca en el escenario activo y, si no está, en los demás.',
+    input_schema: { type: 'object', properties: {
+      ficha: { type: 'string', description: 'Nombre de la ficha' },
+      x: { type: 'integer' }, y: { type: 'integer' },
+      escenario: { type: 'string', description: 'Escenario de destino, si no es en el que ya está la ficha' },
+    }, required: ['ficha', 'x', 'y'] },
   },
   {
     name: 'quitar',
-    description: 'Quita una ficha del mapa (no los personajes jugadores).',
-    input_schema: { type: 'object', properties: { ficha: { type: 'string' } }, required: ['ficha'] },
+    description: 'Quita una ficha del mapa. Si es un personaje jugador, solo sale del mapa: su hoja sigue en la partida y se puede volver a colocar.',
+    input_schema: { type: 'object', properties: { ficha: { type: 'string' }, escenario: { type: 'string', description: 'Escenario donde está la ficha, si no es el activo' } }, required: ['ficha'] },
   },
   {
     name: 'visibilidad',
@@ -257,6 +268,7 @@ const aiTools = () => (_aiTools ||= [
       notas: { type: 'string', description: 'Notas y equipo' },
       color: { type: 'string', description: 'Color de la ficha, #rrggbb' },
       x: { type: 'integer' }, y: { type: 'integer' },
+      escenario: { type: 'string', description: 'Al crear o colocar: escenario donde poner la ficha, si no es el activo' },
     }, required: ['accion', 'nombre'] },
   },
   {
@@ -328,6 +340,20 @@ function aiFind(list, name, nameOf) {
 }
 const aiChar = name => aiFind(state.characters, name, c => c.name);
 const aiToken = (b, name) => aiFind(b.tokens.filter(t => !t.tile), name, t => (t.charId ? charById(t.charId)?.name : t.label) || '');
+/* La ficha en el escenario dado o, si no se da, en el activo y luego en los demás. */
+function aiTokenAnywhere(name, board) {
+  for (const b of board ? [board] : [activeBoard(), ...state.boards.filter(x => x !== activeBoard())]) {
+    const t = aiToken(b, name);
+    if (t) return { t, b };
+  }
+  return null;
+}
+const aiBoard = name => {
+  if (!name) return null;
+  const b = aiFind(state.boards, name, x => x.name);
+  if (!b) throw new Error(`no encuentro el escenario «${name}» (hay: ${state.boards.map(x => `«${x.name}»`).join(', ')})`);
+  return b;
+};
 const aiCell = (b, x, y, s = 1) => ({ x: clamp(x, 0, Math.max(0, b.cols - s)), y: clamp(y, 0, Math.max(0, b.rows - s)) });
 
 /* Ejecuta una herramienta sobre la partida. Devuelve el texto que se le devuelve a Claude (o lanza un error). */
@@ -420,15 +446,20 @@ function aiApply(name, inp) {
     return aiLog(`${tok.label} colocado en ${cellName(tok.x, tok.y)}${tok.hidden ? ' (oculto)' : ''}${el ? '' : ' (ficha propia: no había un elemento con ese nombre)'}`);
   }
   if (name === 'mover') {
-    const t = need(aiToken(b, inp.ficha), `la ficha «${inp.ficha}» en «${b.name}»`);
-    Object.assign(t, aiCell(b, inp.x, inp.y, tW(t)));
-    return aiLog(`${t.charId ? charById(t.charId).name : t.label} se mueve a ${cellName(t.x, t.y)}`);
+    const to = aiBoard(inp.escenario);
+    let found = aiTokenAnywhere(inp.ficha);
+    // Un personaje jugador que aún no está en ningún mapa se coloca
+    if (!found && aiChar(inp.ficha)) return aiPersonaje({ accion: 'colocar', nombre: inp.ficha, x: inp.x, y: inp.y, escenario: inp.escenario }, b);
+    const { t, b: from } = need(found, `la ficha «${inp.ficha}» en ningún escenario`);
+    const dest = to || from;
+    if (dest !== from) { from.tokens = from.tokens.filter(x => x !== t); dest.tokens.push(t); }
+    Object.assign(t, aiCell(dest, inp.x, inp.y, tW(t)));
+    return aiLog(`${t.charId ? charById(t.charId).name : t.label} se mueve a ${cellName(t.x, t.y)}${dest !== from ? ` de «${dest.name}» (desde «${from.name}»)` : dest !== b ? ` de «${dest.name}»` : ''}`);
   }
   if (name === 'quitar') {
-    const t = need(aiToken(b, inp.ficha), `la ficha «${inp.ficha}» en «${b.name}»`);
-    if (t.charId) throw new Error('los personajes jugadores no se quitan del mapa');
-    b.tokens = b.tokens.filter(x => x !== t);
-    return aiLog(`${t.label} retirado del mapa`);
+    const { t, b: from } = need(aiTokenAnywhere(inp.ficha, aiBoard(inp.escenario)), `la ficha «${inp.ficha}»${inp.escenario ? ` en «${inp.escenario}»` : ''}`);
+    from.tokens = from.tokens.filter(x => x !== t);
+    return aiLog(t.charId ? `${charById(t.charId).name} sale del mapa «${from.name}» (su hoja sigue en la partida)` : `${t.label} retirado del mapa${from !== b ? ` «${from.name}»` : ''}`);
   }
   if (name === 'visibilidad') {
     const t = need(aiToken(b, inp.ficha), `la ficha «${inp.ficha}» en «${b.name}»`);
@@ -447,7 +478,7 @@ function aiApply(name, inp) {
     fogCells(b, cells, inp.accion !== 'tapar');
     return aiLog(all ? 'Niebla: todo visible' : `Niebla: ${inp.accion === 'tapar' ? 'tapado' : 'revelado'} ${cellName(x0, y0)}–${cellName(x0 + w - 1, y0 + h - 1)}`);
   }
-  if (name === 'personaje') return aiPersonaje(inp, b);
+  if (name === 'personaje') return aiPersonaje(inp, aiBoard(inp.escenario) || b);
   if (name === 'gestionar_amenaza') {
     const th = need(aiFind(state.threats, inp.nombre, x => x.name), `la amenaza «${inp.nombre}»`);
     if (inp.accion === 'borrar') {
@@ -581,7 +612,7 @@ function aiPersonaje(inp, b) {
     addCharToBoard(c, b);
     const t = b.tokens.find(x => x.charId === c.id);
     if (Number.isInteger(inp.x) && Number.isInteger(inp.y)) Object.assign(t, aiCell(b, inp.x, inp.y));
-    return ` y en el mapa en ${cellName(t.x, t.y)}`;
+    return ` y en el mapa en ${cellName(t.x, t.y)}${b !== activeBoard() ? ` de «${b.name}»` : ''}`;
   };
   if (inp.accion === 'crear') {
     if (state.characters.some(x => aiNorm(x.name) === aiNorm(inp.nombre))) throw new Error(`ya existe un personaje llamado «${inp.nombre}»`);
@@ -620,8 +651,8 @@ function aiCallLabel(name, i) {
     reloj: () => `⏱ Reloj «${i.nombre}»: ${i.accion}${i.cantidad ? ' ' + i.cantidad : ''}${i.segmentos ? ` (${i.segmentos})` : ''}`,
     crear_amenaza: () => `💀 Amenaza: ${i.nombre}${at(i.x, i.y)}${i.oculta ? ' (oculta)' : ''}`,
     colocar: () => `📍 Colocar ${i.nombre || i.elemento}${at(i.x, i.y)}${i.oculto ? ' (oculto)' : ''}`,
-    mover: () => `➜ Mover ${i.ficha}${at(i.x, i.y)}`,
-    quitar: () => `🗑 Quitar ${i.ficha}`,
+    mover: () => `➜ Mover ${i.ficha}${at(i.x, i.y)}${i.escenario ? ` de «${i.escenario}»` : ''}`,
+    quitar: () => `🗑 Quitar ${i.ficha} del mapa${i.escenario ? ` «${i.escenario}»` : ''}`,
     visibilidad: () => `${i.oculta ? '🙈 Ocultar' : '👁 Mostrar'} ${i.ficha}`,
     niebla: () => `🌫 Niebla: ${i.accion.replace('_', ' ')}${at(i.x, i.y)}${i.ancho ? ` (${i.ancho}×${i.alto || 1})` : ''}`,
     escenario: () => `🗺 Escenario: ${{ generar: `generar ${i.tipo || ''}`, cambiar: 'ir a', crear: 'crear', renombrar: 'renombrar como', tamano: `tamaño ${i.columnas || ''}×${i.filas || ''}`, fondo: `fondo ${i.fondo || ''}`, escala: `${i.metros} m por casilla`, borrar: '🗑 borrar' }[i.accion] || i.accion} ${i.nombre ? `«${i.nombre}»` : ''}`,
@@ -1000,8 +1031,10 @@ function aiFocusToken(id) {
    quitar u ocultar, la ficha afectada. */
 function aiGhostOf(b, a) {
   const i = a.input || {}, onMap = ['colocar', 'crear_amenaza', 'mover', 'construir', 'niebla', 'personaje', 'gestionar_amenaza'];
+  // Lo que ocurre en otro escenario no se dibuja en este
+  const other = i.escenario && aiFind(state.boards, i.escenario, x => x.name);
   const tok = ['mover', 'quitar', 'visibilidad'].includes(a.name) ? aiToken(b, i.ficha) : null;
-  const dest = onMap.includes(a.name) && Number.isInteger(i.x) && Number.isInteger(i.y) ? { x: i.x, y: i.y, w: i.ancho || 1, h: i.alto || 1 } : null;
+  const dest = (!other || other === b) && onMap.includes(a.name) && Number.isInteger(i.x) && Number.isInteger(i.y) ? { x: i.x, y: i.y, w: i.ancho || 1, h: i.alto || 1 } : null;
   if (!dest && !tok) return null;
   return { dest, from: tok ? { x: tok.x, y: tok.y, w: tW(tok), h: tH(tok) } : null };
 }

@@ -202,7 +202,7 @@ Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 Narrador**. 
 **Qué puede hacer en la mesa**: todo lo que haces tú a mano, salvo tirar los dados:
 - **Personajes**: crearlos con su hoja completa (Atributos, Aspectos, Maniobras, Heridas, Impulso, notas), editarlos, colocarlos en el mapa; Estados, Heridas e Impulso.
 - **Amenazas y Relojes**: crear, editar, borrar, avanzar, vaciar, colocar en el mapa.
-- **Mapa**: colocar elementos, conjuntos, emoji o fichas propias; mover, quitar, ocultar o mostrar; construir salas, paredes, puertas y suelos; niebla.
+- **Mapa**: colocar elementos, conjuntos, emoji o fichas propias; mover cualquier ficha (también los personajes, y de un escenario a otro), quitarla del mapa, ocultarla o mostrarla; construir salas, paredes, puertas y suelos; niebla.
 - **Escenarios**: ir a otro, generar uno, crear uno vacío, cambiar nombre, tamaño, fondo o escala.
 - **Partida**: nueva escena, escena segura, notas en el registro y estilo visual.
 
