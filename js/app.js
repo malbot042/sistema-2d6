@@ -560,13 +560,20 @@ async function startAdventure(id) {
   commit();
 }
 
-function addScene(id) {
-  const sc = SCENES.find(x => x.id === id);
+/* Añade a la partida los escenarios y Relojes de una escena preparada (también lo usa el narrador). */
+function addSceneData(sc) {
   const clocks = sc.clocks.map(([n, s, t, c]) => newClock(n, s, t, c));
   state.clocks.push(...clocks);
   const boards = sc.boards.map(bd => applyLayout(newBoard(bd.name), bd.layout));
   state.boards = state.boards.filter(b => !isBlankBoard(b)).concat(boards);
   state.activeBoard = boards[0].id;
+  pendingFit = true;
+  return { boards, clocks };
+}
+
+function addScene(id) {
+  const sc = SCENES.find(x => x.id === id);
+  const { boards, clocks } = addSceneData(sc);
   state.tab = 'mesa';
   pendingFit = true;
   addLog(`Escena añadida: ${sc.title}`);

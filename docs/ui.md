@@ -202,6 +202,7 @@ Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 Narrador**. 
 **Qué puede hacer en la mesa**: todo lo que haces tú a mano, salvo tirar los dados:
 - **Personajes**: crearlos con su hoja completa (Atributos, Aspectos, Maniobras, Heridas, Impulso, notas), editarlos, colocarlos en el mapa; Estados, Heridas e Impulso.
 - **Amenazas y Relojes**: crear, editar, borrar, avanzar, vaciar, colocar en el mapa.
+- **Escenas**: crear una escena con el creador de escenas (kit, tamaño, unidades de cada bando, objetos y el grupo), añadir una escena preparada del catálogo (con sus escenarios y Relojes), generar un plano, ir a otra o borrarla. En modo DJ completo, una escena borrada por el narrador se puede **↶ Recuperar** desde su mensaje durante la sesión; en modo asistente, crear y borrar son propuestas, como todo lo demás.
 - **Mapa**: colocar elementos, conjuntos, emoji o fichas propias; mover cualquier ficha (también los personajes, y de un escenario a otro), quitarla del mapa, ocultarla o mostrarla; construir salas, paredes, puertas y suelos; niebla.
 - **Escenarios**: ir a otro, generar uno, crear uno vacío, cambiar nombre, tamaño, fondo o escala.
 - **Partida**: nueva escena, escena segura, notas en el registro y estilo visual.
@@ -212,7 +213,7 @@ Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 Narrador**. 
 
 ![Propuestas del narrador en el mapa, con ✓ y ✕](img/narrador-propuestas.webp)
 
-Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje o un escenario** siempre lo confirma el DJ, también en modo DJ completo. **Los dados los tira siempre la web**, nunca la IA.
+Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje** siempre lo confirma el DJ, también en modo DJ completo; un escenario borrado se puede recuperar. **Los dados los tira siempre la web**, nunca la IA.
 
 **Qué sabe**: las reglas del manual, la guía de la aventura que estéis jugando (si es una de las incluidas) y, en cada mensaje, el estado de la partida: personajes, Relojes, amenazas, lo que hay en el mapa (incluido lo oculto, que en modo DJ no revela) y las últimas tiradas.
 

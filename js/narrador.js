@@ -81,6 +81,8 @@ let aiAbort = null;          // turno en curso (AbortController)
 let aiLive = null;           // respuesta que está llegando: { text, status }
 let aiDraft = '';            // lo que se está escribiendo en el chat
 let aiSpeaker = '';          // quién habla: '' (DJ / mesa) o el id de un personaje
+let aiTrash = new Map();     // escenarios borrados por el narrador en esta sesión: id → { board, index }
+let aiTrashLast = null;      // el último que se ha borrado (para ligarlo a su acción en el chat)
 let aiTurnCost = null;       // la interacción en curso: { tipo, llamadas, tokens, coste, idle, fresh, tramo }
 let aiFlight = null;         // la petición que está llegando: { u (uso al empezar), out (salida estimada) }
 
@@ -104,7 +106,7 @@ REGLAS QUE NUNCA ROMPES:
 - Escala con Relojes y Estados, no con números. Los PNJ no tiran dados.
 - Lo marcado como oculto en el mapa y los secretos de la aventura solo los conoce el DJ: en modo DJ completo no los reveles hasta que los personajes los descubran; en modo asistente puedes hablar de ellos con el DJ.
 
-HERRAMIENTAS: puedes hacer en la aplicación todo lo que hace el DJ a mano, salvo tirar los dados: crear, editar y borrar personajes (con su hoja completa), amenazas, Relojes y escenarios; construir salas, paredes, puertas y suelos; colocar elementos, conjuntos y fichas; mover cualquier ficha, también los personajes jugadores, dentro de un escenario o de uno a otro (cada personaje está como mucho en un mapa), y sacarlas del mapa; niebla, visibilidad, Estados, Heridas, Impulso, escenas y notas en el registro. Úsalas en lugar de pedir a nadie que lo haga a mano. Borrar un personaje o un escenario siempre lo confirma el DJ.
+HERRAMIENTAS: puedes hacer en la aplicación todo lo que hace el DJ a mano, salvo tirar los dados: crear, editar y borrar personajes (con su hoja completa), amenazas, Relojes y escenarios; construir salas, paredes, puertas y suelos; colocar elementos, conjuntos y fichas; mover cualquier ficha, también los personajes jugadores, dentro de un escenario o de uno a otro (cada personaje está como mucho en un mapa), y sacarlas del mapa; niebla, visibilidad, Estados, Heridas, Impulso y notas en el registro; y crear, añadir y borrar escenas (en la mesa, cada escena es un escenario: una pestaña sobre el mapa; herramienta escenario). Úsalas en lugar de pedir a nadie que lo haga a mano. Borrar un personaje siempre lo confirma el DJ; un escenario lo borras tú en modo DJ completo y el DJ puede recuperarlo.
 
 MAPA: las posiciones van en casillas: x es la columna (0 a la izquierda) e y la fila (0 arriba); el contexto también da la casilla en formato A1. Coloca las cosas en casillas libres y dentro del tablero.
 
@@ -261,10 +263,16 @@ const aiTools = () => (_aiTools ||= [
   },
   {
     name: 'escenario',
-    description: 'Escenarios (mapas) de la partida: ir a uno, generar uno con el generador de planos, crear uno vacío, o cambiar el nombre, el tamaño, el fondo o la escala del activo. Borrar uno lo confirma el DJ.',
+    description: 'Escenas y escenarios de la partida (cada escena es un escenario, una pestaña sobre el mapa): crear una escena con el creador de escenas (terreno, tamaño, unidades de cada bando, objetos y el grupo), añadir una escena preparada del catálogo (con sus escenarios y Relojes), generar un plano con el generador, crear uno vacío, ir a uno, borrar uno (en modo DJ completo se borra al momento y el DJ puede recuperarlo), o cambiar el nombre, el tamaño, el fondo o la escala del activo.'
+      + ` Kits del creador de escenas: ${Object.entries(KITS).map(([k, v]) => `${k} (unidades: ${v.units.map(u => u.name).join(', ')}; objetos: ${v.props.map(x => PIECE_NAMES[x.id] || x.id).join(', ')})`).join(' · ')}.`
+      + ` Escenas preparadas: ${SCENES.map(x => `«${x.title}»`).join(', ')}.`,
     input_schema: { type: 'object', properties: {
-      accion: { type: 'string', enum: ['cambiar', 'generar', 'crear', 'renombrar', 'tamano', 'fondo', 'escala', 'borrar'] },
-      nombre: { type: 'string', description: 'Escenario al que ir o que borrar, o nombre del nuevo (generar, crear, renombrar)' },
+      accion: { type: 'string', enum: ['crear_escena', 'anadir_escena', 'cambiar', 'generar', 'crear', 'renombrar', 'tamano', 'fondo', 'escala', 'borrar'] },
+      nombre: { type: 'string', description: 'Escenario o escena a la que ir o que borrar; nombre del nuevo (crear_escena, generar, crear, renombrar); título de la escena preparada (anadir_escena)' },
+      kit: { type: 'string', enum: Object.keys(KITS), description: 'crear_escena: kit de terreno y unidades (por defecto, el de la ambientación)' },
+      unidades: { type: 'array', description: 'crear_escena: unidades del kit (si no se dan, las de serie del kit)', items: { type: 'object', properties: { nombre: { type: 'string' }, bando: { type: 'string', enum: ['aliado', 'enemigo'] }, cantidad: { type: 'integer', minimum: 1, maximum: 30 } } } },
+      objetos: { type: 'array', description: 'crear_escena: objetos del kit (si no se dan, los de serie)', items: { type: 'object', properties: { nombre: { type: 'string' }, cantidad: { type: 'integer', minimum: 1, maximum: 30 } } } },
+      grupo: { type: 'boolean', description: 'crear_escena: llevar a los personajes jugadores a la escena (por defecto, sí si hay personajes)' },
       tipo: { type: 'string', enum: GENERATORS.map(([k]) => k), description: 'Al generar' },
       columnas: { type: 'integer', minimum: 4, maximum: 80 }, filas: { type: 'integer', minimum: 4, maximum: 80 },
       fondo: { type: 'string', enum: Object.keys(TINTS), description: 'Color de fondo' },
@@ -314,7 +322,7 @@ const aiTools = () => (_aiTools ||= [
   },
   {
     name: 'escena',
-    description: 'Momentos de la partida: «nueva_escena» (todos empiezan con 1 de Impulso) o «escena_segura» (se limpian los Estados de todos).',
+    description: 'Momentos de la partida, sin tocar los mapas: «nueva_escena» (todos empiezan con 1 de Impulso) o «escena_segura» (se limpian los Estados de todos). Para crear, añadir o borrar escenas (escenarios), usa la herramienta escenario.',
     input_schema: { type: 'object', properties: { accion: { type: 'string', enum: ['nueva_escena', 'escena_segura'] } }, required: ['accion'] },
   },
   {
@@ -575,10 +583,47 @@ function aiApply(name, inp) {
     }
     if (inp.accion === 'borrar') {
       const nb = need(aiFind(state.boards, inp.nombre || '', x => x.name), `el escenario «${inp.nombre}»`);
-      if (state.boards.length < 2) throw new Error('es el único escenario');
+      if (state.boards.length < 2) throw new Error('es el único escenario: crea otro antes de borrarlo');
+      // Se guarda en la papelera de la sesión para que el DJ pueda recuperarlo
+      aiTrash.set(nb.id, { board: nb, index: state.boards.indexOf(nb) });
+      aiTrashLast = nb.id;
       state.boards = state.boards.filter(x => x !== nb);
       if (state.activeBoard === nb.id) { state.activeBoard = state.boards[0].id; pendingFit = true; }
-      return aiLog(`Escenario «${nb.name}» borrado`);
+      return aiLog(`Escenario «${nb.name}» borrado${nb.tokens.some(t => t.charId) ? ' (los personajes que había quedan fuera del mapa)' : ''}`);
+    }
+    if (inp.accion === 'crear_escena') {
+      const kitId = KITS[inp.kit] ? inp.kit : kitForTono(state.tono), kit = KITS[kitId], d = newSceneDraft(kitId);
+      if (inp.nombre) d.name = inp.nombre;
+      if (inp.columnas) d.cols = inp.columnas;
+      if (inp.filas) d.rows = inp.filas;
+      if (inp.fondo) d.tint = inp.fondo;
+      if (inp.grupo !== undefined) d.party = inp.grupo && state.characters.length > 0;
+      if (inp.unidades) {
+        Object.values(d.units).forEach(u => (u.a = u.b = 0));
+        for (const x of inp.unidades) {
+          const u = need(aiFind(kit.units, x.nombre, v => v.name) || kit.units.find(v => v.id === aiNorm(x.nombre)), `la unidad «${x.nombre}» en el kit ${kit.name} (hay: ${kit.units.map(v => v.name).join(', ')})`);
+          d.units[u.id][x.bando === 'aliado' ? 'a' : 'b'] += Number.isInteger(x.cantidad) && x.cantidad > 0 ? Math.min(x.cantidad, 30) : 1;
+        }
+      }
+      if (inp.objetos) {
+        Object.keys(d.props).forEach(k => (d.props[k] = 0));
+        for (const x of inp.objetos) {
+          const pr = need(aiFind(kit.props, x.nombre, v => PIECE_NAMES[v.id] || v.id), `el objeto «${x.nombre}» en el kit ${kit.name} (hay: ${kit.props.map(v => PIECE_NAMES[v.id] || v.id).join(', ')})`);
+          d.props[pr.id] += Number.isInteger(x.cantidad) && x.cantidad > 0 ? Math.min(x.cantidad, 30) : 1;
+        }
+      }
+      const nb = buildScene(d);
+      state.boards = state.boards.filter(x => !isBlankBoard(x)).concat(nb);
+      state.activeBoard = nb.id;
+      clearSel();
+      pendingFit = true;
+      return aiLog(`Escena creada: «${nb.name}» (${kit.name}, ${nb.cols}×${nb.rows}, ${nb.tokens.length} fichas${d.party ? ', con el grupo' : ''})`);
+    }
+    if (inp.accion === 'anadir_escena') {
+      const sc = need(aiFind(SCENES, inp.nombre || '', x => x.title) || SCENES.find(x => x.id === inp.nombre), `la escena preparada «${inp.nombre}» (hay: ${SCENES.map(x => `«${x.title}»`).join(', ')})`);
+      const { boards, clocks } = addSceneData(sc);
+      clearSel();
+      return aiLog(`Escena añadida: ${sc.title} (${boards.map(x => `«${x.name}»`).join(', ')}${clocks.length ? `; Relojes: ${clocks.map(k => `«${k.name}»`).join(', ')}` : ''})`);
     }
     if (inp.accion === 'renombrar') { const old = b.name; b.name = need(inp.nombre, 'el nombre nuevo'); return aiLog(`Escenario «${old}» ahora se llama «${b.name}»`); }
     if (inp.accion === 'tamano') {
@@ -657,8 +702,8 @@ function aiPersonaje(inp, b) {
   return aiLog(`Hoja de ${c.name} actualizada${warn ? ` (aviso: ${warn})` : ''}`);
 }
 
-/* Lo que se borra para siempre lo confirma el DJ también en modo DJ completo. */
-const aiNeedsConfirm = (name, i) => (name === 'personaje' || name === 'escenario') && i.accion === 'borrar';
+/* Lo que se borra para siempre lo confirma el DJ también en modo DJ completo (los escenarios borrados se pueden recuperar). */
+const aiNeedsConfirm = (name, i) => name === 'personaje' && i.accion === 'borrar';
 
 /* Descripción corta de una herramienta, para las tarjetas del chat. */
 function aiCallLabel(name, i) {
@@ -673,7 +718,7 @@ function aiCallLabel(name, i) {
     quitar: () => `🗑 Quitar ${i.ficha} del mapa${i.escenario ? ` «${i.escenario}»` : ''}`,
     visibilidad: () => `${i.oculta ? '🙈 Ocultar' : '👁 Mostrar'} ${i.ficha}`,
     niebla: () => `🌫 Niebla: ${i.accion.replace('_', ' ')}${at(i.x, i.y)}${i.ancho ? ` (${i.ancho}×${i.alto || 1})` : ''}`,
-    escenario: () => `🗺 Escenario: ${{ generar: `generar ${i.tipo || ''}`, cambiar: 'ir a', crear: 'crear', renombrar: 'renombrar como', tamano: `tamaño ${i.columnas || ''}×${i.filas || ''}`, fondo: `fondo ${i.fondo || ''}`, escala: `${i.metros} m por casilla`, borrar: '🗑 borrar' }[i.accion] || i.accion} ${i.nombre ? `«${i.nombre}»` : ''}`,
+    escenario: () => `🗺 ${{ crear_escena: `Crear escena${i.kit ? ` (${KITS[i.kit]?.name || i.kit})` : ''}`, anadir_escena: 'Añadir escena' }[i.accion] || 'Escenario: ' + ({ generar: `generar ${i.tipo || ''}`, cambiar: 'ir a', crear: 'crear', renombrar: 'renombrar como', tamano: `tamaño ${i.columnas || ''}×${i.filas || ''}`, fondo: `fondo ${i.fondo || ''}`, escala: `${i.metros} m por casilla`, borrar: '🗑 borrar' }[i.accion] || i.accion)} ${i.nombre ? `«${i.nombre}»` : ''}`,
     personaje: () => `🧑 Personaje: ${{ crear: 'crear', editar: 'editar', borrar: '🗑 borrar', colocar: 'colocar' }[i.accion]} ${i.nombre}${i.concepto ? ` (${i.concepto})` : ''}`,
     gestionar_amenaza: () => `💀 Amenaza ${i.nombre}: ${{ editar: 'editar', borrar: '🗑 borrar', colocar: 'colocar' }[i.accion]}${at(i.x, i.y)}`,
     construir: () => `🔨 ${{ sala: 'Sala', pared: 'Pared', suelo: 'Suelo', puerta: 'Puerta', borrar: 'Borrar' }[i.tipo]}${at(i.x, i.y)}${i.ancho ? ` (${i.ancho}×${i.alto || 1})` : ''}`,
@@ -842,6 +887,7 @@ async function aiTurn() {
         }
         try {
           act.result = aiApplyShown(call.name, call.input);
+          aiTakeTrash(act);
           act.status = 'hecha';
           return { type: 'tool_result', tool_use_id: call.id, content: act.result };
         } catch (e) {
@@ -1157,7 +1203,7 @@ function aiResolve(id, ok) {
     if (a.id !== id || a.status !== 'propuesta') continue;
     if (!ok) { a.status = 'descartada'; return commit(); }
     aiFx = null;
-    try { a.result = aiApplyShown(a.name, a.input); a.status = 'hecha'; }
+    try { a.result = aiApplyShown(a.name, a.input); a.status = 'hecha'; aiTakeTrash(a); }
     catch (err) { a.status = 'error'; a.result = err.message; toast(err.message, true); }
     commit();
     return aiFocusFx();
@@ -1224,6 +1270,25 @@ function aiListen() {
 
 let aiFx = null;   // zonas que acaba de cambiar: { board, rects: [{x, y, w, h, gone}], at, focus }
 const AI_FX_MS = 3500;
+
+/* Si la acción ha borrado un escenario, la acción guarda cuál para ofrecer «Recuperar». */
+function aiTakeTrash(act) {
+  if (aiTrashLast) act.trash = aiTrashLast;
+  aiTrashLast = null;
+}
+/* Devuelve un escenario borrado por el narrador a su sitio. Los personajes que ya estén en otro mapa se quedan allí. */
+function aiRestoreBoard(id) {
+  const t = aiTrash.get(id);
+  if (!t) return toast('Ese escenario ya no se puede recuperar (solo durante esta sesión).', true);
+  aiTrash.delete(id);
+  const onMap = new Set(state.boards.flatMap(x => x.tokens.filter(k => k.charId).map(k => k.charId)));
+  t.board.tokens = t.board.tokens.filter(k => !k.charId || !onMap.has(k.charId));
+  state.boards.splice(Math.min(t.index, state.boards.length), 0, t.board);
+  state.activeBoard = t.board.id;
+  pendingFit = true;
+  addLog(`Escenario «${t.board.name}» recuperado`);
+  commit();
+}
 
 /* Aplica una herramienta y marca en el mapa lo que ha cambiado (fichas nuevas, movidas, ocultadas,
    quitadas y suelo pintado), para que parpadee y la vista lo siga. */
@@ -1381,7 +1446,7 @@ function aiEntryHTML(e, link = h => h) {
   if (e.kind === 'ia') return `<div class="ai-msg ai-ia">${link(aiMarkdown(e.text))}
     ${(e.actions || []).map(a => `<div class="ai-act ${a.status}"><span>${esc(a.label)}</span>
       ${a.status === 'propuesta' ? `<button class="btn tiny" data-ai-ok="${a.id}">✓ Aplicar</button><button class="btn ghost tiny" data-ai-no="${a.id}">✕</button>`
-        : `<small>${a.status === 'hecha' ? '✓' : a.status === 'descartada' ? 'descartada' : '⚠️ ' + esc(a.result || '')}</small>`}</div>`).join('')}
+        : `<small>${a.status === 'hecha' ? '✓' : a.status === 'descartada' ? 'descartada' : '⚠️ ' + esc(a.result || '')}</small>`}${a.trash && aiTrash.has(a.trash) ? `<button class="btn ghost tiny" data-ai-restore="${a.trash}" title="Volver a poner el escenario borrado">↶ Recuperar</button>` : ''}</div>`).join('')}
     ${cost}
     ${e.text && !e.text.startsWith('⚠️') ? `<div class="ai-tools"><button class="icon-btn" data-ai-say="${esc(aiPlain(e.text).slice(0, 600))}" title="Leer en voz alta">🔊</button><button class="icon-btn" data-ai-caption="${esc(aiPlain(e.text).slice(0, 600))}" title="Mostrar en la vista de jugadores">📺</button></div>` : ''}</div>`;
   return `<div class="ai-msg ai-pj"><b>${esc(e.who || 'Mesa')}</b> ${aiMarkdown(e.text)}</div>`;
@@ -1520,6 +1585,7 @@ function onAiClick(e) {
   else if (d.aiSay !== undefined) aiSpeak(d.aiSay);
   else if (d.aiCaption !== undefined) { aiState().caption = { text: d.aiCaption, at: Date.now() }; save(); toast('Mostrado en la vista de jugadores.'); }
   else if (d.aiMic !== undefined) aiListen();
+  else if (d.aiRestore) aiRestoreBoard(d.aiRestore);
   else if (d.aiCostReset !== undefined) aiCostReset();
   else if (d.aiCsv !== undefined) aiExportCsv();
   else if (d.aiReset !== undefined) {
