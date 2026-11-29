@@ -1608,7 +1608,7 @@ function aiEntryHTML(e, link = h => h) {
 }
 
 const AI_QUICK = {
-  asistente: [['Describe la escena', 'Describe la escena actual en 3–4 frases evocadoras, apoyándote en lo que hay en el mapa.'], ['Complicación 7–9', 'Dame 3 complicaciones posibles para un 7–9 en esta situación.'], ['Voz de PNJ', 'Interpreta al PNJ más relevante de la escena: qué dice y qué quiere.'], ['Ideas', 'Dame 3 ideas para lo que puede pasar ahora: un giro, una pista y un peligro.']],
+  asistente: [['Preparar partida', 'Vamos a empezar una partida y yo dirijo. Prepárame el arranque siguiendo lo que hemos pedido para esta partida: en pocas líneas, la situación inicial, el gancho, qué está en juego y 2–3 PNJ o amenazas, y lo primero que puedo leer a los jugadores. Propón con herramientas la primera escena (y su imagen si encaja), los Relojes y las amenazas que hagan falta.'], ['Describe la escena', 'Describe la escena actual en 3–4 frases evocadoras, apoyándote en lo que hay en el mapa.'], ['Complicación 7–9', 'Dame 3 complicaciones posibles para un 7–9 en esta situación.'], ['Voz de PNJ', 'Interpreta al PNJ más relevante de la escena: qué dice y qué quiere.'], ['Ideas', 'Dame 3 ideas para lo que puede pasar ahora: un giro, una pista y un peligro.']],
   dj: [['Empezar', 'Empieza la partida: presenta la situación inicial a los personajes y pregúntales qué hacen.'], ['Continuar', 'Continúa la escena.'], ['¿Dónde estamos?', 'Recuérdanos brevemente dónde estamos, qué sabemos y qué está en juego.']],
 };
 
@@ -1648,7 +1648,7 @@ function aiDockHTML() {
   const speakers = [['', cfg.mode === 'dj' ? 'Mesa' : 'DJ'], ...state.characters.map(c => [c.id, c.name])];
   const link = aiNameLinker();
   return `<section class="ai-dock ${full ? 'full' : ''}" id="ai-dock">${head}
-    <div class="ai-log" id="ai-log">${shown.map(e => aiEntryHTML(e, link)).join('') || (aiLive ? '' : `<p class="muted">${cfg.mode === 'dj' ? 'Pulsa «Empezar» o escribe qué hacéis. El narrador pedirá tiradas y aplicará consecuencias en la mesa.' : 'Pregunta lo que necesites: describir, complicar, dar voz a un PNJ… Sus acciones en la mesa llegan como propuestas.'}</p>
+    <div class="ai-log" id="ai-log">${shown.map(e => aiEntryHTML(e, link)).join('') || (aiLive ? '' : `<p class="muted">${cfg.mode === 'dj' ? 'Pulsa «Empezar» o escribe qué hacéis. El narrador pedirá tiradas y aplicará consecuencias en la mesa.' : 'Pulsa «Preparar partida» para que te proponga el arranque (escena, Relojes, amenazas) o pregunta lo que necesites: describir, complicar, dar voz a un PNJ… Sus acciones en la mesa llegan como propuestas.'}</p>
       <label class="ai-post">🎬 ¿Qué partida queréis? <small class="muted">(opcional; también en ⚙️ Opciones)</small>
         <textarea id="ai-post" rows="2" placeholder="${esc(AI_POST_HINT)}">${esc(cfg.post)}</textarea></label>`)}
       ${aiLive ? `<div class="ai-msg ai-ia live"><div id="ai-live">${aiMarkdown(aiLive.text)}</div><small class="muted" id="ai-status">${esc(aiLive.status)}</small></div>` : ''}
