@@ -361,6 +361,7 @@ label.inline { display: inline-flex; align-items: center; gap: .4em; }
 #log li.coste { border-color: var(--cost); }
 #log li.fallo { border-color: var(--fail); }
 #log li.clock { border-color: var(--accent); }
+#log li.gasto { color: var(--muted); font-size: .85em; }
 #log time { color: var(--muted); font-size: .85em; margin-right: .4em; }
 
 /* ---------- Personajes ---------- */
@@ -1350,7 +1351,11 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
 .ai-cost b { color: var(--ink); font-weight: 600; }
 .ai-cost-live { color: var(--accent); }
 .ai-cost-cache.off { opacity: .7; }
-.ai-msg-cost { margin-right: auto; align-self: center; font-size: .78em; font-variant-numeric: tabular-nums; }
+.ai-cost.over b { color: var(--fail); }
+.ai-msg-cost { display: block; margin-top: .3em; font-size: .74em; color: var(--muted); font-variant-numeric: tabular-nums; opacity: .85; }
+.ai-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .2em .6em; padding-top: .35em; border-top: 1px dashed var(--line); font-size: .78em; font-variant-numeric: tabular-nums; }
+.ai-foot .grow { flex: 1; }
+.ai-foot small { font-size: .9em; }
 .ai-cost-table { width: 100%; border-collapse: collapse; font-size: .85em; font-variant-numeric: tabular-nums; }
 .ai-cost-table th, .ai-cost-table td { padding: .2em .4em; text-align: right; border-bottom: 1px solid var(--line); }
 .ai-cost-table th:first-child, .ai-cost-table td:first-child { text-align: left; }
@@ -1445,6 +1450,7 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
   .ai-dock:not(.full) .ai-msg { padding: .3em .5em; }
   .ai-dock-head b { white-space: nowrap; }
   .ai-cost-cache, .ai-cost-live, .ai-cost-ico { display: none; }
+  .ai-dock:not(.full) .ai-msg-cost, .ai-foot small { display: none; }
   .ai-cost { flex: none; }
   /* Con el contador, el título se queda en 🎭 para que quepa todo en una fila */
   .ai-dock-head:has(.ai-cost) .ai-title { display: none; }

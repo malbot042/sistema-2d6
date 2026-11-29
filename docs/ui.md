@@ -233,9 +233,14 @@ Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje o un escena
 - En cada respuesta: **🔊** la lee en voz alta y **📺** la muestra en la vista de jugadores. En modo DJ completo, la narración puede aparecer sola en la vista de jugadores (Opciones).
 - En modo asistente, al fijar una tirada aparece en el chat con **🎭 Sugerir consecuencias**.
 - **■ Detener** corta la respuesta. **🧹 Nueva** empieza otra conversación, con un resumen de lo jugado o desde cero: las conversaciones muy largas son más lentas y caras.
-- En la cabecera, **💲 el coste de la partida en tiempo real**, en dólares: sube mientras llega cada respuesta (la salida se estima por lo recibido y se ajusta al acabar), con **+ lo que va costando el turno** y la **cuenta atrás de la caché** (5 minutos sin usarse; si caduca, la siguiente petición la vuelve a escribir y cuesta algo más). Al pasar el ratón se ve el desglose por tipo de token. En el móvil solo se ve la cifra.
-- Desplegada, cada respuesta lleva lo que costó (todas sus llamadas a la API). Si se pulsa Detener a mitad, también se cuenta lo generado hasta ese momento, porque se cobra.
-- En ⚙️ Opciones, **Coste de esta partida** desglosa tokens y dólares por tipo (entrada nueva, escritura en caché, lectura de caché, salida), con las llamadas, la media por turno y el último turno, y un botón para poner el contador a cero. Es una estimación con la tarifa de Haiku 5.5, sin IVA y solo de este navegador: la cifra real está en la Console de Anthropic.
+- **Coste en tiempo real** (una estimación en dólares, sin IVA, de lo pedido desde este navegador; la cifra oficial es la de la Console de Anthropic):
+  - En la cabecera, **💰 el total de la sesión**, que sube mientras llega cada respuesta, con **+ lo que va costando la interacción en curso** y la **cuenta atrás de la caché** (5 minutos sin usarse; si caduca, la siguiente petición la vuelve a escribir y cuesta algo más). Al pasar el ratón, el desglose por tipo de token. En el móvil, solo la cifra.
+  - Bajo cada respuesta, una línea discreta: «💰 0,0008 $ · 2 llamadas · 24.300 ent. (23.900 caché) · 410 sal.». Cuenta todas las llamadas del turno, también las de las herramientas. El resumen automático cuenta como una interacción propia.
+  - Desplegada, en el pie: **coste de la sesión, número de interacciones y media**, con **Poner a cero** (solo el contador) y **CSV**.
+  - Si una interacción pasa de **0,01 $** o escribe más de **10.000 tokens en caché**, sale un aviso con el motivo probable (por ejemplo, «la caché había caducado: 7 minutos sin hablar»).
+  - Si se pulsa Detener a mitad, también se cuenta lo generado hasta ese momento, porque se cobra.
+  - En el **registro** de la partida queda una anotación corta con el coste de cada interacción (se puede quitar en Opciones). Estas anotaciones no se envían al narrador.
+- En ⚙️ Opciones, **Coste de la sesión**: tokens, tarifa y dólares por tipo (entrada, escritura en caché de 5 min y de 1 h, lectura de caché, salida), interacciones, llamadas y media; **Poner a cero**, **⬇ Exportar costes (CSV)** (una fila por petición: fecha, hora, tipo —turno, herramienta o resumen—, tokens de cada clase, tamaño del prompt, tramo de tarifa y coste), **Límite por sesión ($)** (aviso al 80 % y, desde el 100 %, confirmación antes de cada petición) y la casilla **Mostrar coste en el registro**.
 
 ---
 
@@ -246,7 +251,8 @@ Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje o un escena
 | Opción | Detalle |
 |---|---|
 | Clave de la API | Se crea en console.anthropic.com → API Keys. Se guarda **solo en este navegador** (no va en las partidas exportadas) y solo se envía a la API de Anthropic. **Probar la clave** hace una petición mínima; **Borrar la clave** la quita del navegador |
-| Modelo | Siempre **Claude Haiku 5.5**, el más económico, sin razonamiento extendido. No se puede cambiar. Muestra lo gastado en la partida |
+| Modelo | Siempre **Claude Haiku 5.5**, el más económico, sin razonamiento extendido. No se puede cambiar. |
+| Coste de la sesión | Desglose por tipo de token, Poner a cero, Exportar costes (CSV), Límite por sesión ($) y Mostrar coste en el registro |
 | Cómo se juega | Asistente del DJ o DJ completo; en solitario o grupo en la mesa (en grupo reparte el protagonismo y nombra a quién le toca) |
 | Límites y tono | Lo que quieras evitar o el tono buscado («violencia moderada», «tono pulp»…) |
 | Voz y vista de jugadores | Leer las respuestas en voz alta; mostrar la narración del DJ IA en la vista de jugadores |
