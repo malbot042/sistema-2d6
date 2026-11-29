@@ -233,7 +233,9 @@ Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje o un escena
 - En cada respuesta: **🔊** la lee en voz alta y **📺** la muestra en la vista de jugadores. En modo DJ completo, la narración puede aparecer sola en la vista de jugadores (Opciones).
 - En modo asistente, al fijar una tirada aparece en el chat con **🎭 Sugerir consecuencias**.
 - **■ Detener** corta la respuesta. **🧹 Nueva** empieza otra conversación, con un resumen de lo jugado o desde cero: las conversaciones muy largas son más lentas y caras.
-- Desplegada, arriba se ve el **coste aproximado** de la partida en dólares y los tokens usados (enviados, cuántos salieron de la caché, más baratos, y generados).
+- En la cabecera, **💲 el coste de la partida en tiempo real**, en dólares: sube mientras llega cada respuesta (la salida se estima por lo recibido y se ajusta al acabar), con **+ lo que va costando el turno** y la **cuenta atrás de la caché** (5 minutos sin usarse; si caduca, la siguiente petición la vuelve a escribir y cuesta algo más). Al pasar el ratón se ve el desglose por tipo de token. En el móvil solo se ve la cifra.
+- Desplegada, cada respuesta lleva lo que costó (todas sus llamadas a la API). Si se pulsa Detener a mitad, también se cuenta lo generado hasta ese momento, porque se cobra.
+- En ⚙️ Opciones, **Coste de esta partida** desglosa tokens y dólares por tipo (entrada nueva, escritura en caché, lectura de caché, salida), con las llamadas, la media por turno y el último turno, y un botón para poner el contador a cero. Es una estimación con la tarifa de Haiku 5.5, sin IVA y solo de este navegador: la cifra real está en la Console de Anthropic.
 
 ---
 

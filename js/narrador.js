@@ -55,6 +55,8 @@ const AI_RESUMIR = 60000;          // tokens de la petición a partir de los que
 // Precio en dólares por millón de tokens (hasta 100K de petición / por encima): entrada, salida; caché: lectura 0,1×, escritura 1,25×
 const AI_PRICE = { input: [0.10, 0.50], output: [0.50, 2.50] };
 const AI_MAX_LOOPS = 8;
+const AI_CACHE_TTL = 5 * 60 * 1000; // lo que dura la caché sin usarse (la de 5 minutos)
+const AI_CHARS_TOKEN = 3;           // estimación de la salida mientras llega (caracteres por token)
 
 const aiCfg = () => ({ mode: 'asistente', players: 'solo', voice: false, caption: true, limits: '', ...(state.aiCfg || {}) });
 const aiState = () => (state.ai ||= { messages: [], chat: [], usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 } });
@@ -65,6 +67,8 @@ let aiAbort = null;          // turno en curso (AbortController)
 let aiLive = null;           // respuesta que está llegando: { text, status }
 let aiDraft = '';            // lo que se está escribiendo en el chat
 let aiSpeaker = '';          // quién habla: '' (DJ / mesa) o el id de un personaje
+let aiTurnCost = null;       // lo gastado en el turno en curso: { cost, calls }
+let aiStreamOut = 0;         // tokens de salida estimados de la respuesta que está llegando
 
 /* ---------- Instrucciones fijas (system) ---------- */
 
@@ -713,7 +717,9 @@ async function aiRequest(messages, onText, signal) {
   const msg = { content: [], stop_reason: null, stop_details: null, model: AI_MODEL, usage: {} };
   const partial = {};
   const reader = res.body.getReader(), dec = new TextDecoder();
+  const meter = aiMeter();
   let buf = '';
+  try {
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
@@ -725,16 +731,16 @@ async function aiRequest(messages, onText, signal) {
       const data = chunk.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('');
       if (!data) continue;
       const ev = JSON.parse(data);
-      if (ev.type === 'message_start') { msg.model = ev.message.model; Object.assign(msg.usage, ev.message.usage); }
+      if (ev.type === 'message_start') { msg.model = ev.message.model; Object.assign(msg.usage, ev.message.usage); meter.start(msg.usage); }
       else if (ev.type === 'content_block_start') {
         msg.content[ev.index] = { ...ev.content_block };
         if (ev.content_block.type === 'tool_use') partial[ev.index] = '';
       } else if (ev.type === 'content_block_delta') {
         const blk = msg.content[ev.index], d = ev.delta;
-        if (d.type === 'text_delta') { blk.text += d.text; onText(d.text); }
+        if (d.type === 'text_delta') { blk.text += d.text; meter.stream(d.text.length); onText(d.text); }
         else if (d.type === 'thinking_delta') blk.thinking = (blk.thinking || '') + d.thinking;
         else if (d.type === 'signature_delta') blk.signature = d.signature;
-        else if (d.type === 'input_json_delta') partial[ev.index] += d.partial_json;
+        else if (d.type === 'input_json_delta') { partial[ev.index] += d.partial_json; meter.stream(d.partial_json.length); }
       } else if (ev.type === 'content_block_stop') {
         if (partial[ev.index] !== undefined) {
           // Entrada de la herramienta: se analiza de forma estricta; si no es JSON válido, se marca para devolver un error
@@ -746,11 +752,13 @@ async function aiRequest(messages, onText, signal) {
         msg.stop_reason = ev.delta.stop_reason;
         msg.stop_details = ev.delta.stop_details || null;
         Object.assign(msg.usage, ev.usage || {});
+        meter.final(msg.usage);
       } else if (ev.type === 'error') {
         throw new Error(ev.error?.message || 'error en la respuesta');
       }
     }
   }
+  } finally { meter.end(); }
   msg.content = msg.content.filter(Boolean);
   return msg;
 }
@@ -782,12 +790,12 @@ async function aiTurn() {
   aiAbort = new AbortController();
   aiFx = null;
   aiLive = { text: '', status: 'Pensando…' };
+  aiTurnCost = { cost: 0, calls: 0 };
   renderAiPanel();
   const entry = { kind: 'ia', text: '', actions: [], model: AI_MODEL };
   try {
     for (let loop = 0; loop < AI_MAX_LOOPS; loop++) {
       const msg = await aiRequest(ai.messages, t => { aiLive.text += t; aiLive.status = ''; paintLive(); }, aiAbort.signal);
-      aiAddUsage(msg.usage);
       if (msg.stop_reason === 'refusal') {
         // El modelo (y su respaldo) han declinado: no se ejecuta nada y se retira la pregunta para poder reformularla
         if (ai.messages[ai.messages.length - 1]?.role === 'user' && !entry.text) ai.messages.pop();
@@ -843,6 +851,13 @@ async function aiTurn() {
   }
   aiAbort = null;
   aiLive = null;
+  // Lo que ha costado el turno (todas sus vueltas) queda en su mensaje y en el total de turnos
+  if (aiTurnCost.calls) {
+    Object.assign(entry, aiTurnCost);
+    ai.lastTurn = { ...aiTurnCost };
+    ai.usage.turns = (ai.usage.turns || 0) + 1;
+  }
+  aiTurnCost = null;
   if (entry.text || entry.actions.length) ai.chat.push(entry);
   ai.chat = ai.chat.slice(-200);
   if (cfg.mode === 'dj' && entry.text && cfg.caption) ai.caption = { text: aiPlain(entry.text).slice(0, 600), at: Date.now() };
@@ -863,19 +878,113 @@ function aiErrorText(e) {
   return `No se ha podido hablar con Claude: ${e.message}`;
 }
 
-/* Suma el uso de una petición y su coste aproximado en dólares (con la tarifa según el tamaño de la petición). */
-function aiAddUsage(u) {
+/* Cuenta el coste de una petición según llega por el stream: la entrada al empezar (message_start)
+   y la salida al acabar (message_delta); mientras tanto, la salida se estima por lo recibido.
+   Si la respuesta se corta (Detener o error), se suma esa estimación, porque también se cobra. */
+function aiMeter() {
+  const keys = ['input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens', 'output_tokens'];
+  const seen = Object.fromEntries(keys.map(k => [k, 0]));
+  let chars = 0, done = false;
+  const add = u => {
+    const d = {};
+    for (const k of keys) { const v = u[k] || 0; d[k] = Math.max(0, v - seen[k]); seen[k] = Math.max(seen[k], v); }
+    aiAddUsage(d, seen.input_tokens + seen.cache_read_input_tokens + seen.cache_creation_input_tokens);
+  };
+  return {
+    start(u) {
+      const t = aiState().usage;
+      t.calls = (t.calls || 0) + 1;
+      if (aiTurnCost) aiTurnCost.calls++;
+      aiStreamOut = 0;
+      add(u);
+    },
+    stream(n) {
+      chars += n;
+      aiStreamOut = Math.max(0, Math.ceil(chars / AI_CHARS_TOKEN) - seen.output_tokens);
+      aiPaintCost();
+    },
+    final(u) { done = true; aiStreamOut = 0; add(u); },
+    end() {
+      aiStreamOut = 0;
+      if (!done && chars) add({ ...seen, output_tokens: Math.max(seen.output_tokens, Math.ceil(chars / AI_CHARS_TOKEN)) });
+      aiPaintCost();
+    },
+  };
+}
+
+/* Suma uso (tokens nuevos, no acumulados) y su coste en dólares, por tipo de token y con la tarifa
+   según el tamaño de la petición (prompt: tokens de entrada de esa petición). */
+function aiAddUsage(u, prompt) {
   const ai = aiState(), t = ai.usage;
   const inp = u.input_tokens || 0, out = u.output_tokens || 0, rd = u.cache_read_input_tokens || 0, wr = u.cache_creation_input_tokens || 0;
   t.input += inp;
   t.output += out;
   t.cacheRead += rd;
   t.cacheWrite += wr;
-  ai.lastPrompt = inp + rd + wr;
-  const k = ai.lastPrompt > 100000 ? 1 : 0, pin = AI_PRICE.input[k];
-  t.cost = (t.cost || 0) + (inp * pin + rd * pin * 0.1 + wr * pin * 1.25 + out * AI_PRICE.output[k]) / 1e6;
+  if (prompt) ai.lastPrompt = prompt;
+  if (inp + rd + wr) ai.lastCallAt = Date.now();
+  const k = aiTier(), pin = AI_PRICE.input[k];
+  const parts = { input: inp * pin, cacheWrite: wr * pin * 1.25, cacheRead: rd * pin * 0.1, output: out * AI_PRICE.output[k] };
+  const by = (t.costBy ||= { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 });
+  let sum = 0;
+  for (const x in parts) { by[x] += parts[x] / 1e6; sum += parts[x] / 1e6; }
+  t.cost = (t.cost || 0) + sum;
+  if (aiTurnCost) aiTurnCost.cost += sum;
+  aiPaintCost();
 }
-const aiMoney = v => v < 0.01 ? 'menos de 0,01 $' : '≈ ' + v.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 3 }) + ' $';
+const aiTier = () => ((aiState().lastPrompt || 0) > 100000 ? 1 : 0);
+/* Dólares con la precisión que hace falta para verlo subir (un turno con Haiku son milésimas):
+   1,25 $ · 0,034 $ · 0,0012 $; por debajo de una diezmilésima, «<0,0001 $». */
+const aiUsd = v => {
+  const d = v >= 1 ? 2 : v >= 0.01 ? 3 : 4;
+  return (v > 0 && v < 0.0001 ? '<0,0001' : (v || 0).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d })) + ' $';
+};
+const aiTok = n => (n || 0).toLocaleString('es-ES');
+/* Lo que falta para que caduque la caché (ms; 0 si ya caducó o no hay). */
+const aiCacheLeft = () => Math.max(0, (aiState().lastCallAt || 0) + AI_CACHE_TTL - Date.now());
+const aiClock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
+/* Contador de la cabecera de la franja: total de la partida, lo que va costando el turno en curso
+   (con la salida que está llegando estimada) y cuánto le queda a la caché. */
+function aiCostHTML() {
+  const ai = aiState(), u = ai.usage, left = aiCacheLeft();
+  const est = aiStreamOut * AI_PRICE.output[aiTier()] / 1e6, live = aiTurnCost ? aiTurnCost.cost + est : null;
+  const rewrite = (ai.lastPrompt || 0) * AI_PRICE.input[aiTier()] * 1.25 / 1e6;
+  const by = u.costBy || {};
+  const title = [`Gastado en esta partida: ${aiUsd(u.cost)} (${aiTok(u.calls)} llamadas)`,
+    `· entrada nueva ${aiUsd(by.input)} · escritura en caché ${aiUsd(by.cacheWrite)} · lectura de caché ${aiUsd(by.cacheRead)} · salida ${aiUsd(by.output)}`,
+    ai.lastTurn ? `Último turno: ${aiUsd(ai.lastTurn.cost)} en ${ai.lastTurn.calls} llamada${ai.lastTurn.calls > 1 ? 's' : ''}` : '',
+    !ai.lastCallAt ? '' : left ? `Caché activa ${aiClock(left)} más: la siguiente petición lee lo anterior de caché, muy barato.`
+      : `Caché caducada: la siguiente petición vuelve a escribir unos ${aiTok(ai.lastPrompt)} tokens (≈ ${aiUsd(rewrite)}).`,
+    'Estimación con la tarifa de Claude Haiku 5.5, en dólares sin IVA y solo de este navegador. La cifra real está en la Console de Anthropic.'].filter(Boolean).join('\n');
+  return `<small class="ai-cost" id="ai-cost" title="${esc(title)}"><span class="ai-cost-ico">💲 </span><b>${aiUsd(u.cost + est)}</b>${live !== null ? `<span class="ai-cost-live"> · turno +${aiUsd(live)}</span>` : ''}${ai.lastCallAt ? `<span class="ai-cost-cache ${left ? '' : 'off'}"> · caché ${left ? aiClock(left) : 'caducada'}</span>` : ''}</small>`;
+}
+/* Desglose para Opciones. */
+function aiCostTableHTML() {
+  const ai = aiState(), u = ai.usage, by = u.costBy || {};
+  const rows = [['Entrada nueva', u.input, by.input], ['Escritura en caché', u.cacheWrite, by.cacheWrite], ['Lectura de caché', u.cacheRead, by.cacheRead], ['Salida (generado)', u.output, by.output]];
+  const rest = (u.cost || 0) - rows.reduce((a, r) => a + (r[2] || 0), 0);
+  return `<table class="ai-cost-table"><thead><tr><th></th><th>Tokens</th><th>Coste</th></tr></thead><tbody>
+    ${rows.map(([l, n, c]) => `<tr><td>${l}</td><td>${aiTok(n)}</td><td>${aiUsd(c)}</td></tr>`).join('')}
+    ${rest > 0.0005 ? `<tr><td>Sin desglosar (anterior)</td><td></td><td>${aiUsd(rest)}</td></tr>` : ''}
+    <tr class="ai-cost-sum"><td>Total</td><td>${aiTok(u.calls)} llamadas</td><td>${aiUsd(u.cost)}</td></tr></tbody></table>
+    <small class="muted">${u.turns ? `Media por turno: <b>${aiUsd((u.cost - Math.max(0, rest)) / u.turns)}</b> en ${aiTok(u.turns)} turnos. ` : ''}${ai.lastTurn ? `Último turno: <b>${aiUsd(ai.lastTurn.cost)}</b>. ` : ''}${ai.lastCallAt ? (aiCacheLeft() ? `Caché activa ${aiClock(aiCacheLeft())} más.` : 'Caché caducada: la próxima petición la vuelve a escribir.') : ''}</small>`;
+}
+/* Repinta el contador (y el desglose de Opciones si está abierto) sin tocar el resto. */
+function aiPaintCost() {
+  const c = $('#ai-cost'), o = $('#op-cost');
+  if (c) {
+    // Se actualiza en su sitio (sin cambiar el elemento) para que el aviso al pasar el ratón no parpadee
+    const n = document.createElement('div');
+    n.innerHTML = aiCostHTML();
+    const x = n.firstElementChild;
+    if (c.innerHTML !== x.innerHTML) c.innerHTML = x.innerHTML;
+    if (c.title !== x.title) c.title = x.title;
+  }
+  if (o) o.innerHTML = aiCostTableHTML();
+}
+// La cuenta atrás de la caché avanza sola mientras se ve
+setInterval(() => { if (state.ai?.lastCallAt && ($('#ai-cost') || $('#op-cost'))) aiPaintCost(); }, 1000);
 
 /* Tirada fijada en la mesa: en modo DJ completo se cuenta al narrador; en modo asistente se anota en el chat. */
 function aiOnRoll(cur) {
@@ -920,17 +1029,20 @@ async function aiReset(summarize, auto = false) {
       const msgs = [...ai.messages];
       if (msgs[msgs.length - 1].role === 'user') msgs.push({ role: 'assistant', content: [{ type: 'text', text: '(…)' }] });
       msgs.push({ role: 'user', content: [{ type: 'text', text: 'Resume la partida hasta aquí en 10–15 líneas para continuarla en otra conversación: qué ha pasado, dónde están los personajes, pistas y secretos pendientes, amenazas y PNJ importantes. Solo el resumen, sin herramientas.' }] });
+      aiTurnCost = { cost: 0, calls: 0 };
       const msg = await aiRequest(msgs, () => {}, undefined);
-      aiAddUsage(msg.usage);
       summary = msg.content.filter(b => b.type === 'text').map(b => b.text).join('');
     } catch (e) { toast(aiErrorText(e), true); }
     aiLive = null;
   }
+  const spent = aiTurnCost;
+  aiTurnCost = null;
   if (auto && !summary) return renderAiPanel();
   ai.messages = [];
   ai.roll = null;
-  if (auto) ai.chat.push({ kind: 'evento', text: '📝 La conversación se ha resumido sola para que siga costando poco. El narrador continúa con este resumen:\n\n' + summary });
-  else ai.chat = summary ? [{ kind: 'evento', text: 'Nueva conversación. Resumen de lo anterior:\n\n' + summary }] : [];
+  const cost = spent ? { cost: spent.cost, calls: spent.calls } : {};
+  if (auto) ai.chat.push({ kind: 'evento', text: '📝 La conversación se ha resumido sola para que siga costando poco. El narrador continúa con este resumen:\n\n' + summary, ...cost });
+  else ai.chat = summary ? [{ kind: 'evento', text: 'Nueva conversación. Resumen de lo anterior:\n\n' + summary, ...cost }] : [];
   ai.summary = summary;
   if (summary) ai.messages.push({ role: 'user', content: [{ type: 'text', text: aiContext() }, { type: 'text', text: `Seguimos una partida empezada. Resumen de lo jugado:\n\n${summary}\n\nRetoma desde aquí cuando te hablen.` }] }, { role: 'assistant', content: [{ type: 'text', text: 'Entendido: retomo la partida desde ese punto.' }] });
   commit();
@@ -1117,12 +1229,13 @@ function aiMarkdown(t) {
 }
 
 function aiEntryHTML(e, link = h => h) {
-  if (e.kind === 'evento') return `<div class="ai-msg ai-ev">${link(aiMarkdown(e.text))}${e.ask && aiCfg().mode === 'asistente' ? `<button class="btn ghost tiny" data-ai-quick="Sugiere consecuencias para esta tirada (2–3 opciones) y qué Reloj avanzar si procede.">🎭 Sugerir consecuencias</button>` : ''}</div>`;
+  const cost = e.cost !== undefined ? `<small class="muted ai-msg-cost" title="Lo que ha costado esta respuesta (aprox.)">💲 ${aiUsd(e.cost)}${e.calls > 1 ? ` · ${e.calls} llamadas` : ''}</small>` : '';
+  if (e.kind === 'evento') return `<div class="ai-msg ai-ev">${link(aiMarkdown(e.text))}${cost ? `<div class="ai-tools">${cost}</div>` : ''}${e.ask && aiCfg().mode === 'asistente' ? `<button class="btn ghost tiny" data-ai-quick="Sugiere consecuencias para esta tirada (2–3 opciones) y qué Reloj avanzar si procede.">🎭 Sugerir consecuencias</button>` : ''}</div>`;
   if (e.kind === 'ia') return `<div class="ai-msg ai-ia">${link(aiMarkdown(e.text))}
     ${(e.actions || []).map(a => `<div class="ai-act ${a.status}"><span>${esc(a.label)}</span>
       ${a.status === 'propuesta' ? `<button class="btn tiny" data-ai-ok="${a.id}">✓ Aplicar</button><button class="btn ghost tiny" data-ai-no="${a.id}">✕</button>`
         : `<small>${a.status === 'hecha' ? '✓' : a.status === 'descartada' ? 'descartada' : '⚠️ ' + esc(a.result || '')}</small>`}</div>`).join('')}
-    ${e.text && !e.text.startsWith('⚠️') ? `<div class="ai-tools"><button class="icon-btn" data-ai-say="${esc(aiPlain(e.text).slice(0, 600))}" title="Leer en voz alta">🔊</button><button class="icon-btn" data-ai-caption="${esc(aiPlain(e.text).slice(0, 600))}" title="Mostrar en la vista de jugadores">📺</button></div>` : ''}</div>`;
+    ${e.text && !e.text.startsWith('⚠️') ? `<div class="ai-tools">${cost}<button class="icon-btn" data-ai-say="${esc(aiPlain(e.text).slice(0, 600))}" title="Leer en voz alta">🔊</button><button class="icon-btn" data-ai-caption="${esc(aiPlain(e.text).slice(0, 600))}" title="Mostrar en la vista de jugadores">📺</button></div>` : cost ? `<div class="ai-tools">${cost}</div>` : ''}</div>`;
   return `<div class="ai-msg ai-pj"><b>${esc(e.who || 'Mesa')}</b> ${aiMarkdown(e.text)}</div>`;
 }
 
@@ -1146,13 +1259,13 @@ function aiRollCardHTML(r, style = '') {
 /* Franja del narrador bajo el tablero: plegada muestra lo último; desplegada, toda la conversación. */
 function aiDockHTML() {
   if (!state.ui.ai) return '';
-  const cfg = aiCfg(), ai = aiState(), u = ai.usage, full = !!state.ui.aiFull;
+  const cfg = aiCfg(), ai = aiState(), full = !!state.ui.aiFull;
   const head = `<div class="ai-dock-head" title="Desliza hacia arriba o abajo (o toca) para desplegar o plegar">
-      <b>🎭 Narrador</b>
+      <b>🎭 <span class="ai-title">Narrador</span></b>
       ${aiKey() ? `<div class="seg ai-mode"><button class="${cfg.mode === 'asistente' ? 'active' : ''}" data-ai-mode="asistente" title="Ayuda a un DJ humano: propone, no aplica">Asistente</button><button class="${cfg.mode === 'dj' ? 'active' : ''}" data-ai-mode="dj" title="La IA dirige la partida">DJ</button></div>` : ''}
       <span class="grow"></span>
-      ${full && aiKey() ? `<small class="muted ai-usage" title="Coste aproximado de esta partida con Claude Haiku 5.5 · tokens enviados (leídos de caché) y generados">${aiMoney(u.cost || 0)} · ${(u.input + u.cacheRead + u.cacheWrite).toLocaleString('es-ES')} ent. (${u.cacheRead.toLocaleString('es-ES')} caché) · ${u.output.toLocaleString('es-ES')} sal.</small>
-        <button class="icon-btn" data-ai-reset title="Nueva conversación (con un resumen de la anterior)">🧹</button>` : ''}
+      ${aiKey() ? aiCostHTML() : ''}
+      ${full && aiKey() ? `<button class="icon-btn" data-ai-reset title="Nueva conversación (con un resumen de la anterior)">🧹</button>` : ''}
       <button class="icon-btn" data-options title="Opciones del narrador">⚙️</button>
       <button class="icon-btn" data-ai-full title="${full ? 'Plegar: ver solo lo último' : 'Desplegar toda la conversación'}" aria-expanded="${full}">${full ? '▼' : '▲'}</button>
       <button class="icon-btn" data-ai-dock title="Cerrar el narrador">×</button>
@@ -1278,7 +1391,11 @@ function openOptions() {
         <button type="button" class="icon-btn" data-op="show" title="Mostrar u ocultar">👁</button></span></label>
       <small class="muted">Se crea en <b>console.anthropic.com</b> → API Keys. Se guarda <b>solo en este navegador</b> (no va en las partidas exportadas) y se envía únicamente a la API de Anthropic. El uso se paga en tu cuenta. Usa una clave propia de esta web y bórrala aquí si usas un equipo compartido.</small>
       <div class="row"><button type="button" class="btn ghost tiny" data-op="test">Probar la clave</button>${key ? '<button type="button" class="btn ghost danger tiny" data-op="forget">Borrar la clave</button>' : ''}<small id="op-test" class="muted"></small></div>
-      <small class="muted">Modelo: <b>Claude Haiku 5.5</b>, el más económico, sin razonamiento extendido. Las conversaciones largas se resumen solas para que cada petición siga en la tarifa barata. Gastado en esta partida: <b>${aiMoney(aiState().usage.cost || 0)}</b>.</small>
+      <small class="muted">Modelo: <b>Claude Haiku 5.5</b>, el más económico, sin razonamiento extendido. Las conversaciones largas se resumen solas para que cada petición siga en la tarifa barata.</small>
+      <div class="sec-title">💲 Coste de esta partida</div>
+      <div id="op-cost">${aiCostTableHTML()}</div>
+      <small class="muted">Se calcula al momento con lo que devuelve la API y la tarifa de Haiku 5.5 (dólares, sin IVA). Solo cuenta lo pedido desde este navegador; la cifra real está en la Console de Anthropic, que tarda un rato en actualizarse.</small>
+      <div class="row"><button type="button" class="btn ghost tiny" data-op="cost-reset">Poner el contador a cero</button></div>
       <div class="sec-title">Cómo se juega</div>
       <div class="seg"><button type="button" class="${cfg.mode === 'asistente' ? 'active' : ''}" data-op-mode="asistente">Asistente del DJ</button><button type="button" class="${cfg.mode === 'dj' ? 'active' : ''}" data-op-mode="dj">DJ completo</button></div>
       <small class="muted">Asistente: un DJ humano dirige y la IA describe, propone y da voz a PNJ; sus cambios en la mesa son propuestas. DJ completo: la IA narra, pide tiradas y aplica consecuencias.</small>
@@ -1304,6 +1421,14 @@ function onOptionsEvent(e) {
     else if (b.dataset.op === 'show') { const i = $('#op-key'); i.type = i.type === 'password' ? 'text' : 'password'; }
     else if (b.dataset.op === 'forget') { setAiKey(''); openOptions(); renderMesa(); toast('Clave borrada de este navegador.'); }
     else if (b.dataset.op === 'test') aiTestKey();
+    else if (b.dataset.op === 'cost-reset') {
+      const ai = aiState();
+      ai.usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, costBy: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, calls: 0, turns: 0 };
+      ai.lastTurn = null;
+      commit();
+      aiPaintCost();
+      toast('Contador de coste a cero.');
+    }
     return;
   }
   if (t.id === 'op-key') { setAiKey(t.value.trim()); if (state.tab === 'mesa') renderMesa(); }

@@ -1346,7 +1346,15 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
 .ai-dock-head { display: flex; align-items: center; gap: .35em; min-width: 0; }
 .ai-dock-head .icon-btn { width: 28px; height: 28px; font-size: .85em; }
 .ai-dock-head .grow { flex: 1; }
-.ai-usage { font-size: .72em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ai-cost { font-size: .72em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--muted); font-variant-numeric: tabular-nums; cursor: help; }
+.ai-cost b { color: var(--ink); font-weight: 600; }
+.ai-cost-live { color: var(--accent); }
+.ai-cost-cache.off { opacity: .7; }
+.ai-msg-cost { margin-right: auto; align-self: center; font-size: .78em; font-variant-numeric: tabular-nums; }
+.ai-cost-table { width: 100%; border-collapse: collapse; font-size: .85em; font-variant-numeric: tabular-nums; }
+.ai-cost-table th, .ai-cost-table td { padding: .2em .4em; text-align: right; border-bottom: 1px solid var(--line); }
+.ai-cost-table th:first-child, .ai-cost-table td:first-child { text-align: left; }
+.ai-cost-table .ai-cost-sum td { font-weight: 600; border-bottom: none; }
 .ai-dock .ai-log { min-height: 0; max-height: 6.5em; }
 .ai-dock.full .ai-log { max-height: 42dvh; }
 .ai-nokey { margin: 0; font-size: .88em; }
@@ -1436,5 +1444,9 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
   .ai-dock:not(.full) .ai-log { max-height: 3.4em; }
   .ai-dock:not(.full) .ai-msg { padding: .3em .5em; }
   .ai-dock-head b { white-space: nowrap; }
-  .ai-usage { display: none; }
+  .ai-cost-cache, .ai-cost-live, .ai-cost-ico { display: none; }
+  .ai-cost { flex: none; }
+  /* Con el contador, el título se queda en 🎭 para que quepa todo en una fila */
+  .ai-dock-head:has(.ai-cost) .ai-title { display: none; }
+  .ai-dock.full .ai-cost-live { display: inline; }
 }
