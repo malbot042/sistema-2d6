@@ -4,16 +4,16 @@ La web es **JavaScript sin dependencias ni paso de compilación**: los archivos 
 
 | Archivo | Líneas aprox. | Qué contiene |
 |---|---|---|
-| [`js/data.js`](#jsdatajs) | 290 | Reglas como datos: Atributos, Estados, Maniobras, ambientaciones, estilos, pregenerados y aventuras |
+| [`js/data.js`](#jsdatajs) | 105 | Reglas como datos: Atributos, Estados, Maniobras, ambientaciones y estilos |
 | [`js/portraits.js`](#jsportraitsjs) | 190 | Generador de rostros ilustrados en SVG |
 | [`js/layouts.js`](#jslayoutsjs) | 170 | Fondos, estilos de suelos y muros, planos de ejemplo y conjuntos |
 | [`js/pieces.js`](#jspiecesjs) | 610 | Dibujos de piezas vistas desde arriba, kits de escena y la biblioteca de elementos |
 | [`js/manual.js`](#jsmanualjs) | 120 | Manual completo, **generado** desde `docs/manual.md` |
 | [`js/prompt.js`](#jspromptjs) | 15 | Copia de la guía del narrador, **generada** desde `prompts/narrador.md` |
-| [`js/narrador.js`](#jsnarradorjs) | 820 | Narrador IA con Claude (asistente o DJ completo) y ⚙️ Opciones |
-| [`js/app.js`](#jsappjs) | 4500 | La aplicación: estado, vistas, mapa, eventos |
+| [`js/narrador.js`](#jsnarradorjs) | 1845 | Narrador IA con Claude (asistente o DJ completo) y ⚙️ Opciones |
+| [`js/app.js`](#jsappjs) | 4430 | La aplicación: estado, vistas, mapa, eventos |
 | [`sw.js`](#swjs) (raíz) | 50 | Service worker: uso sin conexión |
-| [`tools/screenshots.mjs`](#toolsscreenshotsmjs) | 210 | Capturas de la documentación (Node, fuera de la web) |
+| [`tools/screenshots.mjs`](#toolsscreenshotsmjs) | 270 | Capturas de la documentación (Node, fuera de la web) |
 | [`tools/build-manual.py`](#herramientas) | 60 | Genera `js/manual.js` (Python) |
 | [`tools/build-prompt.py`](#herramientas) | 30 | Genera `js/prompt.js` (Python, sin dependencias) |
 
@@ -52,15 +52,10 @@ Las reglas del juego y el contenido, como datos. No tiene lógica.
 | `ESTADOS` | Estados con clave y descripción (los nombres visibles dependen de la ambientación) |
 | `TONOS` | Ambientaciones (`noir`, `scifi`, `fantasia`): etiqueta, nombres de Estados, estilo por defecto |
 | `SKINS` | Los seis estilos visuales y la ambientación de cada uno |
-| `MANIOBRA_TIPOS`, `MANIOBRAS`, `M()` | Catálogo de Maniobras especiales y atajo para copiar una por nombre |
+| `MANIOBRA_TIPOS`, `MANIOBRAS` | Catálogo de Maniobras especiales |
 | `CLOCK_TYPES` | Tipos de Reloj (amenaza, ruta, investigación…) |
 | `BANDS` | Las tres bandas de resultado (10+, 7–9, 6−) con textos |
 | `COLORS`, `RANDOM` | Colores de ficha y tablas para personajes aleatorios |
-| `P()`, `PREGENS` | Atajo para describir rostros y la lista de personajes pregenerados |
-| `ADVENTURES` | Las tres aventuras: personajes, Relojes, amenazas y escenarios (por plano de `LAYOUTS`) |
-| `SCENES` | Escenas sueltas que se añaden a una partida |
-
-**Para añadir una aventura**: un objeto más en `ADVENTURES` con `id`, `tono`, `title`, `pcs` (ids de `PREGENS`), `clocks`, `threats` y `boards` (cada uno con `name` y `layout`). Si tiene capítulo en el manual, `manual` apunta a su id en `MANUAL`.
 
 ---
 
@@ -138,7 +133,7 @@ uv run --with markdown-it-py python tools/build-manual.py
 El narrador IA. Llama a la **API de Claude** (`POST https://api.anthropic.com/v1/messages`) directamente desde el navegador con la clave de quien juega; no hay servidor.
 
 - **Por qué `fetch` y no el SDK oficial**: la web no tiene paso de compilación ni dependencias externas y funciona sin conexión; el SDK habría que empaquetarlo o cargarlo de fuera. Las cabeceras: `x-api-key`, `anthropic-version: 2026-10-21` y `anthropic-dangerous-direct-browser-access: true` (necesaria para llamar desde un navegador).
-- **Guía y post-prompt** (`aiLoadGuide`, `aiSystem`): la guía de cómo hacer de DJ o de asistente está en [`prompts/narrador.md`](../prompts/narrador.md), no en el código. `aiSend` la vuelve a leer con `fetch` al empezar cada partida (cuando la conversación está vacía) y `aiRequest` si aún no se ha cargado; sin el `.md`, usa `AI_GUIDE_FALLBACK` (`js/prompt.js`). El comentario `<!-- -->` de cabecera no se envía. El `system` va en este orden: guía, reglas del manual, aventura en juego y, al final, el post-prompt de quien juega (`aiCfg().post`, «Qué partida queréis»), con la caché en el último bloque. Se escribe en ⚙️ Opciones o en la franja antes de empezar (`#ai-post`).
+- **Guía y post-prompt** (`aiLoadGuide`, `aiSystem`): la guía de cómo hacer de DJ o de asistente está en [`prompts/narrador.md`](../prompts/narrador.md), no en el código. `aiSend` la vuelve a leer con `fetch` al empezar cada partida (cuando la conversación está vacía) y `aiRequest` si aún no se ha cargado; sin el `.md`, usa `AI_GUIDE_FALLBACK` (`js/prompt.js`). El comentario `<!-- -->` de cabecera no se envía. El `system` va en este orden: guía, reglas del manual y, al final, el post-prompt de quien juega (`aiCfg().post`, «Qué partida queréis»), con la caché en el último bloque. Se escribe en ⚙️ Opciones o en la franja antes de empezar (`#ai-post`).
 - **Clave**: en `localStorage` (`sd2d6-ia-clave`), aparte del estado de la partida, así no sale al exportar.
 - **Petición** (`aiRequest`): para el menor coste, fija y sin opción de cambiarla: `claude-haiku-5-5` (`AI_MODEL`), `thinking: {type: "disabled"}`, esfuerzo `low`, `max_tokens` 8192 (cabe un SVG de escena), streaming SSE y caché de prompt (`cache_control` en el último bloque fijo del `system` y automática en la conversación). Haiku 5.5 no tiene `fallbacks`.
 - **Control del coste** (solo mide y muestra; el cuerpo de las peticiones no cambia y las anotaciones de coste del registro, de tipo `gasto`, no entran en el `<contexto>`):
@@ -148,13 +143,13 @@ El narrador IA. Llama a la **API de Claude** (`POST https://api.anthropic.com/v1
   - **Sesión** (`aiUsage`, `aiCostReset`): `ai.usage` con tokens y `costBy` por clase, `cost`, `calls`, `turns` (interacciones) y `warned`. Límite opcional `aiCfg().budget`: `aiBudgetWarn` avisa al 80 % y al 100 %, y `aiCheckBudget` pide confirmación (`choiceBox`) antes de cada petición desde el 100 %; si se rechaza, el turno se detiene sin enviar nada.
   - **Pantalla**: `aiCostHTML` (cabecera: total, interacción en curso y cuenta atrás de la caché, `AI_CACHE_TTL`), `aiCostLine` (bajo cada respuesta), `aiCostFootHTML` (pie de la franja desplegada: sesión, interacciones, media, Poner a cero, CSV), `aiCostTableHTML` (Opciones). `aiPaintCost` los repinta en su sitio; un temporizador mueve la cuenta atrás cada segundo. `aiExportCsv` descarga una fila por petición (`;` y coma decimal).
 - **Coste** (`aiWire`, `aiAddUsage`, `AI_RESUMIR`): el bloque `<contexto>` solo se envía en el mensaje actual (en los anteriores se omite, así no se acumula una copia por mensaje; cada mensaje cambia una vez y la caché sigue valiendo para lo anterior). `aiAddUsage` calcula el coste en dólares con la tarifa de Haiku 5.5 (`AI_PRICE`; por encima de 100K tokens de petición es 5 veces más cara) y, si la última petición pasó de 60K tokens, `aiTurn` llama a `aiReset(true, true)`: resume la partida, empieza otra conversación y conserva el chat visible.
-- **System** (`aiSystem`): el papel del narrador (`AI_ROLE`), las reglas del manual como texto y, si hay una aventura en juego (`state.adventure`), su guía. Es fijo durante la partida para aprovechar la caché.
+- **System** (`aiSystem`): el papel del narrador (`AI_ROLE`) y las reglas del manual como texto. Es fijo durante la partida para aprovechar la caché.
 - **Contexto** (`aiContext`): en cada mensaje del usuario va un bloque `<contexto>` con modo, jugadores, personajes, Relojes, amenazas, el mapa (piezas con casilla y si están ocultas) y el registro reciente.
-- **Herramientas** (`aiTools`, `aiApply`): todo lo que se hace a mano en la mesa salvo tirar dados: `pedir_tirada`, `aplicar_consecuencia`, `reloj`, `crear_amenaza`, `gestionar_amenaza`, `personaje` (crear con hoja completa, editar, colocar, borrar: `aiPersonaje`), `colocar` (elementos, conjuntos, amenazas, emoji), `mover` y `quitar` (también personajes jugadores y entre escenarios: `aiTokenAnywhere`, `aiBoard`), `visibilidad`, `construir` (salas, paredes, suelos, puertas, borrar), `niebla`, `escenario` (ir, generar, crear, renombrar, tamaño, fondo, escala, actualizar varias a la vez, borrar, e `imagen`/`quitar_imagen`: un SVG que dibuja Claude, limpiado por `aiSvgImage` —sin scripts, eventos ni enlaces externos— y puesto de fondo; el mapa anterior queda en `mapPrev`; con «Imagen realista (Google)» en Opciones y clave en `sd2d6-img-clave`, `aiImgGenerate` la pide a la API de Gemini —`/v1beta/interactions`, modelos `IMG_MODELS`— en segundo plano, la pasa a WebP y la pone con `aiSetSceneImage`), `escena`, `anotar`, `estilo`. `escenario` también crea escenas con el creador (`crear_escena`: `newSceneDraft` + `buildScene`) y añade escenas preparadas (`anadir_escena`: `addSceneData`). Se aplican al momento en DJ completo y, en asistente, si `aiCfg().auto` (por defecto; «aplicar sin pedir permiso» en Opciones): `aiAuto`; si no, quedan como propuestas. Borrar personajes queda siempre pendiente de que el DJ lo confirme (`aiNeedsConfirm`); un escenario borrado va a la papelera de la sesión (`aiTrash`, en memoria) y su acción ofrece «↶ Recuperar» (`aiTakeTrash`, `aiRestoreBoard`). Llevan `eager_input_streaming`, así que la entrada se analiza de forma estricta y se valida contra su esquema (`aiValidate`) antes de ejecutarla; si falla, vuelve a Claude como error.
+- **Herramientas** (`aiTools`, `aiApply`): todo lo que se hace a mano en la mesa salvo tirar dados: `pedir_tirada`, `aplicar_consecuencia`, `reloj`, `crear_amenaza`, `gestionar_amenaza`, `personaje` (crear con hoja completa, editar, colocar, borrar: `aiPersonaje`), `colocar` (elementos, conjuntos, amenazas, emoji), `mover` y `quitar` (también personajes jugadores y entre escenarios: `aiTokenAnywhere`, `aiBoard`), `visibilidad`, `construir` (salas, paredes, suelos, puertas, borrar), `niebla`, `escenario` (ir, generar, crear, renombrar, tamaño, fondo, escala, actualizar varias a la vez, borrar, e `imagen`/`quitar_imagen`: un SVG que dibuja Claude, limpiado por `aiSvgImage` —sin scripts, eventos ni enlaces externos— y puesto de fondo; el mapa anterior queda en `mapPrev`; con «Imagen realista (Google)» en Opciones y clave en `sd2d6-img-clave`, `aiImgGenerate` la pide a la API de Gemini —`/v1beta/interactions`, modelos `IMG_MODELS`— en segundo plano, la pasa a WebP y la pone con `aiSetSceneImage`), `escena`, `anotar`, `estilo`. `escenario` también crea escenas con el creador (`crear_escena`: `newSceneDraft` + `buildScene`). Se aplican al momento en DJ completo y, en asistente, si `aiCfg().auto` (por defecto; «aplicar sin pedir permiso» en Opciones): `aiAuto`; si no, quedan como propuestas. Borrar personajes queda siempre pendiente de que el DJ lo confirme (`aiNeedsConfirm`); un escenario borrado va a la papelera de la sesión (`aiTrash`, en memoria) y su acción ofrece «↶ Recuperar» (`aiTakeTrash`, `aiRestoreBoard`). Llevan `eager_input_streaming`, así que la entrada se analiza de forma estricta y se valida contra su esquema (`aiValidate`) antes de ejecutarla; si falla, vuelve a Claude como error.
 - **Turno** (`aiSend`, `aiTurn`): bucle de hasta 8 vueltas mientras Claude pida herramientas; todas las respuestas a herramientas van juntas en un mensaje. En modo asistente las herramientas (salvo pedir tirada) quedan como propuestas (`aiResolve`).
 - **Historial**: solo se añade; al enviarlo se quitan los `<contexto>` antiguos y los bloques de razonamiento de conversaciones anteriores con otros modelos (`aiWire`). Si la respuesta es `refusal`, no se ejecuta nada. **🧹 Nueva** (`aiReset`) empieza otra conversación con un resumen.
 - **Tiradas** (`aiOnRoll`): app.js la llama al fijar una tirada; en modo DJ completo se envía sola al narrador.
-- **En la mesa**: `aiDockHTML` es la franja bajo el tablero (plegada o desplegada con `state.ui.aiFull`; se abre con `setAiDock`, `state.ui.ai`); `onAiPointer` la despliega o pliega al deslizar o tocar su cabecera; en tableta y móvil, desplegada es una hoja sobre el tablero (solo CSS); `renderAiPanel` la repinta sola y `paintLive` el texto que llega. `aiBoardHTML` pinta en el tablero las propuestas fantasma con ✓/✕ (`aiGhostOf`), lo que acaba de cambiar (`aiApplyShown` compara el mapa antes y después de cada herramienta y guarda las zonas en `aiFx`; `aiFocusFx` lleva la vista allí), la tarjeta de la tirada pedida (`state.ai.roll`, `aiRollCardHTML`, `aiRollNow`) y el resultado sobre la ficha (`state.ai.lastRoll`). `aiNameLinker` enlaza en el chat los nombres de las fichas del mapa (`aiFocusToken`) y `aiMention` escribe «@Nombre» al tocar una ficha con el cuadro activo. `onAiClick`; `openOptions` y `onOptionsEvent` para ⚙️ Opciones. Voz con `speechSynthesis` y dictado con `SpeechRecognition`, si el navegador los tiene.
+- **En el lateral**: `aiDockHTML` es el contenido del panel 🎭 Narrador del lateral derecho; el panel se abre con los botones de la barra superior (`openSide('ia')`) y en tableta y móvil se muestra como hoja sobre el mapa (solo CSS). `renderMesaSide` lo repinta y `paintLive` el texto que llega. `aiBoardHTML` pinta en el tablero las propuestas fantasma con ✓/✕ (`aiGhostOf`), lo que acaba de cambiar (`aiApplyShown` compara el mapa antes y después de cada herramienta y guarda las zonas en `aiFx`; `aiFocusFx` lleva la vista allí), la tarjeta de la tirada pedida (`state.ai.roll`, `aiRollCardHTML`, `aiRollNow`) y el resultado sobre la ficha (`state.ai.lastRoll`). `aiNameLinker` enlaza en el chat los nombres de las fichas del mapa (`aiFocusToken`) y `aiMention` escribe «@Nombre» al tocar una ficha con el cuadro activo. `onAiClick`; `openOptions` y `onOptionsEvent` para ⚙️ Opciones. Voz con `speechSynthesis` y dictado con `SpeechRecognition`, si el navegador los tiene.
 - **Estado**: `state.aiCfg` (modo, jugadores, voz, rótulo, límites, `post`, `costLog`, `budget`) y `state.ai` (`messages` para la API, `chat` para la pantalla, `usage` con tokens por clase, `costBy`, `cost`, `calls`, `turns` y `warned`, `costLog` (una fila por petición), `lastPrompt`, `lastCallAt`, `lastTurn`, `caption` para la vista de jugadores, `roll` y `lastRoll`).
 
 ---
@@ -169,13 +164,13 @@ La aplicación completa. Está ordenado por bloques, señalados con comentarios 
 | **Estado** | `defaultState`, `normalize` (completa partidas antiguas o importadas), `load`, `save` (guardado con retardo y registro de deshacer), `commit` (guardar + pintar). Variables de sesión que no se guardan: selección, herramienta, regla, arrastre… |
 | Utilidades de interfaz | `toast`, `choiceBox`, `confirmBox`, `promptBox`, `readImage`, `addAssets` (imágenes propias) |
 | Probabilidades | Distribución de 2d6 y porcentajes por banda |
-| Relojes · Personajes (lógica) | Dibujo de un Reloj, avanzar, Impulso, Heridas, Estados, reparto válido, pregenerados |
+| Relojes · Personajes (lógica) | Dibujo de un Reloj, avanzar, Impulso, Heridas, Estados y reparto válido |
 | Tableros | Medidas de las fichas (`tW`, `tH`), capas (`LAYER_RANK`, `stackOrder`, `topZ`), huecos libres, `applyLayout` |
-| Aventuras y escenas | Cargar una aventura, añadir escenas y planos |
+| Escenas y planos | Cargar un plano de ejemplo como escenario |
 | Escenas a medida | El creador de escenas (kits, terreno, unidades por bando) |
-| Render | `render()` y la barra superior; una función `render<Sección>` por pestaña |
+| Render | `render()` y la barra superior; los paneles del lateral (`renderSide`, `renderMesaSide`) y las ventanas (`renderEscenas`, `renderReglas`) |
 | Tirador | Panel de dados: construir la tirada, tirar, Impulso, fijar y aplicar costes |
-| **Mesa** | `renderMesa`, `boardHTML` (tablero, fichas, niebla, regla), `finishBoard` (zoom), franja del mapa, `tokenHTML`, panel lateral (Fichas, Añadir, Mapa, Relojes), biblioteca (`findEl`, favoritos, recientes, emoji) |
+| **Mesa** | `renderMesa`, `boardHTML` (tablero, fichas, niebla, regla), `finishBoard` (zoom), franja del mapa, `tokenHTML`, lateral (Dados, Personajes, Relojes, Amenazas, Fichas, Añadir, Mapa y Narrador), biblioteca (`findEl`, favoritos, recientes, emoji) |
 | Vista de jugadores | `PLAYER`, `renderPlayer`, `pvSave` (solo posiciones de los personajes) y `applyExternal` (sincronía entre ventanas por el evento `storage`) |
 | Niebla de guerra | `fogSVG`, pincel y zonas |
 | Mapa: arrastre, zoom, regla… | Puntero unificado (ratón y táctil): `onBoardPointerDown/Move/Up`, pellizco, `setZoom`, `applyView`, colocación con vista previa, `setTool` |
@@ -186,8 +181,8 @@ La aplicación completa. Está ordenado por bloques, señalados con comentarios 
 | Menú contextual | Botón derecho / mantener pulsado: una pieza, varias o una casilla |
 | Atajos de teclado | `mapKey` |
 | Deshacer y rehacer | Instantáneas del tablero activo (`trackUndo`, `undo`) |
-| Personajes, Relojes, Amenazas, Reglas, Manual (vistas) | Pantallas de cada pestaña y sus diálogos |
-| Direcciones navegables | `#mapa/<escenario>`, `#dados`, `#personajes/<nombre>`, `#reglas/manual/<sección>`…: `routeOf` calcula la dirección del estado, `syncRoute` la escribe al pintar (añadiendo al historial) y `applyRoute` la aplica al abrir un enlace o ir atrás |
+| Personajes, Relojes, Amenazas, Reglas, Manual (vistas) | Paneles del lateral y ventanas, y sus diálogos |
+| Direcciones navegables | `#mapa/<escenario>`, `#dados`, `#personajes/<nombre>`, `#escenas`, `#reglas/manual/<sección>`…: `routeOf` calcula la dirección del estado, `syncRoute` la escribe al pintar (añadiendo al historial) y `applyRoute` la aplica al abrir un enlace o ir atrás |
 | **Eventos** | `bind()`: un oyente por zona (delegación de eventos) que despacha por `data-*` |
 | Arranque (final) | Registro de `sw.js` y del manifiesto, `bind()`, primer `render()` |
 
@@ -204,7 +199,7 @@ La aplicación completa. Está ordenado por bloques, señalados con comentarios 
 {
   version: 2, tono: 'noir' | 'scifi' | 'fantasia', skin, tab,
   zoom,                       // tamaño de casilla para que el mapa quepa (lo recalcula fitZoom)
-  ui: { dice, drawer, zoomMul, snap, names, libGenre, side, kit, build, floorMat, wallMat,
+  ui: { drawer, sideOpen, zoomMul, snap, names, libGenre, kit, build, floorMat, wallMat,
         roomFloor, fogMode, favs, recent, playersMove, manual, rules },
   characters: [ { id, name, concept, color, reparto, attrs: { fue, agi, int, pre }, aspects,
                   impulso, impulsoMax, heridas, heridasMax, estados, maniobras, notes, portrait, photo } ],
@@ -257,7 +252,7 @@ Service worker para el uso sin conexión. Va en la **raíz** (no en `js/`) porqu
 
 ## tools/screenshots.mjs
 
-Script de Node (22+) que abre la web en Chromium sin ventana, prepara una partida de ejemplo (la aventura de fantasía y una mazmorra generada con azar de semilla fija) y guarda las capturas de `docs/mapas.md` y `docs/ui.md` en `docs/img/` como WebP.
+Script de Node (22+) que abre la web en Chromium sin ventana, prepara una partida de ejemplo (un plano de fantasía con personajes y una mazmorra generada con azar de semilla fija) y guarda las capturas de `docs/mapas.md` y `docs/ui.md` en `docs/img/` como WebP.
 
 ```
 node tools/screenshots.mjs          # CHROME=/ruta/al/navegador si no es «chromium»

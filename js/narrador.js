@@ -142,9 +142,6 @@ function htmlToText(html) {
 function aiSystem() {
   _aiRules ||= MANUAL.filter(m => m.group !== 'Aventuras').map(m => `## ${m.title}\n${htmlToText(m.html)}`).join('\n\n');
   const blocks = [{ type: 'text', text: aiGuideText || AI_GUIDE_FALLBACK }, { type: 'text', text: '# Reglas del Sistema Dinámico 2d6\n\n' + _aiRules }];
-  const adv = ADVENTURES.find(a => a.id === state.adventure);
-  const sec = adv && adv.manual && MANUAL.find(m => m.id === adv.manual);
-  if (adv) blocks.push({ type: 'text', text: `# Aventura en juego: ${adv.title} (información del DJ)\n\n${adv.premise || ''}\n\n${sec ? htmlToText(sec.html) : ''}` });
   // El post-prompt de quien juega va el último: lo que quieren en esta partida
   const post = aiCfg().post.trim();
   if (post) blocks.push({ type: 'text', text: `# Partida que quiere quien juega (post-prompt)\n\n${post}` });
@@ -287,12 +284,11 @@ const aiTools = () => (_aiTools ||= [
   },
   {
     name: 'escenario',
-    description: 'Escenas y escenarios de la partida (cada escena es un escenario, una pestaña sobre el mapa): crear una escena con el creador de escenas (terreno, tamaño, unidades de cada bando, objetos y el grupo), añadir una escena preparada del catálogo (con sus escenarios y Relojes), generar un plano con el generador, crear uno vacío, ir a uno, borrar uno (el DJ puede recuperarlo), cambiar el nombre, el tamaño, el fondo o la escala del activo (o varias cosas a la vez con «actualizar»), o cambiar el mapa por una imagen que representa la escena (un SVG que dibujas tú) y volver al mapa.'
-      + ` Kits del creador de escenas: ${Object.entries(KITS).map(([k, v]) => `${k} (unidades: ${v.units.map(u => u.name).join(', ')}; objetos: ${v.props.map(x => PIECE_NAMES[x.id] || x.id).join(', ')})`).join(' · ')}.`
-      + ` Escenas preparadas: ${SCENES.map(x => `«${x.title}»`).join(', ')}.`,
+    description: 'Escenas y escenarios de la partida (cada escena es un escenario, una pestaña sobre el mapa): crear una escena con el creador de escenas (terreno, tamaño, unidades de cada bando, objetos y el grupo), generar un plano con el generador, crear uno vacío, ir a uno, borrar uno (el DJ puede recuperarlo), cambiar el nombre, el tamaño, el fondo o la escala del activo (o varias cosas a la vez con «actualizar»), o cambiar el mapa por una imagen que representa la escena (un SVG que dibujas tú) y volver al mapa.'
+      + ` Kits del creador de escenas: ${Object.entries(KITS).map(([k, v]) => `${k} (unidades: ${v.units.map(u => u.name).join(', ')}; objetos: ${v.props.map(x => PIECE_NAMES[x.id] || x.id).join(', ')})`).join(' · ')}.`,
     input_schema: { type: 'object', properties: {
-      accion: { type: 'string', enum: ['crear_escena', 'anadir_escena', 'cambiar', 'generar', 'crear', 'renombrar', 'tamano', 'fondo', 'escala', 'actualizar', 'imagen', 'quitar_imagen', 'borrar'] },
-      nombre: { type: 'string', description: 'Escenario o escena a la que ir o que borrar; nombre del nuevo (crear_escena, generar, crear, renombrar); título de la escena preparada (anadir_escena); en actualizar, imagen y quitar_imagen, el escenario (por defecto, el activo)' },
+      accion: { type: 'string', enum: ['crear_escena', 'cambiar', 'generar', 'crear', 'renombrar', 'tamano', 'fondo', 'escala', 'actualizar', 'imagen', 'quitar_imagen', 'borrar'] },
+      nombre: { type: 'string', description: 'Escenario al que ir o que borrar; nombre del nuevo (crear_escena, generar, crear, renombrar); en actualizar, imagen y quitar_imagen, el escenario (por defecto, el activo)' },
       nuevo_nombre: { type: 'string', description: 'actualizar: nombre nuevo del escenario' },
       rejilla: { type: 'boolean', description: 'actualizar: mostrar u ocultar la rejilla' },
       svg: { type: 'string', description: `imagen (si la dibujas tú): la imagen de la escena, un SVG completo (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ancho alto">…</svg>) de menos de ${AI_SVG_MAX} caracteres, sin scripts ni imágenes externas` },
@@ -734,12 +730,6 @@ function aiApply(name, inp) {
       pendingFit = true;
       return aiLog(`Escena creada: «${nb.name}» (${kit.name}, ${nb.cols}×${nb.rows}, ${nb.tokens.length} fichas${d.party ? ', con el grupo' : ''})`);
     }
-    if (inp.accion === 'anadir_escena') {
-      const sc = need(aiFind(SCENES, inp.nombre || '', x => x.title) || SCENES.find(x => x.id === inp.nombre), `la escena preparada «${inp.nombre}» (hay: ${SCENES.map(x => `«${x.title}»`).join(', ')})`);
-      const { boards, clocks } = addSceneData(sc);
-      clearSel();
-      return aiLog(`Escena añadida: ${sc.title} (${boards.map(x => `«${x.name}»`).join(', ')}${clocks.length ? `; Relojes: ${clocks.map(k => `«${k.name}»`).join(', ')}` : ''})`);
-    }
     if (inp.accion === 'renombrar') { const old = b.name; b.name = need(inp.nombre, 'el nombre nuevo'); return aiLog(`Escenario «${old}» ahora se llama «${b.name}»`); }
     if (inp.accion === 'tamano') {
       if (inp.columnas) b.cols = inp.columnas;
@@ -865,7 +855,7 @@ function aiCallLabel(name, i) {
     quitar: () => `🗑 Quitar ${i.ficha} del mapa${i.escenario ? ` «${i.escenario}»` : ''}`,
     visibilidad: () => `${i.oculta ? '🙈 Ocultar' : '👁 Mostrar'} ${i.ficha}`,
     niebla: () => `🌫 Niebla: ${i.accion.replace('_', ' ')}${at(i.x, i.y)}${i.ancho ? ` (${i.ancho}×${i.alto || 1})` : ''}`,
-    escenario: () => `🗺 ${{ crear_escena: `Crear escena${i.kit ? ` (${KITS[i.kit]?.name || i.kit})` : ''}`, anadir_escena: 'Añadir escena' }[i.accion] || 'Escenario: ' + ({ generar: `generar ${i.tipo || ''}`, cambiar: 'ir a', crear: 'crear', renombrar: 'renombrar como', tamano: `tamaño ${i.columnas || ''}×${i.filas || ''}`, fondo: `fondo ${i.fondo || ''}`, escala: `${i.metros} m por casilla`, actualizar: 'actualizar', imagen: `🖼 imagen${i.descripcion ? ` (${i.descripcion})` : ''}`, quitar_imagen: 'volver al mapa', borrar: '🗑 borrar' }[i.accion] || i.accion)} ${i.nombre ? `«${i.nombre}»` : ''}`,
+    escenario: () => `🗺 ${i.accion === 'crear_escena' ? `Crear escena${i.kit ? ` (${KITS[i.kit]?.name || i.kit})` : ''}` : 'Escenario: ' + ({ generar: `generar ${i.tipo || ''}`, cambiar: 'ir a', crear: 'crear', renombrar: 'renombrar como', tamano: `tamaño ${i.columnas || ''}×${i.filas || ''}`, fondo: `fondo ${i.fondo || ''}`, escala: `${i.metros} m por casilla`, actualizar: 'actualizar', imagen: `🖼 imagen${i.descripcion ? ` (${i.descripcion})` : ''}`, quitar_imagen: 'volver al mapa', borrar: '🗑 borrar' }[i.accion] || i.accion)} ${i.nombre ? `«${i.nombre}»` : ''}`,
     personaje: () => `🧑 Personaje: ${{ crear: 'crear', editar: 'editar', borrar: '🗑 borrar', colocar: 'colocar' }[i.accion]} ${i.nombre}${i.concepto ? ` (${i.concepto})` : ''}`,
     gestionar_amenaza: () => `💀 Amenaza ${i.nombre}: ${{ editar: 'editar', borrar: '🗑 borrar', colocar: 'colocar' }[i.accion]}${at(i.x, i.y)}`,
     construir: () => `🔨 ${{ sala: 'Sala', pared: 'Pared', suelo: 'Suelo', puerta: 'Puerta', borrar: 'Borrar' }[i.tipo]}${at(i.x, i.y)}${i.ancho ? ` (${i.ancho}×${i.alto || 1})` : ''}`,
@@ -1628,19 +1618,16 @@ function aiRollCardHTML(r, style = '') {
   </div>`;
 }
 
-/* Franja del narrador bajo el tablero: plegada muestra lo último; desplegada, toda la conversación. */
+/* El narrador en el lateral derecho: toda la conversación, propuestas rápidas y caja de texto. */
 function aiDockHTML() {
   if (!state.ui.ai) return '';
-  const cfg = aiCfg(), ai = aiState(), full = !!state.ui.aiFull;
-  const head = `<div class="ai-dock-head" title="Desliza hacia arriba o abajo (o toca) para desplegar o plegar">
-      <b>🎭 <span class="ai-title">Narrador</span></b>
+  const cfg = aiCfg(), ai = aiState(), full = true;
+  const head = `<div class="ai-dock-head">
       ${aiKey() ? `<div class="seg ai-mode"><button class="${cfg.mode === 'asistente' ? 'active' : ''}" data-ai-mode="asistente" title="Ayuda a un DJ humano${cfg.auto ? '' : ': propone, no aplica'}">Asistente</button><button class="${cfg.mode === 'dj' ? 'active' : ''}" data-ai-mode="dj" title="La IA dirige la partida">DJ</button></div>` : ''}
       <span class="grow"></span>
       ${aiKey() ? aiCostHTML() : ''}
-      ${full && aiKey() ? `<button class="icon-btn" data-ai-reset title="Nueva conversación (con un resumen de la anterior)">🧹</button>` : ''}
+      ${aiKey() ? `<button class="icon-btn" data-ai-reset title="Nueva conversación (con un resumen de la anterior)">🧹</button>` : ''}
       <button class="icon-btn" data-options title="Opciones del narrador">⚙️</button>
-      <button class="icon-btn" data-ai-full title="${full ? 'Plegar: ver solo lo último' : 'Desplegar toda la conversación'}" aria-expanded="${full}">${full ? '▼' : '▲'}</button>
-      <button class="icon-btn" data-ai-dock title="Cerrar el narrador">×</button>
     </div>`;
   if (!aiKey()) return `<section class="ai-dock" id="ai-dock">${head}
     <p class="muted ai-nokey">Un narrador con Claude que te ayuda a dirigir (asistente del DJ) o dirige la partida él solo (DJ completo). Necesita tu clave de la API de Anthropic, que se guarda solo en este navegador.
@@ -1669,10 +1656,10 @@ function aiDockHTML() {
   </section>`;
 }
 
-/* Repinta solo la franja (si está abierta) y la capa del tablero, sin tocar el resto de la mesa. */
+/* Repinta solo el panel del narrador (si está abierto), sin tocar el resto de la mesa. */
 function renderAiPanel() {
   const d = $('#ai-dock');
-  if (state.tab !== 'mesa' || !d) return;
+  if (!d) return;
   const focus = document.activeElement?.id === 'ai-in';
   d.outerHTML = aiDockHTML();
   if (focus) $('#ai-in')?.focus();
@@ -1706,11 +1693,9 @@ function onAiPointer(e) {
   renderAiPanel();
 }
 
-/* Abre o cierra la franja del narrador en la mesa. */
+/* Abre o cierra el panel del narrador en el lateral. */
 function setAiDock(on) {
-  state.ui.ai = on;
-  if (on) state.tab = 'mesa';
-  commit();
+  if (on) openSide('ia'); else if (sideKey() === 'ia') setSheet(false);
   if (on) requestAnimationFrame(() => $('#ai-in')?.focus({ preventScroll: true }));
 }
 

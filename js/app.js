@@ -80,7 +80,7 @@ function defaultState() {
     skin: 'expediente',
     tab: 'mesa',
     zoom: 1,
-    ui: { dice: true, drawer: 'fichas' },
+    ui: { drawer: 'dados' },
     characters: [],
     clocks: [],
     threats: [],
@@ -99,7 +99,10 @@ function normalize(s) {
   s = { ...d, ...s, ui: { ...d.ui, ...(s.ui || {}) }, roller: { ...d.roller, ...(s.roller || {}) } };
   if (!SKINS.some(k => k.id === s.skin)) s.skin = TONOS[s.tono]?.skin || 'expediente';
   if (s.tab === 'referencia') s.tab = 'reglas';
-  if (s.tab === 'inicio') s.tab = 'aventuras';
+  if (s.tab === 'inicio' || s.tab === 'aventuras') s.tab = 'escenas';
+  // El lateral guardaba «narrador» en versiones anteriores: ahora el panel se llama «ia»
+  if (s.ui.drawer === 'narrador') s.ui.drawer = 'ia';
+  if (!['dados', 'personajes', 'relojes', 'amenazas', 'fichas', 'anadir', 'escenario', 'ia'].includes(s.ui.drawer)) s.ui.drawer = 'dados';
   s.characters.forEach(c => { if (!c.portrait) c.portrait = randomPortrait(s.tono); });
   s.boards.forEach(b => {
     b.bg ??= '';
@@ -131,9 +134,7 @@ let current = null;         // tirada en curso (no se persiste)
 let selectedToken = null;   // ficha seleccionada en el tablero
 let draft = null;           // personaje en edición
 let pendingFit = true;      // ajustar el zoom en el próximo render de la mesa (también al abrir la web)
-let diceOpen = false;       // panel de dados desplegado en móvil/tableta
-let pcHold = null, pcHeld = false;   // pulsación larga en un retrato del grupo
-let sheetOpen = false;      // panel de la mesa (Fichas/Escenario/Relojes) desplegado en móvil/tableta
+let sheetOpen = false;      // lateral desplegado como hoja en móvil/tableta (en escritorio: state.ui.sideOpen)
 let tool = 'select';        // herramienta del mapa: seleccionar/mover o medir
 let measure = null;         // regla en pantalla: { a, b } en casillas (con z = altura en metros)
 let placing = null;         // elemento de la biblioteca que se está colocando con clic
@@ -145,13 +146,34 @@ let view = { x: null, y: null };  // posición del tablero dentro del marco (px)
 let spaceDown = false;      // barra espaciadora pulsada: arrastrar desplaza el mapa
 let panHintShown = false;
 
-/* En pantallas estrechas el panel de dados se abre por encima en lugar de ocupar columna. */
+/* El mapa es la vista principal. A la derecha, un lateral muestra UN panel cada vez: dados,
+   personajes, relojes, amenazas, fichas, añadir, mapa o narrador. En pantallas estrechas el
+   lateral se abre por encima, como hoja. Escenas y Reglas son ventanas sobre el mapa. */
+const SIDE = [['dados', '🎲', 'Dados'], ['personajes', '👥', 'Personajes'], ['relojes', '⏱️', 'Relojes'], ['amenazas', '💀', 'Amenazas y PNJ'],
+  ['fichas', '♟', 'Fichas'], ['anadir', '➕', 'Añadir'], ['escenario', '🗺️', 'Mapa'], ['ia', '🎭', 'Narrador']];
+const SIDE_IDS = { dados: 'side-dados', personajes: 'tab-personajes', relojes: 'tab-relojes', amenazas: 'tab-amenazas',
+  fichas: 'side-fichas', anadir: 'side-anadir', escenario: 'side-escenario', ia: 'side-ia' };
+const WINDOWS = { escenas: '🧭 Escenas', reglas: '📖 Reglas' };
 const isCompact = () => matchMedia('(max-width: 1100px)').matches;
+const sideKey = () => (SIDE_IDS[state.ui.drawer] ? state.ui.drawer : 'dados');
+const sideVisible = () => (isCompact() ? sheetOpen : state.ui.sideOpen !== false);
 function setSheet(v, tab) {
-  sheetOpen = v;
   if (tab) state.ui.drawer = tab;
-  if (v) diceOpen = false;
-  if (tab) commit(); else renderChrome();
+  if (isCompact()) sheetOpen = v; else state.ui.sideOpen = v;
+  if (v && WINDOWS[state.tab]) state.tab = 'mesa';
+  commit();
+}
+/* Muestra un panel en el lateral (con toggle, si ya estaba a la vista, lo oculta). */
+function openSide(k, toggle = false) {
+  if (toggle && sideKey() === k && sideVisible() && !WINDOWS[state.tab]) return setSheet(false);
+  setSheet(true, k);
+}
+function openWindow(k) {
+  if (k === 'aventuras') k = 'escenas';   // enlaces antiguos
+  state.tab = WINDOWS[k] ? k : 'mesa';
+  if (isCompact()) sheetOpen = false;
+  commit();
+  $('#win .win-body').scrollTop = 0;
 }
 
 /* Alturas reales de la barra superior y de la inferior, para que las vistas encajen sin scroll. */
@@ -160,17 +182,6 @@ function setChromeVars() {
   root.setProperty('--topbar-h', $('.topbar').offsetHeight + 'px');
   const nav = $('#tabs');
   root.setProperty('--nav-h', getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight + 'px' : '0px');
-}
-
-function setDiceOpen(v) {
-  diceOpen = v;
-  if (v) sheetOpen = false;
-  renderChrome();
-  // Red de seguridad: si el panel no ha quedado a la vista (p. ej. una hoja de estilos vieja en caché), se lleva a la vista
-  if (v) requestAnimationFrame(() => {
-    const r = $('#dice-panel').getBoundingClientRect();
-    if (r.top > innerHeight - 40 || r.bottom < 40 || r.left >= innerWidth - 20) $('#dice-panel').scrollIntoView({ behavior: 'smooth' });
-  });
 }
 
 let saveTimer = null;
@@ -399,11 +410,6 @@ function randomCharacter() {
   return c;
 }
 
-function instantiatePregen(pid) {
-  const { tono, ...p } = structuredClone(PREGENS.find(x => x.pid === pid));
-  return { ...blankCharacter(), ...p, id: uid(), impulso: 1, impulsoMax: 3, heridas: 0, estados: [], photo: '' };
-}
-
 function repartoCheck(c) {
   const vals = ATTRS.map(a => c.attrs[a.key]);
   if (vals.some(v => v > ATTR_MAX)) return `Ningún Atributo puede superar +${ATTR_MAX}.`;
@@ -508,78 +514,10 @@ function isBlankBoard(b) {
   return !b.tokens.length && !b.bg;
 }
 
-/* ---------- Aventuras y escenas ---------- */
+/* ---------- Partida y escenarios ---------- */
 
 function hasGame() {
   return state.characters.length || state.clocks.length || state.threats.length || state.boards.some(b => !isBlankBoard(b));
-}
-
-async function startAdventure(id) {
-  const a = ADVENTURES.find(x => x.id === id);
-  let mode = 'replace';
-  if (hasGame()) {
-    mode = await choiceBox(`Ya hay una partida en marcha. ¿Qué hacemos con «${a.title}»?`, [
-      ['replace', 'Empezar de cero con esta aventura', ''],
-      ['add', 'Añadirla a la partida actual', 'ghost'],
-    ]);
-    if (!mode) return;
-  }
-  if (mode === 'replace') {
-    const keep = { ui: state.ui, zoom: state.zoom };
-    state = { ...defaultState(), ...keep };
-  }
-  state.tono = a.tono;
-  state.skin = TONOS[a.tono].skin;
-  state.adventure = a.id;   // el narrador IA conoce así la guía de la aventura
-
-  const chars = a.pcs.map(instantiatePregen);
-  state.characters.push(...chars);
-  const clocks = a.clocks.map(([n, s, t, c]) => newClock(n, s, t, c));
-  state.clocks.push(...clocks);
-  const threats = a.threats.map(t => ({
-    id: uid(), name: t.name, trait: t.trait, clockId: clocks[t.clock]?.id || '',
-    coste: t.coste, fallo: t.fallo, full: t.full, portrait: t.portrait, color: t.color,
-  }));
-  state.threats.push(...threats);
-
-  const boards = a.boards.map((bd, i) => {
-    const b = applyLayout(newBoard(bd.name), bd.layout);
-    // El grupo empieza en el primer escenario; luego se mueve con «Traer al grupo».
-    if (i === 0) (bd.pcs || []).forEach((pos, k) => chars[k] && b.tokens.push({ id: uid(), charId: chars[k].id, kind: 'pc', size: 1, ...freeCell(b, pos) }));
-    (bd.npcs || []).forEach(([ti, x, y]) => threats[ti] && b.tokens.push(threatToken(threats[ti], b, [x, y])));
-    return b;
-  });
-  state.boards = state.boards.filter(b => !isBlankBoard(b)).concat(boards);
-  state.activeBoard = boards[0].id;
-  state.roller.charId = chars[0].id;
-  state.tab = 'mesa';
-  pendingFit = true;
-  selectedToken = null;
-  current = null;
-  addLog(`Aventura preparada: ${a.title}`);
-  toast(`«${a.title}»: ${chars.length} personajes, ${boards.length} escenarios y ${clocks.length} relojes listos.`);
-  commit();
-}
-
-/* Añade a la partida los escenarios y Relojes de una escena preparada (también lo usa el narrador). */
-function addSceneData(sc) {
-  const clocks = sc.clocks.map(([n, s, t, c]) => newClock(n, s, t, c));
-  state.clocks.push(...clocks);
-  const boards = sc.boards.map(bd => applyLayout(newBoard(bd.name), bd.layout));
-  state.boards = state.boards.filter(b => !isBlankBoard(b)).concat(boards);
-  state.activeBoard = boards[0].id;
-  pendingFit = true;
-  return { boards, clocks };
-}
-
-function addScene(id) {
-  const sc = SCENES.find(x => x.id === id);
-  const { boards, clocks } = addSceneData(sc);
-  state.tab = 'mesa';
-  pendingFit = true;
-  addLog(`Escena añadida: ${sc.title}`);
-  toast(`${sc.title}: ${boards.length} escenario(s) y ${clocks.length} relojes añadidos.`);
-  commit();
 }
 
 function openLayoutAsBoard(id) {
@@ -587,9 +525,8 @@ function openLayoutAsBoard(id) {
   state.boards = state.boards.filter(x => !isBlankBoard(x)).concat(b);
   state.activeBoard = b.id;
   state.tab = 'mesa';
-  state.ui.drawer = 'fichas';
   pendingFit = true;
-  commit();
+  openSide('fichas');
 }
 
 /* ---------- Escenas a medida (kits + tablero N×M) ---------- */
@@ -742,7 +679,6 @@ function createScene() {
   state.boards = state.boards.filter(x => !isBlankBoard(x)).concat(b);
   state.activeBoard = b.id;
   state.tab = 'mesa';
-  state.ui.drawer = 'fichas';
   state.ui.kit = d.kit;
   selectedToken = null;
   pendingFit = true;
@@ -750,7 +686,7 @@ function createScene() {
   sceneDraft = null;
   addLog(`Escena creada: ${b.name} (${b.cols}×${b.rows})`);
   toast(`«${b.name}»: tablero de ${b.cols}×${b.rows} con ${b.tokens.length} fichas.`);
-  commit();
+  openSide('fichas');
 }
 
 function onSceneDialog(e) {
@@ -780,32 +716,71 @@ function onSceneDialog(e) {
 
 function render() {
   if (PLAYER) { renderChrome(); return renderMesa(); }
+  if (!WINDOWS[state.tab]) state.tab = 'mesa';
   renderChrome();
-  const views = { aventuras: renderAventuras, mesa: renderMesa, personajes: renderPersonajes, relojes: renderRelojes, amenazas: renderAmenazas, reglas: renderReglas };
-  (views[state.tab] || renderMesa)();
+  renderMesa();          // también pinta el panel lateral si es de la mesa (fichas, añadir, mapa, narrador)
+  renderSide();
   renderRoller();
   renderResult();
   renderLog();
+  if (state.tab === 'escenas') renderEscenas();
+  else if (state.tab === 'reglas') renderReglas();
+}
+
+/* Pinta los paneles del lateral que antes eran páginas. Los de la mesa (fichas,
+   añadir, mapa y narrador) los pinta renderMesa, que conoce el tablero. */
+function renderSide() {
+  const k = sideKey();
+  if (k === 'personajes') renderPersonajes();
+  else if (k === 'relojes') renderRelojes();
+  else if (k === 'amenazas') renderAmenazas();
+}
+/* Paneles que dependen del tablero: se repintan con la mesa (selección, zoom, narrador…). */
+function renderMesaSide() {
+  const k = sideKey();
+  if (PLAYER || !['fichas', 'anadir', 'escenario', 'ia'].includes(k)) return;
+  const el = $('#' + SIDE_IDS[k]), b = activeBoard();
+  if (k === 'ia') {
+    const a = document.activeElement, keep = a?.id === 'ai-in' ? [a.selectionStart, a.selectionEnd] : null;
+    el.innerHTML = aiDockHTML();
+    if (keep) { const i = $('#ai-in'); i.focus({ preventScroll: true }); i.setSelectionRange(...keep); }
+    return aiScroll();
+  }
+  const scroll = el.scrollTop;
+  el.innerHTML = k === 'fichas' ? drawerFichas(b) : k === 'anadir' ? drawerAnadir() : drawerEscenario(b);
+  el.scrollTop = scroll;
 }
 
 function renderChrome() {
   document.body.dataset.tono = state.tono;
   document.body.dataset.skin = state.skin;
-  document.body.dataset.tab = state.tab;
+  // El mapa es siempre la base; la ventana abierta va en data-win y no cambia el alto ni el scroll
+  document.body.dataset.tab = 'mesa';
+  document.body.dataset.win = WINDOWS[state.tab] ? state.tab : '';
   const href = `themes/${state.skin}.css${ASSET_V ? `?v=${ASSET_V}` : ''}`;
   if ($('#skin-css').getAttribute('href') !== href) $('#skin-css').setAttribute('href', href);
   $('#btn-skin .lbl').textContent = skinById(state.skin).name;
   $('#brand-sub').textContent = `${TONOS[state.tono].label} · ${skinById(state.skin).name}`;
-  $$('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
-  $$('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + state.tab));
-  $('#layout').classList.toggle('no-dice', !state.ui.dice);
-  const compact = isCompact();
-  document.body.classList.toggle('dice-open', compact && diceOpen);
-  document.body.classList.toggle('sheet-open', compact && sheetOpen && state.tab === 'mesa');
+  const k = sideKey(), open = sideVisible(), compact = isCompact();
+  $$('#tabs button').forEach(b => {
+    const on = b.dataset.side === k && open;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on);
+  });
+  $$('.side-panel').forEach(p => p.classList.toggle('active', p.id === SIDE_IDS[k]));
+  const [, ico, title] = SIDE.find(x => x[0] === k);
+  $('#side-title').textContent = `${ico} ${title}`;
+  $('#layout').classList.toggle('no-side', !compact && !open);
+  document.body.classList.toggle('sheet-open', compact && open);
+  document.body.dataset.side = open ? k : '';
+  $('#btn-side').classList.toggle('active', open);
+  // Ventanas sobre el mapa (Escenas, Reglas)
+  const win = WINDOWS[state.tab];
+  $('#win-backdrop').hidden = !win;
+  if (win) $('#win-title').textContent = win;
+  $$('#win .tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + state.tab));
+  $$('[data-win]').forEach(b => b.classList.toggle('active', b.dataset.win === state.tab));
   setChromeVars();
-  $('#btn-dice').classList.toggle('active', compact ? diceOpen : state.ui.dice);
-  const actor = charById(state.roller.charId);
-  $('#fab-dice span').textContent = actor ? `Tirar · ${actor.name.split(' ')[0]}` : 'Tirar';
   if (!$('#skin-pop').hidden) renderSkinPop();
   syncRoute();
 }
@@ -826,36 +801,22 @@ function renderSkinPop() {
 
 /* ---------- Inicio ---------- */
 
-function renderAventuras() {
-  const tonoFirst = arr => [...arr].sort((a, b) => (b.tono === state.tono) - (a.tono === state.tono));
+function renderEscenas() {
   const nBoards = state.boards.filter(b => !isBlankBoard(b)).length;
 
-  $('#tab-aventuras').innerHTML = `
+  $('#tab-escenas').innerHTML = `
     <div class="toolbar">
-      <h2>Aventuras y escenas</h2>
+      <h2>Escenas y planos</h2>
       <button class="btn ghost" data-new-scene="">🎬 Crear escena</button>
       <button class="btn ghost" data-manual="">📚 Manual</button>
     </div>
-    <p class="muted">Carga una aventura completa (personajes, mapas, relojes y amenazas) o añade escenas y mapas a tu partida.</p>
-    ${hasGame() ? `<div class="card continue">
-      <span class="grow">Partida en curso: <b>${state.characters.length}</b> personajes · <b>${nBoards}</b> escenarios · <b>${state.clocks.length}</b> relojes</span>
-      <button class="btn" data-goto="mesa">Volver a la mesa →</button></div>` : ''}
-
-    <div class="section-head" id="aventuras"><h2>Aventuras listas para jugar</h2><small>Personajes pregenerados, mapas, relojes y amenazas</small></div>
-    <div class="adv-grid">
-      ${tonoFirst(ADVENTURES).map(a => `
-        <article class="card adv-card">
-          <div class="adv-maps ${a.boards.length === 2 ? 'two' : ''}">${a.boards.slice(0, 3).map(b => `<img src="${layoutThumb(b.layout)}" alt="${esc(b.name)}" title="${esc(b.name)}">`).join('')}</div>
-          <div class="adv-body">
-            <div class="row between"><span class="badge">${esc(TONOS[a.tono].label)}</span><small>${esc(a.length)}</small></div>
-            <h3>${esc(a.title)}</h3>
-            <p>${esc(a.premise)}</p>
-            <div class="faces-row">${a.pcs.map(pid => { const p = PREGENS.find(x => x.pid === pid); return `<img class="face" src="${portraitURL(p.portrait)}" title="${esc(p.name)} — ${esc(p.concept)}" alt="${esc(p.name)}">`; }).join('')}
-              <small>vs.</small>${a.threats.map(t => `<img class="face" style="border-radius:22%" src="${portraitURL(t.portrait)}" title="${esc(t.name)}" alt="${esc(t.name)}">`).join('')}</div>
-            <div class="adv-foot"><small>${a.boards.length} mapas · ${a.clocks.length} relojes${a.manual ? ` · <button class="linklike" data-manual="${a.manual}">📖 Guía del DJ</button>` : ''}</small><button class="btn" data-adventure="${a.id}">Jugar esta aventura</button></div>
-          </div>
-        </article>`).join('')}
-    </div>
+    <p class="muted">Crea una escena a medida o abre un plano de ejemplo como escenario nuevo. Los personajes, Relojes y amenazas se gestionan en el lateral.</p>
+    ${hasGame() ? (() => {
+      const nc = state.characters.length, nb = nBoards, nk = state.clocks.length;
+      return `<div class="card continue">
+      <span class="grow">Partida en curso: <b>${nc}</b> ${nc === 1 ? 'personaje' : 'personajes'} · <b>${nb}</b> ${nb === 1 ? 'escenario' : 'escenarios'} · <b>${nk}</b> ${nk === 1 ? 'reloj' : 'relojes'}</span>
+      <button class="btn" data-goto="mesa">Volver a la mesa →</button></div>`;
+    })() : ''}
 
     <div class="section-head"><h2>Crea tu escena</h2><small>Elige ambiente, tamaño N×M y qué hay en el tablero</small></div>
     <div class="kit-grid">
@@ -866,16 +827,6 @@ function renderAventuras() {
           </div>
           <span class="kit-body"><b>${k.icon} ${esc(k.name)}</b><small>${esc(k.desc)}</small></span>
         </button>`).join('')}
-    </div>
-
-    <div class="section-head"><h2>Escenas sueltas</h2><small>Se añaden a tu partida actual</small></div>
-    <div class="adv-grid">
-      ${SCENES.map(sc => `
-        <article class="card adv-card">
-          <div class="adv-maps ${sc.boards.length > 1 ? '' : 'single'}" style="height:120px">${sc.boards.map(b => `<img src="${layoutThumb(b.layout)}" alt="">`).join('')}</div>
-          <div class="adv-body"><h3>${esc(sc.title)}</h3><p>${esc(sc.desc)}</p>
-            <div class="adv-foot"><small>${sc.clocks.length} relojes</small><button class="btn ghost" data-scene="${sc.id}">Añadir escena</button></div></div>
-        </article>`).join('')}
     </div>
 
     <div class="section-head"><h2>Planos de ejemplo</h2><small>Hechos con elementos: todo se puede mover, estirar o quitar</small></div>
@@ -950,7 +901,12 @@ function updateOdds() {
 const rollTotal = cur => cur.dice[0] + cur.dice[1] + cur.mod + (cur.impulsoSpent ? 2 : 0);
 
 function doRoll() {
-  if (isCompact() && !diceOpen) setDiceOpen(true);
+  if (sideKey() !== 'dados' || !sideVisible()) {
+    state.ui.drawer = 'dados';
+    if (isCompact()) sheetOpen = true; else state.ui.sideOpen = true;
+    if (WINDOWS[state.tab]) state.tab = 'mesa';
+    renderChrome();
+  }
   const r = state.roller;
   const c = charById(r.charId);
   const parts = [];
@@ -975,7 +931,6 @@ function doRoll() {
     fixed: false,
     rolling: true,
   };
-  if (!state.ui.dice) { state.ui.dice = true; renderChrome(); }
   renderResult();
   showResult();
   const faces = $$('#result .die');
@@ -998,7 +953,7 @@ function pipsHTML(v) {
 /* Lleva el resultado a la vista dentro del panel de dados (en pantallas bajas queda por debajo). */
 function showResult() {
   requestAnimationFrame(() => {
-    const res = $('#result'), panel = $('#dice-panel');
+    const res = $('#result'), panel = $('.side-body');
     if (!res || !panel) return;
     const r = res.getBoundingClientRect(), p = panel.getBoundingClientRect();
     if (r.top < p.top || r.top > p.top + p.height * 0.35) panel.scrollTo({ top: panel.scrollTop + r.top - p.top - 8, behavior: 'smooth' });
@@ -1100,13 +1055,13 @@ function renderLog() {
 /* ---------- Mesa ---------- */
 
 const cellSize = () => Math.round(CELL * state.zoom);
-const DRAWER_TABS = [['fichas', '♟ Fichas'], ['anadir', '➕ Añadir'], ['escenario', '🗺 Mapa'], ['relojes', '⏱ Relojes']];
 const miniPips = (n, max, on, off) => on.repeat(n) + off.repeat(Math.max(0, max - n));
 
 function renderMesa(opts = {}) {
   if (PLAYER) return renderPlayer(opts);
-  // El narrador era una pestaña del panel: ahora es una franja propia bajo el tablero
-  if (state.ui.drawer === 'narrador') { state.ui.drawer = 'fichas'; state.ui.ai = true; }
+  // El narrador es un panel del lateral; su capa en el tablero (propuestas, tirada pedida) se ve si hay clave o si está abierto
+  if (state.ui.drawer === 'narrador') state.ui.drawer = 'ia';
+  state.ui.ai = sideKey() === 'ia' || !!aiKey();
   document.body.classList.toggle('ai-on', !!state.ui.ai);
   const b = activeBoard();
   if (pendingFit) { state.ui.zoomMul = 1; view = { x: null, y: null }; }
@@ -1119,20 +1074,11 @@ function renderMesa(opts = {}) {
   }
 
   $('#tab-mesa').innerHTML = `
-    <div class="party-bar">
-      ${state.characters.map(c => `<button class="pc-chip ${c.id === state.roller.charId ? 'active' : ''} ${isDown(c) ? 'down' : ''} ${state.ui.ai && c.id === aiSpeaker ? 'speaking' : ''}" style="--c:${esc(c.color)}" data-pc="${c.id}" title="${state.ui.ai ? `${esc(c.name)}: habla con el narrador y tira` : `Seleccionar a ${esc(c.name)} para tirar`} (mantén pulsado para abrir su hoja)">
-        <img class="face" src="${faceOf(c)}" alt="">
-        <span><b>${esc(c.name)}</b><span class="mini"><span class="i">${miniPips(c.impulso, c.impulsoMax, '◆', '◇')}</span> <span class="h">${miniPips(c.heridas, c.heridasMax, '■', '□')}</span>${c.estados.length ? ` · ${c.estados.map(estadoName).join(', ')}` : ''}</span></span>
-      </button>`).join('') || '<small class="muted">Sin personajes todavía.</small>'}
-      <button class="btn ghost tiny" data-goto="personajes" title="Gestionar personajes">${state.characters.length ? '👥 <span class="lbl">Gestionar</span>' : '+ Añadir personajes'}</button>
-      ${state.ui.ai && state.clocks.length ? `<span class="party-clocks">${state.clocks.map(k => `<button class="clock-chip ${k.filled >= k.segments ? 'done' : ''}" data-drawer="relojes" title="${esc(k.name)}: ${k.filled}/${k.segments}">${clockSVG(k, 26)}<span class="lbl">${esc(k.name)}</span></button>`).join('')}</span>` : ''}
-    </div>
     <div class="scene-bar">
       ${state.boards.map(x => `<button class="scene-tab ${x.id === b.id ? 'active' : ''}" data-board="${x.id}" title="${x.tokens.length} fichas">
         <img src="${boardThumb(x)}" alt="">${esc(x.name)}</button>`).join('')}
       <select id="b-switch" aria-label="Escenario">${state.boards.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>🗺 ${esc(x.name)}</option>`).join('')}</select>
       <button class="btn ghost tiny" id="b-new" title="Crear una escena con terreno, tamaño y fichas">+ Escena</button>
-      <button class="btn ghost tiny ${state.ui.ai ? 'active' : ''}" data-ai-dock title="Narrador IA: la conversación bajo el tablero" aria-pressed="${!!state.ui.ai}">🎭 <span class="lbl">Narrador</span></button>
       <button class="btn ghost tiny" data-player-view title="Abre otra ventana solo con el mapa para los jugadores (tele, proyector, segunda pantalla)">📺 <span class="lbl">Vista de </span>jugadores</button>
       <button class="btn ghost tiny" id="b-blank" title="Añadir un tablero vacío">+ <span class="lbl">Tablero </span>vacío</button>
     </div>
@@ -1158,23 +1104,9 @@ function renderMesa(opts = {}) {
           </div>
         </div>
         ${boardHTML(b, cell)}
-        ${aiDockHTML()}
       </div>
-      <div class="mesa-dock">
-        ${DRAWER_TABS.map(([k, l]) => `<button class="btn ghost" data-sheet="${k}">${l}</button>`).join('')}
-        <button class="btn dock-dice" data-dice-open>🎲 Tirar</button>
-      </div>
-      <aside class="drawer" id="drawer">
-        <div class="drawer-head">
-          <div class="seg">
-            ${DRAWER_TABS.map(([k, l]) => `<button class="${state.ui.drawer === k ? 'active' : ''}" data-drawer="${k}">${l}</button>`).join('')}
-          </div>
-          <button class="icon-btn sheet-close" data-sheet-close title="Cerrar el panel">×</button>
-        </div>
-        ${state.ui.drawer === 'escenario' ? drawerEscenario(b) : state.ui.drawer === 'relojes' ? drawerRelojes() : state.ui.drawer === 'anadir' ? drawerAnadir() : drawerFichas(b)}
-      </aside>
     </div>`;
-  if (state.ui.ai) aiScroll();
+  renderMesaSide();
   if (finishBoard(opts) && ctxFor) renderCtx();
 }
 
@@ -1773,14 +1705,6 @@ function drawerEscenario(b) {
     ${state.boards.length > 1 ? `<button class="btn ghost danger tiny" id="b-del">Borrar este escenario</button>` : ''}`;
 }
 
-function drawerRelojes() {
-  return `
-    <div class="card stack">
-      ${state.clocks.length ? state.clocks.map(clockMiniHTML).join('') : '<small>Sin Relojes activos.</small>'}
-      <div class="row"><input id="dr-clock-name" class="grow" placeholder="Nuevo reloj…"><select id="dr-clock-seg"><option>4</option><option>6</option></select></div>
-      <div class="row between"><button class="btn tiny" id="dr-clock-add">+ Crear</button><button class="btn ghost tiny" data-goto="relojes">Gestionar</button></div>
-    </div>`;
-}
 
 /* ---------- Mapa: arrastre, zoom, regla, colocación y menú contextual ---------- */
 const ZOOM_MAX = 8;          // hasta 8 veces el mapa completo
@@ -2081,7 +2005,6 @@ function selectTokenTap(t) {
   multi.clear();
   if (PLAYER) return renderMesa();
   if (selectedToken) {
-    if (!['anadir', 'escenario'].includes(state.ui.drawer)) state.ui.drawer = 'fichas';
     if (t.charId) { state.roller.charId = t.charId; state.roller.aspect = ''; state.roller.estados = []; renderRoller(); }
   }
   renderMesa();
@@ -2166,9 +2089,7 @@ function restack(b, t, op) {
 }
 
 function openDrawer(k) {
-  if (isCompact()) return setSheet(true, k);
-  state.ui.drawer = k;
-  commit();
+  openSide(k);
 }
 
 /* ---------- Selección múltiple y conjuntos ---------- */
@@ -3129,15 +3050,13 @@ function renderPersonajes() {
         <button class="btn ghost" id="scene-safe" title="Los Estados se limpian respirando en escena segura">🛡 Escena segura</button>
       </div>
       <div class="group">
-        <button class="btn ghost" id="char-pregen">📚 Pregenerados</button>
         <button class="btn ghost" id="char-random">🎲 Aleatorio</button>
         <button class="btn" id="char-new">+ Crear personaje</button>
       </div>
     </div>
     ${state.characters.length ? `<div class="char-grid">${state.characters.map(sheetHTML).join('')}</div>`
       : `<div class="empty"><div>Todavía no hay personajes.</div>
-          <div class="faces-row">${PREGENS.filter(p => p.tono === state.tono).map(p => `<img class="face" src="${portraitURL(p.portrait)}" title="${esc(p.name)}" alt="">`).join('')}</div>
-          <div class="row"><button class="btn" id="char-pregen2">📚 Elegir un pregenerado</button><button class="btn ghost" id="char-new2">+ Crear desde cero</button></div></div>`}`;
+          <div class="row"><button class="btn" id="char-random2">🎲 Uno al azar</button><button class="btn ghost" id="char-new2">+ Crear desde cero</button></div></div>`}`;
 }
 
 function sheetHTML(c) {
@@ -3238,28 +3157,6 @@ function addCharacter(c) {
   state.characters.push(c);
   if (!state.roller.charId) state.roller.charId = c.id;
   addLog(`Nuevo personaje: ${c.name}`);
-}
-
-/* Galería de pregenerados */
-
-function openPregenDialog() {
-  const dlg = $('#pregen-dialog');
-  const groups = Object.keys(TONOS).sort((a, b) => (b === state.tono) - (a === state.tono));
-  dlg.innerHTML = `<div class="stack">
-    <div class="row between"><h2 style="margin:0">Personajes pregenerados</h2><button class="icon-btn" data-close title="Cerrar">×</button></div>
-    ${groups.map(tono => `<div class="stack"><div class="sec-title">${esc(TONOS[tono].label)}</div><div class="pregen-grid">
-      ${PREGENS.filter(p => p.tono === tono).map(p => {
-        const added = state.characters.some(c => c.pid === p.pid);
-        return `<div class="card pregen" style="--c:${p.color}">
-          <img class="face" src="${portraitURL(p.portrait)}" alt="">
-          <div><b>${esc(p.name)}</b><small>${esc(p.concept)}</small>
-            <small>${ATTRS.map(a => `${a.name.slice(0, 3)} ${sign(p.attrs[a.key])}`).join(' · ')}</small>
-            <small><i>«${esc(p.aspects[0])}»</i></small>
-            <button class="btn tiny ${added ? 'ghost' : ''}" data-add-pregen="${p.pid}">${added ? '+ Añadir otra copia' : '+ Añadir'}</button></div>
-        </div>`;
-      }).join('')}</div></div>`).join('')}
-  </div>`;
-  if (!dlg.open) dlg.showModal();
 }
 
 /* Editor de personaje */
@@ -3557,7 +3454,7 @@ function renderRelojes() {
 
 function renderAmenazas() {
   $('#tab-amenazas').innerHTML = `
-    <div class="toolbar"><h2>Amenazas y PNJ</h2><button class="btn ghost" data-goto="aventuras">Aventuras preparadas →</button></div>
+    <div class="toolbar"><h2>Amenazas y PNJ</h2></div>
     <div class="card stack" style="margin-bottom:1em">
       <small>Los PNJ no tiran dados ni necesitan hoja: concepto, un Reloj y 2–3 consecuencias. Escala con Relojes más rápidos o Estados más duros, no con números.</small>
       <div class="row"><input id="th-name" placeholder="Nombre" class="grow"><input id="th-trait" placeholder="Qué es, qué quiere, por qué es peligroso" class="grow"></div>
@@ -3823,8 +3720,9 @@ function quickRefHTML() {
      #reglas (hoja rápida) · #reglas/manual[/<sección>]
    La dirección se calcula del estado (routeOf) y se escribe al pintar (syncRoute);
    al abrir un enlace o ir atrás se aplica al estado (applyRoute). */
-const ROUTE_TABS = { mapa: 'mesa', mesa: 'mesa', aventuras: 'aventuras', personajes: 'personajes', relojes: 'relojes', amenazas: 'amenazas', reglas: 'reglas' };
-let diceFocus = false;       // se llegó por #dados (en pantallas grandes el panel ya está a la vista)
+// Cada panel del lateral y cada ventana tiene su dirección
+const SIDE_ROUTES = { dados: 'dados', personajes: 'personajes', relojes: 'relojes', amenazas: 'amenazas', fichas: 'fichas', anadir: 'anadir',
+  escenario: 'escenario', narrador: 'ia' };
 let charFocus = '';          // personaje enlazado con #personajes/<nombre>
 let routeReplace = true;     // la próxima dirección sustituye a la actual en vez de añadirse al historial
 let routeTab = null;         // pantalla de la última dirección escrita
@@ -3836,19 +3734,21 @@ function boardSlug(b) {
 }
 
 function routeOf() {
-  if (diceOpen || diceFocus) return 'dados';
-  if (state.tab === 'mesa' && (state.ui.ai || state.ui.drawer === 'narrador')) return 'narrador';
-  if (state.tab === 'mesa') return 'mapa/' + boardSlug(activeBoard());
   if (state.tab === 'reglas') return state.ui.rules === 'manual' ? 'reglas/manual/' + manualSection().id : 'reglas';
-  if (state.tab === 'personajes' && charFocus) return 'personajes/' + charFocus;
-  return state.tab;
+  if (state.tab === 'escenas') return 'escenas';
+  if (sideVisible()) {
+    const k = sideKey();
+    if (k === 'personajes' && charFocus) return 'personajes/' + charFocus;
+    return k === 'ia' ? 'narrador' : k;
+  }
+  return 'mapa/' + boardSlug(activeBoard());
 }
 
 function syncRoute() {
   if (PLAYER) return;
-  // Al cambiar de pantalla, escenario o sección se olvidan los enlaces a un personaje o a los dados
-  const key = [state.tab, state.activeBoard, state.ui.rules, state.ui.manual].join('|');
-  if (routeTab !== null && routeTab !== key) { diceFocus = false; charFocus = ''; }
+  // Al cambiar de pantalla, escenario o sección se olvida el enlace a un personaje
+  const key = [state.tab, state.activeBoard, state.ui.rules, state.ui.manual, sideKey(), sideVisible()].join('|');
+  if (routeTab !== null && routeTab !== key) charFocus = '';
   routeTab = key;
   const want = '#' + routeOf();
   if (decodeURIComponent(location.hash) === want) { routeReplace = false; return; }
@@ -3859,43 +3759,31 @@ function syncRoute() {
 function applyRoute(hash) {
   const [head = '', ...rest] = decodeURIComponent(hash.replace(/^#\/?/, '')).split('/').filter(Boolean);
   routeReplace = true;
-  diceFocus = false;
   charFocus = '';
-  if (head === 'dados') {
-    if (isCompact()) { diceOpen = true; sheetOpen = false; }
-    else {
-      state.ui.dice = true;
-      diceFocus = true;
-      requestAnimationFrame(() => { const p = $('#dice-panel'); p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash'); });
-    }
-    routeTab = [state.tab, state.activeBoard, state.ui.rules, state.ui.manual].join('|');
-    return;
-  }
-  if (head === 'narrador') {
+  const side = SIDE_ROUTES[head];
+  if (side) {
     state.tab = 'mesa';
-    state.ui.ai = true;
-    routeTab = [state.tab, state.activeBoard, state.ui.rules, state.ui.manual].join('|');
-    return;
-  }
-  const tab = ROUTE_TABS[head];
-  if (!tab) return;
-  diceOpen = false;
-  state.tab = tab;
-  if (tab === 'mesa') state.ui.ai = false;   // #mapa es la mesa sin el narrador; #narrador, con él
-  if (tab === 'mesa' && rest[0]) {
-    const b = state.boards.find(x => boardSlug(x) === rest[0]);
+    state.ui.drawer = side;
+    if (isCompact()) sheetOpen = true; else state.ui.sideOpen = true;
+    if (side === 'personajes' && rest[0]) {
+      const c = state.characters.find(x => fileSlug(x.name) === rest[0]);
+      if (c) {
+        charFocus = rest[0];
+        requestAnimationFrame(() => { const el = $(`#tab-personajes [data-char="${c.id}"]`); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } });
+      }
+    }
+  } else if (head === 'mapa' || head === 'mesa') {
+    state.tab = 'mesa';
+    if (isCompact()) sheetOpen = false; else state.ui.sideOpen = false;
+    const b = rest[0] && state.boards.find(x => boardSlug(x) === rest[0]);
     if (b && b.id !== state.activeBoard) { state.activeBoard = b.id; clearSel(); pendingFit = true; }
-  } else if (tab === 'reglas') {
+  } else if (head === 'escenas' || head === 'aventuras') state.tab = 'escenas';
+  else if (head === 'reglas') {
+    state.tab = 'reglas';
     state.ui.rules = rest[0] === 'manual' ? 'manual' : 'quick';
     if (rest[1] && MANUAL.some(m => m.id === rest[1])) state.ui.manual = rest[1];
-  } else if (tab === 'personajes' && rest[0]) {
-    const c = state.characters.find(x => fileSlug(x.name) === rest[0]);
-    if (c) {
-      charFocus = rest[0];
-      requestAnimationFrame(() => { const el = $(`#tab-personajes [data-char="${c.id}"]`); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } });
-    }
-  }
-  routeTab = [state.tab, state.activeBoard, state.ui.rules, state.ui.manual].join('|');
+  } else return;
+  routeTab = [state.tab, state.activeBoard, state.ui.rules, state.ui.manual, sideKey(), sideVisible()].join('|');
 }
 
 /* =========================================================
@@ -3947,13 +3835,14 @@ function closePopovers(except) {
 
 function bind() {
   $('#tabs').addEventListener('click', e => {
-    const b = e.target.closest('button[data-tab]');
-    if (!b) return;
-    state.tab = b.dataset.tab;
-    sheetOpen = false;
-    commit();
-    window.scrollTo(0, 0);
+    const b = e.target.closest('button[data-side]');
+    if (b) openSide(b.dataset.side, true);
   });
+  $$('[data-win]').forEach(b => b.addEventListener('click', () => openWindow(state.tab === b.dataset.win ? 'mesa' : b.dataset.win)));
+  $('#win-close').addEventListener('click', () => openWindow('mesa'));
+  $('#win-backdrop').addEventListener('click', e => { if (e.target.id === 'win-backdrop') openWindow('mesa'); });
+  $('#side-close').addEventListener('click', () => setSheet(false));
+  $('#btn-side').addEventListener('click', () => setSheet(!sideVisible()));
 
   /* Estilo y menú */
   $('#btn-skin').addEventListener('click', e => {
@@ -3980,14 +3869,7 @@ function bind() {
   const od = $('#options-dialog');
   ['click', 'change'].forEach(ev => od.addEventListener(ev, onOptionsEvent));
   document.addEventListener('click', e => { if (e.target.closest('[data-options]')) openOptions(); });
-  $('#btn-dice').addEventListener('click', () => {
-    if (isCompact()) return setDiceOpen(!diceOpen);
-    state.ui.dice = !state.ui.dice;
-    commit();
-  });
-  $('#fab-dice').addEventListener('click', () => setDiceOpen(true));
-  $('#dice-close').addEventListener('click', () => setDiceOpen(false));
-  $('#dice-backdrop').addEventListener('click', () => { sheetOpen = false; setDiceOpen(false); });
+  $('#side-backdrop').addEventListener('click', () => setSheet(false));
 
   /* Al girar o redimensionar la pantalla, el tablero vuelve a encajar */
   let lastW = innerWidth, resizeTimer = null;
@@ -3996,7 +3878,6 @@ function bind() {
     resizeTimer = setTimeout(() => {
       if (innerWidth === lastW) return;
       lastW = innerWidth;
-      if (!isCompact() && diceOpen) diceOpen = false;
       renderChrome();
       pendingFit = true;
       if (state.tab === 'mesa') renderMesa();
@@ -4050,14 +3931,15 @@ function bind() {
       setClock(id, c.filled === v ? v - 1 : v);
       return commit();
     }
-    const t = e.target.closest('[data-clock-step],[data-goto],[data-scroll],[data-adventure],[data-scene],[data-open-layout],[data-new-scene],[data-manual]');
+    const t = e.target.closest('[data-clock-step],[data-goto],[data-scroll],[data-open-layout],[data-new-scene],[data-manual]');
     if (!t) return;
     const d = t.dataset;
     if (d.clockStep) { advanceClock(d.id, Number(d.clockStep)); commit(); }
-    else if (d.goto) { state.tab = d.goto; commit(); window.scrollTo(0, 0); }
+    else if (d.goto) {
+      if (SIDE_IDS[d.goto]) openSide(d.goto);
+      else openWindow(d.goto);
+    }
     else if (d.scroll) $('#' + d.scroll)?.scrollIntoView({ behavior: 'smooth' });
-    else if (d.adventure) startAdventure(d.adventure);
-    else if (d.scene) addScene(d.scene);
     else if (d.openLayout) openLayoutAsBoard(d.openLayout);
     else if (d.newScene !== undefined) openSceneDialog(d.newScene || undefined);
     else if (d.manual !== undefined) openManual(d.manual);
@@ -4074,22 +3956,6 @@ function bind() {
   mesa.addEventListener('pointerdown', onBoardPointerDown);
   mesa.addEventListener('pointerdown', onAiPointer);
   ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, onAiPointer));
-  // Mantener pulsado un retrato del grupo abre la hoja de ese personaje
-  mesa.addEventListener('pointerdown', e => {
-    const chip = e.target.closest('.pc-chip');
-    if (!chip) return;
-    clearTimeout(pcHold);
-    pcHeld = false;
-    pcHold = setTimeout(() => {
-      const c = charById(chip.dataset.pc);
-      if (c) { pcHeld = true; location.hash = '#personajes/' + fileSlug(c.name); }
-    }, 550);
-  });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => mesa.addEventListener(ev, () => clearTimeout(pcHold)));
-  mesa.addEventListener('dblclick', e => {
-    const c = charById(e.target.closest('.pc-chip')?.dataset.pc);
-    if (c) location.hash = '#personajes/' + fileSlug(c.name);
-  });
   // Mover y soltar se escuchan en toda la ventana: un dedo puede salir de la pantalla durante un pellizco
   addEventListener('pointermove', onBoardPointerMove);
   addEventListener('pointerup', onBoardPointerUp);
@@ -4135,7 +4001,7 @@ function bind() {
     queueZoom(from * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0025), e.clientX, e.clientY);
   }, { passive: false });
   document.addEventListener('pointerdown', e => { if (ctxFor && !e.target.closest('#ctx')) closeCtx(); }, true);
-  mesa.addEventListener('click', e => {
+  const onMesaClick = e => {
     const t = e.target.closest('button');
     if (!t) return;
     if (onAiClick(e)) return;
@@ -4145,17 +4011,7 @@ function bind() {
     const c = tok?.charId ? charById(tok.charId) : null;
 
     if (d.board) { state.activeBoard = d.board; clearSel(); pendingFit = true; }
-    else if (d.pc) {
-      if (pcHeld) { pcHeld = false; return; }
-      state.roller = { ...state.roller, charId: d.pc, aspect: '', estados: [] };
-      if (state.ui.ai) aiSpeaker = d.pc;
-      const pt = b.tokens.find(x => x.charId === d.pc);
-      selectedToken = pt ? pt.id : null;
-      if (pt) state.ui.drawer = 'fichas';
-    } else if (d.drawer) { state.ui.drawer = d.drawer; if (isCompact()) sheetOpen = true; }
-    else if (d.sheet) return setSheet(true, d.sheet);
-    else if (d.diceOpen !== undefined) return setDiceOpen(true);
-    else if (d.sheetClose !== undefined) return setSheet(false);
+    else if (d.drawer) return openSide(d.drawer === 'narrador' ? 'ia' : d.drawer);
     else if (d.names !== undefined) state.ui.names = !state.ui.names;
     else if (d.zoom) return setZoom(d.zoom === 'fit' ? 1 : (state.ui.zoomMul || 1) * (d.zoom === 'in' ? 1.5 : 1 / 1.5));
     else if (d.tool) return setTool(d.tool);
@@ -4212,10 +4068,11 @@ function bind() {
       const el = $(`#board [data-token="${tok.id}"]`), r = (el || t).getBoundingClientRect();
       return openCtx(r.right + 6, r.top, tok.id, { x: tok.x, y: tok.y });
     }
- else if (t.id === 'b-new') return openSceneDialog();
+    else if (t.id === 'b-new') return openSceneDialog();
     else if (t.id === 'b-blank') {
       const nb = newBoard(`Escenario ${state.boards.length + 1}`);
-      state.boards.push(nb); state.activeBoard = nb.id; state.ui.drawer = 'escenario'; pendingFit = true;
+      state.boards.push(nb); state.activeBoard = nb.id; pendingFit = true;
+      openSide('escenario');
     } else if (d.setTint) { b.tint = d.setTint; b.bg = ''; }
     else if (d.applyLayout) {
       applyLayout(b, d.applyLayout);
@@ -4292,9 +4149,7 @@ function bind() {
       b.tokens.push({ ...tok, ...freeCell(b, null, tok.size) });
       selectedToken = tok.id;
     } else if (d.selMore !== undefined) {
-      if (isCompact()) return setSheet(true, 'fichas');
-      state.ui.drawer = 'fichas';
-      renderMesa();
+      return openSide('fichas');
       return $('#tab-mesa .drawer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (d.selectToken) selectedToken = d.selectToken;
     else if (d.tkEstado && c) toggleEstado(c, d.tkEstado);
@@ -4317,13 +4172,14 @@ function bind() {
       else if (a === 'dup' && tok) selectedToken = duplicateToken(b, tok).id;
     } else return;
     commit();
-  });
-  mesa.addEventListener('change', e => {
+  };
+  [mesa, ...$$('.mesa-side')].forEach(el => el.addEventListener('click', onMesaClick));
+  const onMesaChange = e => {
     const b = activeBoard();
     const t = e.target;
     const tok = b.tokens.find(x => x.id === selectedToken);
     if (t.id === 'ai-post') { state.aiCfg = { ...aiCfg(), post: t.value.trim() }; save(); return; }
-    if (t.id === 'ai-who') { aiSpeaker = t.value; $$('#tab-mesa .pc-chip').forEach(x => x.classList.toggle('speaking', x.dataset.pc === aiSpeaker)); return; }
+    if (t.id === 'ai-who') { aiSpeaker = t.value; return; }
     if (t.id === 'b-switch') { state.activeBoard = t.value; selectedToken = null; pendingFit = true; }
     else if (t.id === 'b-name') b.name = t.value.trim() || b.name;
     else if (t.id === 'b-cols' || t.id === 'b-cols2') b.cols = clamp(Number(t.value) || 20, 4, 80);
@@ -4372,10 +4228,11 @@ function bind() {
       toast(`Ficha movida a «${dest.name}».`);
     } else return;
     commit();
-  });
+  };
+  [mesa, ...$$('.mesa-side')].forEach(el => el.addEventListener('change', onMesaChange));
   document.addEventListener('input', e => { if (e.target.matches('#tab-relojes textarea')) autoSize(e.target); });
   let libTimer = null;
-  mesa.addEventListener('input', e => {
+  const onMesaInput = e => {
     if (e.target.id === 'ai-in') { aiDraft = e.target.value; return; }
     if (e.target.id === 'b-bgs') {
       const b = activeBoard();
@@ -4394,22 +4251,16 @@ function bind() {
       input.focus();
       input.setSelectionRange(pos, pos);
     }, 200);
-  });
+  };
+  [mesa, ...$$('.mesa-side')].forEach(el => el.addEventListener('input', onMesaInput));
   /* Rueda + Ctrl para hacer zoom en el tablero */
-  $('#tab-mesa').addEventListener('click', e => {
-    if (e.target.id !== 'dr-clock-add') return;
-    const name = $('#dr-clock-name').value.trim();
-    if (!name) return toast('Pon un nombre al Reloj.', true);
-    state.clocks.push(newClock(name, Number($('#dr-clock-seg').value)));
-    commit();
-  });
+
 
   /* Personajes */
   $('#tab-personajes').addEventListener('click', e => {
     const id = e.target.closest('button')?.id;
     if (id === 'char-new' || id === 'char-new2') return openCharDialog(null);
-    if (id === 'char-pregen' || id === 'char-pregen2') return openPregenDialog();
-    if (id === 'char-random') { addCharacter(randomCharacter()); return commit(); }
+    if (id === 'char-random' || id === 'char-random2') { addCharacter(randomCharacter()); return commit(); }
     if (id === 'scene-new') {
       state.characters.forEach(c => (c.impulso = Math.min(1, c.impulsoMax)));
       addLog('Nueva escena: todos los personajes empiezan con 1 de Impulso');
@@ -4421,18 +4272,6 @@ function bind() {
       return commit();
     }
     onSheetClick(e);
-  });
-  $('#pregen-dialog').addEventListener('click', e => {
-    const t = e.target.closest('button');
-    if (!t) return;
-    if (t.dataset.close !== undefined) return $('#pregen-dialog').close();
-    if (t.dataset.addPregen) {
-      const c = instantiatePregen(t.dataset.addPregen);
-      addCharacter(c);
-      toast(`${c.name} se une a la partida.`);
-      commit();
-      openPregenDialog();
-    }
   });
   const sd = $('#scene-dialog');
   sd.addEventListener('click', onSceneDialog);
@@ -4556,8 +4395,8 @@ function bind() {
     if (e.key === 'Escape') {
       closePopovers();
       if (ctxFor) return closeCtx();
-      if (diceOpen) setDiceOpen(false);
-      if (sheetOpen) setSheet(false);
+      if (WINDOWS[state.tab] && !e.target.closest('input, textarea, select, dialog')) return openWindow('mesa');
+      if (isCompact() && sheetOpen) setSheet(false);
       if (state.tab === 'mesa' && !e.target.closest('input, textarea, select, dialog')) {
         if (placing) placing = null;
         else if (tool !== 'select' || measure) { tool = 'select'; measure = null; }

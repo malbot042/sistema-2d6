@@ -5,8 +5,9 @@ Recorrido por la web, sección a sección. Las reglas del juego están en [manua
 - [Vista general](#vista-general)
 - [Barra superior](#barra-superior)
 - [Mesa](#mesa)
+- [El lateral derecho](#el-lateral-derecho)
 - [Panel de dados y registro](#panel-de-dados-y-registro)
-- [Aventuras](#aventuras)
+- [Escenas](#escenas)
 - [Personajes](#personajes)
 - [Relojes](#relojes)
 - [Amenazas](#amenazas)
@@ -21,10 +22,12 @@ Recorrido por la web, sección a sección. Las reglas del juego están en [manua
 
 ## Vista general
 
-![Vista general: pestañas, Mesa y panel de dados](img/ui-general.webp)
+![Vista general: el mapa y el lateral derecho](img/ui-general.webp)
 
-- La **sección activa** ocupa el centro.
-- El **panel de dados** queda a la derecha en pantallas grandes. En el móvil y la tableta se abre con **🎲 Tirar**.
+- El **mapa** es la vista principal: siempre está a la vista.
+- A la derecha, un **lateral** muestra **un panel cada vez**: Dados, Personajes, Relojes, Amenazas, Fichas, Añadir, Mapa o Narrador. Se elige con los botones de la barra superior; pulsar el que ya está abierto (o **×**) lo cierra y el mapa se agranda.
+- **Escenas** y **Reglas** se abren en una **ventana** sobre el mapa, que se cierra con **×**, **Esc** o tocando fuera.
+- En el móvil y la tableta el lateral se abre por encima del mapa (ver [Móvil y tableta](#móvil-y-tableta)).
 - La web abre la **Mesa**, con tu partida en curso o limpia si es la primera vez.
 
 ---
@@ -34,10 +37,11 @@ Recorrido por la web, sección a sección. Las reglas del juego están en [manua
 | Elemento | Qué hace |
 |---|---|
 | Logotipo | Vuelve a la Mesa |
-| Pestañas | Mesa, Aventuras, Personajes, Relojes, Amenazas y Reglas. En el móvil van abajo |
+| 🎲 👥 ⏱️ 💀 ♟ ➕ 🗺️ 🎭 | Eligen el panel del lateral derecho: Dados, Personajes, Relojes, Amenazas, Fichas, Añadir, Mapa y Narrador (uno cada vez). En el móvil van abajo |
+| **🧭 Escenas** · **📖 Reglas** | Abren su ventana sobre el mapa |
 | **⚙️ Opciones** | Configuración del narrador IA: clave, modo de juego y voz (ver [Opciones](#opciones)) |
 | **🎨 Estilo** | Elige uno de los seis estilos visuales: Expediente, Neón mutante, Puente holográfico, Terminal, Pergamino y Grimorio. Cada estilo pertenece a una **ambientación** (urbano-noir, ciencia ficción o fantasía), que fija los nombres de los Estados, los rostros generados y el género por defecto de la biblioteca |
-| **🎲** | Muestra u oculta el panel de dados |
+| **⇥** | Muestra u oculta el lateral derecho |
 | **⋯** | Exportar partida, importar partida y reiniciar todo |
 
 ---
@@ -46,26 +50,32 @@ Recorrido por la web, sección a sección. Las reglas del juego están en [manua
 
 ![La Mesa](img/mapa-pantalla.webp)
 
-Es la pantalla de juego. De arriba abajo:
+Es la pantalla de juego y siempre está a la vista. De arriba abajo:
 
-1. **Barra del grupo**: un botón por personaje con su rostro, Impulso (◆), Heridas (■) y Estados. Al pulsarlo, ese personaje queda listo para tirar y se selecciona su ficha en el mapa; con el narrador abierto, además pasa a ser **quién habla** (🗣). **Mantenerlo pulsado** (o doble clic) abre su hoja. **👥 Gestionar** lleva a Personajes. Con el narrador abierto, a la derecha salen los **Relojes** en miniatura (al tocarlos se abre ⏱ Relojes).
-2. **Barra de escenarios**
+1. **Barra de escenarios**
    - Una pestaña por mapa.
    - **+ Escena** abre el creador de escenas: ambiente, tamaño, terreno y unidades por bando.
-   - **🎭 Narrador** abre o cierra el narrador IA bajo el tablero (ver [Narrador IA](#narrador-ia)).
    - **📺 Vista de jugadores** abre el mapa para la tele o el proyector.
    - **+ Tablero vacío** crea un mapa en blanco.
-3. **Franja del mapa**: herramientas (🔨 construir, 🌫 niebla, ⬚ selección, 📏 regla, 🧲 rejilla, ↶ ↷, Aa, escala), lo seleccionado o los elementos recientes, y el zoom.
-4. **Tablero**: el mapa en sí.
-   - Con el narrador abierto, debajo va su **franja de conversación**.
-5. **Panel lateral**, con cuatro pestañas:
+2. **Franja del mapa**: herramientas (🔨 construir, 🌫 niebla, ⬚ selección, 📏 regla, 🧲 rejilla, ↶ ↷, Aa, escala), lo seleccionado o los elementos recientes, y el zoom.
+3. **Tablero**: el mapa en sí. Con el narrador activo, encima salen sus propuestas (✓/✕) y la tirada que pide.
 
-| Pestaña | Contenido |
+## El lateral derecho
+
+Muestra **un panel cada vez**; cada uno es la única vista de lo suyo (no hay vistas repetidas):
+
+| Panel | Contenido |
 |---|---|
+| **🎲 Dados** | Tirador guiado, resultado y registro (ver [Panel de dados y registro](#panel-de-dados-y-registro)). Al tirar (botón o tecla **R**) se abre solo |
+| **👥 Personajes** | Las hojas de todos los personajes (ver [Personajes](#personajes)) |
+| **⏱️ Relojes** | Crear y llevar los Relojes (ver [Relojes](#relojes)) |
+| **💀 Amenazas** | Amenazas y PNJ (ver [Amenazas](#amenazas)) |
 | **♟ Fichas** | Detalles de la ficha seleccionada. En un personaje: Impulso, Heridas, Estados, 🎲 Tirar. En un PNJ o un objeto: nombre, color, rostro, tamaño y pasarlo a otro escenario. Además: rostros de personajes y amenazas para colocarlos, y la lista de quién está en el mapa |
 | **➕ Añadir** | Biblioteca: favoritos, recientes, conjuntos, mis imágenes, 212 elementos por categoría, emoji y ficha personalizada |
-| **🗺 Mapa** | Nombre, fondo e imagen propia (con ajuste de rejilla), planos de ejemplo, generador de planos, tamaño N×M, rejilla, coordenadas, escala en metros, vista de jugadores, exportar/importar/PNG y ayuda de manejo |
-| **⏱ Relojes** | Los Relojes de la partida, para avanzarlos sin salir de la Mesa, y crear uno rápido |
+| **🗺️ Mapa** | Nombre, fondo e imagen propia (con ajuste de rejilla), planos de ejemplo, generador de planos, tamaño N×M, rejilla, coordenadas, escala en metros, vista de jugadores, exportar/importar/PNG y ayuda de manejo |
+| **🎭 Narrador** | La conversación con el narrador IA (ver [Narrador IA](#narrador-ia)) |
+
+Seleccionar una ficha no cambia el panel que tengas abierto: sus detalles están en **♟ Fichas** (o en **Detalles**, en la franja del mapa).
 
 **Usar el mapa**
 - **Tocar** una pieza la selecciona y **arrastrar** la mueve.
@@ -76,7 +86,7 @@ Todo lo demás está en [mapas.md](mapas.md).
 
 **Desde la Mesa al dado**
 
-Seleccionar la ficha de un personaje lo pone como «quién actúa» en el panel de dados. El botón **🎲 Tirar** de la franja tira directamente con él.
+Seleccionar la ficha de un personaje lo pone como «quién actúa» en el panel de dados. El botón **🎲 Tirar** de la franja tira directamente con él y abre el panel de Dados.
 
 ---
 
@@ -107,17 +117,17 @@ El **Registro** guarda las tiradas y los cambios importantes. **Limpiar** lo vac
 
 ---
 
-## Aventuras
+## Escenas
 
-![Aventuras listas para jugar](img/ui-aventuras.webp)
+![Escenas y planos disponibles](img/ui-escenas.webp)
 
-- **Aventuras listas para jugar**: *El último tren de Cota Cero* (noir), *La última lanzadera del Sector Cero* (ciencia ficción) y *El eco de las catacumbas* (fantasía). **Jugar esta aventura** carga sus personajes pregenerados, mapas, Relojes y amenazas.
-- **Escenas sueltas**: **Añadir escena** suma el mapa de una escena a tu partida actual.
-- **Planos de ejemplo**: **Abrir como escenario nuevo**.
 - **🎬 Crear escena** abre el creador de escenas a medida: ambiente, terreno, tamaño y unidades.
+- **Planos de ejemplo**: **Abrir como escenario nuevo** añade ese mapa a la partida.
 - **📖 Guía del DJ** y **📚 Manual** llevan a las secciones correspondientes de Reglas.
 
 Cuando hay una partida en curso aparece un resumen («Partida en curso: N personajes · N escenarios · N relojes») con un botón para volver a la Mesa.
+
+Las aventuras completas y las fichas de personajes pregenerados siguen en el **manual** como material de lectura, pero no se cargan en la mesa desde aquí.
 
 ---
 
@@ -132,7 +142,7 @@ Cuando hay una partida en curso aparece un resumen («Partida en curso: N person
   3. **Maniobras especiales**.
   4. Nombre, concepto, color de ficha, casillas de Heridas, Impulso máximo y notas.
 - **Rostro**: ilustración personalizable (**Personalizar rostro**: especie, pelo, ropa, rasgos; **🎲 Otra cara**) o **📷 Subir foto**. **🎲 Rellenar al azar** completa lo que falte.
-- **📚 Pregenerados** añade personajes ya hechos de las aventuras, y **🎲 Aleatorio** crea uno al instante.
+- **🎲 Aleatorio** crea un personaje completo al instante.
 
 **La hoja**
 - **Impulso**: los rombos se pulsan para marcarlo.
@@ -141,7 +151,7 @@ Cuando hay una partida en curso aparece un resumen («Partida en curso: N person
 - **Maniobras**: **Activar (−1)** gasta 1 de Impulso.
 - **Notas y equipo**.
 - **✎ Editar**, **♟ A la mesa** (coloca la ficha en el escenario activo) y **Borrar**.
-- **★ Cierre de aventura**: avance al terminar. Ajusta un Atributo, cambia o afina un Aspecto, o gana una Maniobra.
+- **★ Cierre de sesión**: avance al terminar. Ajusta un Atributo, cambia o afina un Aspecto, o gana una Maniobra.
 
 **Botones de escena**
 - **🌅 Nueva escena**: todos empiezan con 1 de Impulso.
@@ -188,13 +198,13 @@ Las amenazas son PNJ sin hoja: concepto, un Reloj y dos o tres consecuencias.
 
 ## Narrador IA
 
-Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 Narrador**. Se abre como una franja **bajo el tablero**, así el mapa, el grupo y los Relojes siguen a la vista mientras habláis. Necesita tu clave de la API de Anthropic, que se pone en [⚙️ Opciones](#opciones). Funciona con conexión a internet; lo demás de la web sigue funcionando sin ella.
+Un narrador con **Claude** (la IA de Anthropic), en el panel **🎭 Narrador** del lateral derecho, así el mapa sigue a la vista mientras habláis. Necesita tu clave de la API de Anthropic, que se pone en [⚙️ Opciones](#opciones). Funciona con conexión a internet; lo demás de la web sigue funcionando sin ella.
 
-![El narrador bajo el tablero, con la tirada que pide junto a la ficha](img/narrador-mesa.webp)
+![El narrador en el lateral, con la tirada que pide junto a la ficha](img/narrador-mesa.webp)
 
-**Cómo sabe hacer su trabajo.** Al empezar cada partida, el narrador carga su guía, [`prompts/narrador.md`](../prompts/narrador.md): cómo hacer de DJ o de asistente, las reglas que nunca rompe, cómo usar las herramientas y ejemplos. Detrás van las reglas del manual y la aventura en juego. Para retocar cómo se comporta, se edita ese archivo.
+**Cómo sabe hacer su trabajo.** Al empezar cada partida, el narrador carga su guía, [`prompts/narrador.md`](../prompts/narrador.md): cómo hacer de DJ o de asistente, las reglas que nunca rompe, cómo usar las herramientas y ejemplos. Detrás van las reglas del manual. Para retocar cómo se comporta, se edita ese archivo.
 
-**Qué partida queréis (post-prompt).** Antes de empezar, la franja pregunta **🎬 ¿Qué partida queréis?** (también en ⚙️ Opciones). Lo que escribas, por ejemplo «una aventura corta de intriga en un puerto, tono pulp, poco combate», va después de la guía y el narrador lo sigue para elegir y preparar la aventura, sin saltarse las reglas ni los límites.
+**Qué partida queréis (post-prompt).** Antes de empezar, el panel pregunta **🎬 ¿Qué partida queréis?** (también en ⚙️ Opciones). Lo que escribas, por ejemplo «una historia corta de intriga en un puerto, tono pulp, poco combate», va después de la guía y el narrador lo sigue para elegir y preparar la primera escena, sin saltarse las reglas ni los límites.
 
 **Dos modos** (se cambian arriba del panel o en Opciones):
 
@@ -223,21 +233,15 @@ Un narrador con **Claude** (la IA de Anthropic), en **Mesa → 🎭 Narrador**. 
 
 Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje** siempre lo confirma el DJ, también en modo DJ completo; un escenario borrado se puede recuperar. **Los dados los tira siempre la web**, nunca la IA.
 
-**Qué sabe**: las reglas del manual, la guía de la aventura que estéis jugando (si es una de las incluidas) y, en cada mensaje, el estado de la partida: personajes, Relojes, amenazas, lo que hay en el mapa (incluido lo oculto, que en modo DJ no revela) y las últimas tiradas.
+**Qué sabe**: las reglas del manual y, en cada mensaje, el estado de la partida: personajes, Relojes, amenazas, lo que hay en el mapa (incluido lo oculto, que en modo DJ no revela) y las últimas tiradas.
 
 **Cómo se usa**
-- **Plegada**, la franja muestra solo la última respuesta (sin las acciones ya hechas) y el cuadro para escribir. **▲** la despliega con toda la conversación, los botones rápidos, el uso de tokens y **🧹 Nueva**; **▼** la vuelve a plegar. También se puede **deslizar la cabecera** hacia arriba o hacia abajo, o tocarla. **×** la cierra.
-
-  ![La franja desplegada](img/narrador-franja.webp)
-- **En tableta y móvil**, desplegada sube como una hoja sobre el tablero, y al plegarla el mapa vuelve a verse entero. En el móvil, mientras el narrador está abierto, se oculta la barra de escenarios y el grupo queda en una sola fila, para que el mapa tenga más alto; al cerrarlo con **×** vuelven.
-
-  | Plegada | Desplegada |
-  |---|---|
-  | ![Móvil con la franja plegada](img/narrador-movil.webp) | ![Móvil con la franja desplegada](img/narrador-movil-desplegado.webp) |
+- El panel muestra toda la conversación, los botones rápidos, el uso de tokens y **🧹 Nueva**, con el cuadro para escribir abajo. **×** cierra el lateral; las propuestas y la tirada pedida siguen en el mapa aunque abras otro panel (por ejemplo, Dados para tirar).
+- **En tableta y móvil** el panel se abre por encima del mapa, como los demás del lateral.
 - Los **nombres** de personajes y PNJ que están en el mapa salen enlazados en la conversación: al tocarlos se selecciona su ficha y se centra.
 - Con el cuadro de texto activo, **tocar una ficha del mapa escribe su nombre** («Ataco a @Guardia del Concilio») en lugar de moverla.
-- Escribe en el cuadro y pulsa **Intro** o **➤** (**Mayús+Intro** salta de línea). Quién habla se elige **tocando su retrato** en la barra del grupo o en el desplegable: el DJ / la mesa, o un personaje (útil en grupo). **🎤** dicta, si el navegador lo permite.
-- **Tiradas pedidas**: cuando el narrador pide una tirada, aparece una tarjeta **«Personaje · Atributo · 🎲 Tirar»** junto a su ficha en el mapa (o en la franja, si no está en el mapa). Al pulsarla se tira con lo pedido; aún puedes gastar Impulso o activar Maniobras en el panel de dados antes de **✓ Fijar**. El resultado se ve unos segundos sobre la ficha y, en modo DJ, le llega solo al narrador.
+- Escribe en el cuadro y pulsa **Intro** o **➤** (**Mayús+Intro** salta de línea). Quién habla se elige en el desplegable: el DJ / la mesa, o un personaje (útil en grupo). **🎤** dicta, si el navegador lo permite.
+- **Tiradas pedidas**: cuando el narrador pide una tirada, aparece una tarjeta **«Personaje · Atributo · 🎲 Tirar»** junto a su ficha en el mapa (o en el panel del narrador, si no está en el mapa). Al pulsarla se tira con lo pedido; aún puedes gastar Impulso o activar Maniobras en el panel de dados antes de **✓ Fijar**. El resultado se ve unos segundos sobre la ficha y, en modo DJ, le llega solo al narrador.
 - Los botones rápidos lanzan peticiones habituales: *Describe la escena*, *Complicación 7–9*, *Voz de PNJ*, *Ideas* (asistente) o *Empezar*, *Continuar*, *¿Dónde estamos?* (DJ).
 - En cada respuesta: **🔊** la lee en voz alta y **📺** la muestra en la vista de jugadores. En modo DJ completo, la narración puede aparecer sola en la vista de jugadores (Opciones).
 - En modo asistente, al fijar una tirada aparece en el chat con **🎭 Sugerir consecuencias**.
@@ -263,13 +267,13 @@ Cada cambio queda en el **Registro** con 🎭. **Borrar un personaje** siempre l
 | Modelo | Siempre **Claude Haiku 5.5**, el más económico, sin razonamiento extendido. No se puede cambiar. |
 | Coste de la sesión | Desglose por tipo de token, Poner a cero, Exportar costes (CSV), Límite por sesión ($) y Mostrar coste en el registro |
 | Cómo se juega | Asistente del DJ o DJ completo; en solitario o grupo en la mesa (en grupo reparte el protagonismo y nombra a quién le toca) |
-| Qué partida queréis | El **post-prompt**: lo que queréis en esta partida (tipo de aventura, tono, ritmo, temas…). Se añade a la guía del narrador y se aplica desde el siguiente mensaje. También se escribe en la franja del narrador antes de empezar |
+| Qué partida queréis | El **post-prompt**: lo que queréis en esta partida (tipo de historia, tono, ritmo, temas…). Se añade a la guía del narrador y se aplica desde el siguiente mensaje. También se escribe en el panel del narrador antes de empezar |
 | Límites y tono | Lo que quieras evitar o el tono buscado («violencia moderada», «tono pulp»…) |
 | Voz y vista de jugadores | Leer las respuestas en voz alta; mostrar la narración del DJ IA en la vista de jugadores |
 
 El uso de la IA se paga en tu cuenta de Anthropic según lo que se hable. Para que cueste poco:
 - El estado de la mesa (personajes, Relojes, mapa…) solo se envía con el mensaje actual, no se repite en cada mensaje anterior.
-- Las reglas y la aventura van en caché, que cuesta una décima parte.
+- Las reglas van en caché, que cuesta una décima parte.
 - Antes de que una petición se acerque a los 100.000 tokens (a partir de ahí la tarifa es 5 veces más cara), la conversación **se resume sola** y el narrador sigue con el resumen; la conversación visible no se borra.
 
 Una sesión normal debería costar céntimos. La conversación se guarda con la partida (y se exporta con ella); la clave no.
@@ -279,9 +283,9 @@ Una sesión normal debería costar céntimos. La conversación se guarda con la 
 ## Móvil y tableta
 
 **Distribución**
-- Las pestañas pasan a una barra inferior.
-- El panel de la Mesa (Fichas, Añadir, Mapa, Relojes) se abre desde los botones bajo el mapa, como una hoja que sube. Se cierra con × o tocando fuera.
-- El panel de dados se abre con **🎲 Tirar**.
+- Los botones del lateral pasan a una barra inferior.
+- El panel elegido se abre por encima del mapa: en la tableta, desde la derecha; en el móvil, como una hoja que sube. Se cierra con ×, tocando fuera o pulsando otra vez su botón.
+- Escenas y Reglas ocupan toda la pantalla.
 - La franja del mapa ocupa dos filas: herramientas y zoom arriba, y la selección debajo. Las herramientas se desplazan de lado si no caben.
 - El menú contextual sale como una hoja desde abajo.
 
@@ -317,16 +321,15 @@ Cada pantalla tiene su propia dirección: se puede **enlazar**, **guardar en fav
 
 | Dirección | Abre |
 |---|---|
-| `…/#mapa` (o `#mesa`) | La Mesa, con el escenario activo |
+| `…/#mapa` (o `#mesa`) | La Mesa con el lateral cerrado |
 | `…/#mapa/catacumbas` | La Mesa con ese escenario (su nombre en minúsculas, sin tildes y con guiones; si dos se llaman igual, el segundo lleva `-2`) |
-| `…/#narrador` | La Mesa con el narrador IA abierto |
-| `…/#dados` | El panel de dados (en el móvil se abre; en pantallas grandes se resalta) |
-| `…/#aventuras` | Aventuras |
-| `…/#personajes` | Personajes |
+| `…/#dados` | La Mesa con el panel de Dados |
+| `…/#personajes` | La Mesa con el panel de Personajes |
 | `…/#personajes/ilsa-rama-alta` | Personajes, con esa hoja a la vista |
-| `…/#relojes` | Relojes |
-| `…/#amenazas` | Amenazas |
-| `…/#reglas` | Reglas: hoja rápida |
+| `…/#relojes` · `#amenazas` · `#fichas` · `#anadir` · `#escenario` | La Mesa con ese panel (Relojes, Amenazas, Fichas, Añadir o Mapa) |
+| `…/#narrador` | La Mesa con el panel del narrador IA |
+| `…/#escenas` (o `#aventuras`) | La ventana de Escenas |
+| `…/#reglas` | La ventana de Reglas: hoja rápida |
 | `…/#reglas/manual` | El manual, en la sección abierta |
 | `…/#reglas/manual/<sección>` | Una sección concreta del manual |
 | `…/?vista=jugadores` | La vista de jugadores (solo el mapa) |

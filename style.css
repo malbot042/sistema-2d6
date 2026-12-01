@@ -196,21 +196,7 @@ label.inline { display: inline-flex; align-items: center; gap: .4em; }
   min-height: calc(100vh - var(--topbar-h));
 }
 .layout.no-dice { grid-template-columns: minmax(0, 1fr); }
-.layout.no-dice .dice-panel { display: none; }
 .view { padding: 1.2em; min-width: 0; }
-.dice-panel {
-  border-left: 1px solid var(--line);
-  background: var(--panel);
-  padding: 1em;
-  display: flex;
-  flex-direction: column;
-  gap: 1em;
-  position: sticky;
-  top: var(--topbar-h);
-  height: calc(100vh - var(--topbar-h));
-  overflow-y: auto;
-}
-.dice-panel > *, .result > * { min-width: 0; }
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
 
@@ -221,7 +207,6 @@ label.inline { display: inline-flex; align-items: center; gap: .4em; }
 @media (max-width: 960px) {
   .brand small { display: none; }
   .layout { grid-template-columns: 1fr; }
-  .dice-panel { position: static; height: auto; border-left: 0; border-top: 1px solid var(--line); }
   .topbar { position: static; flex-wrap: wrap; }
   .view { padding: 1em; }
 }
@@ -472,20 +457,6 @@ details.more[open] summary { margin-bottom: .6em; }
 .clock-mini.done { border-color: var(--fail); }
 
 /* ---------- Mesa ---------- */
-.party-bar { display: flex; gap: .5em; flex-wrap: wrap; align-items: center; margin-bottom: .8em; }
-.pc-chip {
-  display: flex; align-items: center; gap: .5em; padding: .3em .7em .3em .3em; cursor: pointer;
-  border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px; font: inherit; text-align: left;
-}
-.pc-chip img { width: 38px; height: 38px; border: 2px solid var(--c); }
-.pc-chip b { display: block; font-size: .88em; line-height: 1.1; }
-.pc-chip .mini { font-size: .72em; color: var(--muted); letter-spacing: .05em; }
-.pc-chip .mini .i { color: var(--accent); }
-.pc-chip .mini .h { color: var(--fail); }
-.pc-chip:hover { border-color: var(--accent); }
-.pc-chip.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.pc-chip.down img { filter: grayscale(1); }
-
 .scene-bar { display: flex; gap: .3em; flex-wrap: wrap; align-items: flex-end; border-bottom: 1px solid var(--line); margin-bottom: .8em; }
 .scene-tab {
   font: inherit; cursor: pointer; border: 1px solid var(--line); border-bottom: 0; background: var(--panel-2);
@@ -566,15 +537,12 @@ details.more[open] summary { margin-bottom: .6em; }
   background: var(--fail); color: #fff; font-size: 11px; display: grid; place-items: center; padding: 0 4px;
   pointer-events: none; font-family: var(--font-body);
 }
-.drawer { display: grid; gap: .8em; align-content: start; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .seg button {
   font: inherit; font-size: .85em; border: 0; background: var(--panel); color: var(--muted); padding: .5em .3em; cursor: pointer;
 }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button.active { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
-.drawer .card { padding: .8em; }
-.drawer h3 { margin: 0; font-size: 1em; }
 .face-add { display: flex; flex-wrap: wrap; gap: .35em; }
 .face-add button { border: 2px solid var(--line); border-radius: 50%; padding: 0; background: none; cursor: pointer; }
 .face-add button:hover { border-color: var(--accent); }
@@ -688,7 +656,6 @@ td.l { color: var(--ok); } td.c { color: var(--cost); } td.f { color: var(--fail
 /* =========================================================
    Móvil y tableta
    ========================================================= */
-.fab-dice, .dice-backdrop, .dice-close { display: none; }
 
 /* Barra de la ficha seleccionada, encima del tablero */
 .sel-bar, .place-bar {
@@ -708,26 +675,8 @@ td.l { color: var(--ok); } td.c { color: var(--cost); } td.f { color: var(--fail
   .layout, .layout.no-dice { grid-template-columns: minmax(0, 1fr); }
 
   /* El panel de dados se desliza desde la derecha */
-  .dice-panel, .layout.no-dice .dice-panel {
-    display: flex; position: fixed; z-index: 80; top: 0; right: 0; bottom: 0; height: auto;
-    width: min(400px, 100vw); border-left: 1px solid var(--line); border-top: 0;
-    box-shadow: var(--shadow); transform: translateX(105%); transition: transform .22s ease-out; visibility: hidden;
-  }
-  body.dice-open .dice-panel { transform: none; visibility: visible; }
-  .dice-close { display: inline-grid; position: absolute; top: .6em; right: .6em; z-index: 1; font-size: 1.2em; }
-  .dice-backdrop { position: fixed; inset: 0; z-index: 75; background: rgba(0,0,0,.5); }
-  body.dice-open .dice-backdrop { display: block; }
-
-  .fab-dice {
-    display: inline-flex; align-items: center; gap: .4em; position: fixed; right: 16px; bottom: 16px; z-index: 55;
-    font: inherit; font-weight: 700; font-family: var(--font-head); text-transform: var(--head-transform);
-    background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px;
-    padding: .8em 1.2em; box-shadow: 0 6px 18px rgba(0,0,0,.45); cursor: pointer; font-size: 1em;
-  }
-  body.dice-open .fab-dice { display: none; }
-
   /* Escenas y grupo en una sola fila deslizable */
-  .party-bar > *, .scene-bar > * { flex: none; }
+  .scene-bar > * { flex: none; }
   .scene-tab { white-space: nowrap; }
 
   .mesa-grid { grid-template-columns: 1fr; }
@@ -752,7 +701,6 @@ td.l { color: var(--ok); } td.c { color: var(--cost); } td.f { color: var(--fail
   .tabs button .ico { font-size: 1.6em; }
   .brand > span:last-child { display: block; }
   body { padding-bottom: var(--nav-h); }
-  .fab-dice { bottom: calc(86px + env(safe-area-inset-bottom)); }
   #toasts { bottom: calc(150px + env(safe-area-inset-bottom)); }
 }
 
@@ -772,12 +720,8 @@ td.l { color: var(--ok); } td.c { color: var(--cost); } td.f { color: var(--fail
   .tabs button .lbl { display: block; }
   .tabs button .ico { font-size: 1.75em; }
   body { padding-bottom: var(--nav-h); }
-  .fab-dice { bottom: calc(76px + env(safe-area-inset-bottom)); right: 12px; }
   #toasts { bottom: calc(140px + env(safe-area-inset-bottom)); }
-  .dice-panel, .layout.no-dice .dice-panel { width: 100vw; }
   .view { padding: .8em; }
-  .pc-chip { padding-right: .55em; }
-  .pc-chip img { width: 32px; height: 32px; }
   .sel-bar .btn.ghost { display: none; }
   .dialog { padding: .9em; width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
   .dialog.wide { width: calc(100vw - 16px); }
@@ -902,7 +846,6 @@ td.l { color: var(--ok); } td.c { color: var(--cost); } td.f { color: var(--fail
   /* El pellizco y el desplazamiento del mapa los gestiona la app */
   .board-wrap, .board { touch-action: none; }
 }
-@media (max-width: 1100px) { body.dice-open #toasts { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); } }
 
 /* =========================================================
    Barras de desplazamiento con los colores del estilo
@@ -924,14 +867,11 @@ body[data-tab="mesa"] { overflow: hidden; }
   display: flex; flex-direction: column;
   height: calc(100dvh - var(--topbar-h) - var(--nav-h) - 1.6em); min-height: 360px;
 }
-#tab-mesa .party-bar, #tab-mesa .scene-bar { flex: none; }
+#tab-mesa .scene-bar { flex: none; }
 #tab-mesa .mesa-grid { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) 260px; }
 #tab-mesa .board-area { display: flex; flex-direction: column; min-height: 0; }
 #tab-mesa .board-wrap { flex: 1; height: auto; min-height: 0; max-height: none; }
-#tab-mesa .drawer { min-height: 0; overflow-y: auto; padding-right: 4px; }
-#b-switch, .mesa-dock, .sheet-close { display: none; }
-.drawer-head { display: flex; gap: .4em; align-items: center; }
-.drawer-head .seg { flex: 1; }
+#b-switch { display: none; }
 
 @media (max-width: 1100px) {
   #tab-mesa .mesa-grid { display: flex; flex-direction: column; gap: .5em; }
@@ -942,31 +882,10 @@ body[data-tab="mesa"] { overflow: hidden; }
   #b-switch { display: block; flex: 1; min-width: 0; }
   #tab-mesa .scene-bar { flex-wrap: nowrap; align-items: center; gap: .4em; border-bottom: 0; padding-bottom: .1em; }
   #tab-mesa .scene-bar .btn { margin: 0; }
-  #tab-mesa .party-bar { flex-wrap: wrap; overflow: visible; margin-bottom: .5em; }
 
-  /* Barra bajo el tablero que abre el panel como hoja */
-  .mesa-dock { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4em; flex: none; }
-  .mesa-dock .btn { justify-content: center; padding: .55em .3em; font-size: .9em; }
-  .mesa-dock .dock-dice { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-  body[data-tab="mesa"] .fab-dice { display: none; }
-
-  #tab-mesa .drawer {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 78; max-height: 72dvh; overflow-y: auto;
-    background: var(--bg); padding: 0 .8em calc(.8em + env(safe-area-inset-bottom));
-    border-top: 2px solid var(--accent); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 24px rgba(0,0,0,.45);
-    transform: translateY(105%); visibility: hidden; transition: transform .22s ease-out;
-  }
-  body.sheet-open #tab-mesa .drawer { transform: none; visibility: visible; }
-  body.sheet-open .dice-backdrop { display: block; }
-  .drawer-head { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: .7em 0 .5em; }
-  .sheet-close { display: inline-grid; }
 }
 @media (max-width: 760px) {
-  /* Grupo: solo rostros, sin desplazamiento lateral */
-  #tab-mesa .pc-chip { padding: 2px; border-radius: 50%; }
-  #tab-mesa .pc-chip > span { display: none; }
-  #tab-mesa .party-bar .lbl, #tab-mesa .scene-bar .lbl { display: none; }
-  .mesa-dock .btn { font-size: .78em; }
+  #tab-mesa .scene-bar .lbl { display: none; }
 }
 
 /* Nombres de reloj: la caja crece con el texto en vez de mostrar scroll */
@@ -976,14 +895,9 @@ body[data-tab="mesa"] { overflow: hidden; }
 .layout { min-height: calc(100dvh - var(--topbar-h) - var(--nav-h)); }
 
 /* Con el panel de dados abierto los avisos no tapan la tirada */
-@media (max-width: 1100px) { body.dice-open #toasts { display: none; } }
 /* Pantallas bajas: tirador más compacto */
 @media (max-height: 760px) {
-  .dice-panel { gap: .6em; padding: .7em; }
   .who-pick button img { width: 34px; height: 34px; }
-}
-@media (max-width: 1100px) {
-  .dice-close { position: sticky; top: 0; align-self: flex-end; margin-bottom: -2.8em; z-index: 3; box-shadow: var(--shadow); }
 }
 
 /* =========================================================
@@ -1003,11 +917,6 @@ body[data-tab="mesa"] { overflow: hidden; }
 
 /* Panel con cuatro pestañas */
 .seg { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.drawer .seg button { white-space: nowrap; font-size: .8em; padding: .55em .2em; }
-.mesa-dock { grid-template-columns: repeat(5, 1fr) !important; }
-@media (max-width: 760px) {
-  .mesa-dock .btn { font-size: .7em; padding: .55em .1em; white-space: nowrap; }
-}
 
 /* ---------- Biblioteca de elementos ---------- */
 .lib { gap: .7em; }
@@ -1024,7 +933,6 @@ body[data-tab="mesa"] { overflow: hidden; }
 .lib-item:hover, .lib-item:focus-visible { border-color: var(--accent); }
 .lib-item img { width: 40px; height: 40px; }
 .lib-item span { overflow-wrap: anywhere; }
-.drawer details summary { cursor: pointer; }
 
 /* =========================================================
    Suelos, caminos y muros (rectángulos estirables)
@@ -1269,8 +1177,7 @@ body[data-tab="mesa"] { overflow: hidden; }
 .fog-layer { position: absolute; left: 0; top: 0; pointer-events: none; }
 .fog-layer path { fill: rgba(16, 16, 28, .55); }
 .fog-layer.opaque path { fill: #0d0d13; }
-body.player-view .topbar, body.player-view #tabs, body.player-view .dice-panel, body.player-view .fab-dice,
-body.player-view .dice-backdrop, body.player-view .mesa-dock { display: none !important; }
+body.player-view .topbar, body.player-view #tabs { display: none !important; }
 body.player-view .layout { display: block; padding: 0; margin: 0; max-width: none; }
 body.player-view .view { padding: .4em !important; }
 body.player-view #tab-mesa.active { height: calc(100dvh - .8em); min-height: 0; }
@@ -1331,15 +1238,11 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
   box-shadow: 0 6px 24px rgba(0,0,0,.5); max-height: 30vh; overflow-y: auto;
 }
 /* Cinco pestañas en el panel de la mesa; con el narrador abierto el panel es más ancho */
-.drawer .seg { grid-template-columns: repeat(4, auto); }
-.drawer .seg button { padding: .55em .15em; font-size: .76em; }
 .ai-mode { grid-template-columns: repeat(2, auto) !important; }
 .ai-act { flex-wrap: wrap; }
 .ai-act > small { flex-basis: 100%; }
 .ai-act.hecha > small, .ai-act.descartada > small { flex-basis: auto; }
 /* Barra del móvil: cinco paneles + Tirar */
-@media (max-width: 1280px) { .mesa-dock { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: .3em; } .mesa-dock .btn { padding: .55em .1em; white-space: nowrap; overflow: hidden; } }
-@media (max-width: 760px) { .mesa-dock .btn { font-size: .7em; } }
 
 /* =========================================================
    Narrador en la mesa: franja bajo el tablero, tirada pedida
@@ -1390,11 +1293,6 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
 .ai-roll-res.coste { background: var(--cost); }
 .ai-roll-res.fallo { background: var(--fail); color: #fff; }
 @keyframes ai-res { 0% { opacity: 0; translate: 0 8px; } 5%, 80% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
-.pc-chip.speaking { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); position: relative; }
-.pc-chip.speaking::after { content: '🗣'; position: absolute; top: -8px; right: -6px; font-size: 13px; }
-.party-clocks { display: flex; gap: .3em; margin-left: auto; flex-wrap: wrap; }
-.clock-chip { display: inline-flex; align-items: center; gap: .3em; padding: 2px .45em 2px 2px; font: inherit; font-size: .75em; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
-.clock-chip:hover { border-color: var(--accent); }
 .clock-chip.done { border-color: var(--fail); }
 .clock-chip .lbl { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 760px) {
@@ -1449,7 +1347,6 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
 @media (max-width: 760px) {
   /* El mapa gana alto: sin barra de escenarios (vuelve al cerrar el narrador) y el grupo en una fila */
   body.ai-on #tab-mesa .scene-bar { display: none; }
-  body.ai-on #tab-mesa .party-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .ai-dock:not(.full) .ai-log { max-height: 3.4em; }
   .ai-dock:not(.full) .ai-msg { padding: .3em .5em; }
   .ai-dock-head b { white-space: nowrap; }
@@ -1460,3 +1357,99 @@ body.player-view #tab-mesa .board-wrap { flex: 1; min-height: 0; }
   .ai-dock-head:has(.ai-cost) .ai-title { display: none; }
   .ai-dock.full .ai-cost-live { display: inline; }
 }
+
+/* =========================================================
+   Disposición: el MAPA como vista principal y un lateral derecho que
+   muestra UN panel cada vez (dados, personajes, relojes, amenazas,
+   fichas, añadir, mapa o narrador). Aventuras y Reglas, en ventanas.
+   ========================================================= */
+:root { --side-w: clamp(340px, 30vw, 440px); }
+.layout { grid-template-columns: minmax(0, 1fr) var(--side-w); }
+.layout.no-side { grid-template-columns: minmax(0, 1fr); }
+.layout.no-side .side { display: none; }
+#tab-mesa .mesa-grid { grid-template-columns: minmax(0, 1fr); }
+body.ai-on #tab-mesa .scene-bar { display: flex; }
+.top-actions [data-win].active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.tabs button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); }
+
+.side {
+  border-left: 1px solid var(--line); background: var(--panel);
+  position: sticky; top: var(--topbar-h); height: calc(100dvh - var(--topbar-h));
+  display: flex; flex-direction: column; min-width: 0;
+}
+.side-head { display: flex; align-items: center; gap: .5em; padding: .6em .8em .5em 1em; border-bottom: 1px solid var(--line); flex: none; }
+.side-head h2 { margin: 0; font-size: 1.1em; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-body { flex: 1; min-height: 0; overflow-y: auto; padding: .9em 1em 1.2em; overscroll-behavior: contain; }
+.side-panel { display: none; }
+.side-panel.active { display: block; }
+/* Dados */
+#side-dados.active { display: flex; flex-direction: column; gap: 1em; }
+#side-dados > *, #side-dados .result > * { min-width: 0; }
+/* Los paneles que antes eran páginas: una columna y sin título repetido (ya está en la cabecera) */
+.side-panel > .toolbar > h2, .side-panel > .toolbar > .h2 { display: none; }
+.side-panel .toolbar { flex-wrap: wrap; gap: .4em; }
+.side-panel .grid, .side-panel .sheets, .side-panel .cards, .side-panel .clock-grid { grid-template-columns: minmax(0, 1fr) !important; }
+/* Narrador: ocupa todo el alto del lateral; la conversación se desplaza y la caja de texto queda abajo */
+#side-ia.active { display: flex; flex-direction: column; height: 100%; }
+.side-body:has(#side-ia.active) { padding: .5em .6em .6em; display: flex; flex-direction: column; }
+#side-ia .ai-dock { flex: 1; min-height: 0; margin: 0; display: flex; flex-direction: column; border: 0; padding: 0; background: none; }
+#side-ia .ai-dock .ai-log { flex: 1; min-height: 6em; max-height: none; }
+#side-ia .ai-dock-head { cursor: default; touch-action: auto; }
+#side-ia .ai-dock::before { display: none; }
+
+/* Ventanas sobre el mapa (Escenas, Reglas) */
+.win-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.55); display: grid; place-items: center; padding: 2vh 2vw; }
+.win-backdrop[hidden] { display: none; }
+.win {
+  width: min(1240px, 96vw); height: min(94dvh, 100%); display: flex; flex-direction: column;
+  background: var(--bg); border: 1px solid var(--line); border-top: 3px solid var(--accent);
+  border-radius: calc(var(--radius) + 4px); box-shadow: 0 18px 60px rgba(0,0,0,.6); overflow: hidden;
+}
+.win-head { display: flex; align-items: center; gap: .6em; padding: .7em 1em; border-bottom: 1px solid var(--line); background: var(--panel); flex: none; }
+.win-head h2 { margin: 0; flex: 1; font-size: 1.2em; }
+.win-body { flex: 1; min-height: 0; overflow-y: auto; padding: 1.2em; }
+
+/* Fondo oscuro tras el lateral cuando se abre como hoja */
+.side-backdrop { display: none; }
+
+/* Móvil y tableta: el lateral se abre por encima (desde la derecha en tableta, como hoja abajo en móvil) */
+@media (max-width: 1100px) {
+  .layout, .layout.no-side { grid-template-columns: minmax(0, 1fr); }
+  .side-backdrop { position: fixed; inset: 0; z-index: 75; background: rgba(0,0,0,.5); }
+  .side {
+    position: fixed; z-index: 80; top: 0; right: 0; bottom: var(--nav-h); height: auto;
+    width: min(440px, 100vw); box-shadow: var(--shadow);
+    transform: translateX(105%); visibility: hidden; transition: transform .22s ease-out;
+  }
+  body.sheet-open .side { transform: none; visibility: visible; }
+  body.sheet-open .side-backdrop { display: block; }
+  .layout.no-side .side { display: flex; }
+  .top-actions [data-win] .lbl { display: none; }
+  .win-backdrop { padding: 0; }
+  .win { width: 100vw; height: calc(100dvh - var(--nav-h)); border-radius: 0; align-self: start; }
+}
+@media (max-width: 900px) {
+  .tabs { grid-template-columns: repeat(8, 1fr) !important; }
+}
+@media (max-width: 760px) {
+  .side { width: 100vw; top: auto; max-height: 78dvh; border-left: 0; border-top: 2px solid var(--accent); border-radius: 14px 14px 0 0; transform: translateY(105%); }
+  .tabs button { font-size: .6em; }
+  .tabs button .ico { font-size: 1.6em; }
+}
+@media (max-width: 520px) {
+  /* En el móvil la marca deja solo el dado: así la barra cabe en una fila */
+  .brand > span:last-child { display: none; }
+}
+/* Vista de jugadores: solo el mapa */
+body.player-view .side, body.player-view .win-backdrop, body.player-view .top-actions { display: none !important; }
+/* La barra cabe en una fila: primero se oculta el subtítulo de la marca; después, los textos de las pestañas */
+@media (max-width: 1760px) and (min-width: 1101px) { .brand > span:last-child { display: none; } }
+@media (max-width: 1500px) and (min-width: 1101px) {
+  .tabs button { padding: .45em .55em; }
+  .tabs button .lbl { display: none; }
+  .tabs button .ico { font-size: 1.25em; }
+}
+/* En las ventanas el título ya está en la cabecera */
+.win .tab-panel > .toolbar > h2, .win .tab-panel > .toolbar > .h2 { display: none; }
+.win .tab-panel > .toolbar { justify-content: flex-end; }
+@media (max-width: 1100px) and (min-width: 901px) { .tabs button .lbl { display: none; } .tabs button .ico { font-size: 1.3em; } }

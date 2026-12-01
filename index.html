@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#1d1b18">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="fonts/fonts.css?v=39">
-  <link rel="stylesheet" href="style.css?v=39">
-  <link rel="stylesheet" href="themes/expediente.css?v=39" id="skin-css">
+  <link rel="stylesheet" href="fonts/fonts.css?v=41">
+  <link rel="stylesheet" href="style.css?v=41">
+  <link rel="stylesheet" href="themes/expediente.css?v=41" id="skin-css">
 </head>
 <body>
   <header class="topbar">
@@ -20,21 +20,26 @@
         <small id="brand-sub">Mesa de juego</small>
       </span>
     </button>
-    <nav class="tabs" id="tabs">
-      <button data-tab="mesa" title="Mesa"><span class="ico">🗺️</span><span class="lbl">Mesa</span></button>
-      <button data-tab="aventuras" title="Aventuras"><span class="ico">🧭</span><span class="lbl">Aventuras</span></button>
-      <button data-tab="personajes" title="Personajes"><span class="ico">👥</span><span class="lbl">Personajes</span></button>
-      <button data-tab="relojes" title="Relojes"><span class="ico">⏱️</span><span class="lbl">Relojes</span></button>
-      <button data-tab="amenazas" title="Amenazas"><span class="ico">💀</span><span class="lbl">Amenazas</span></button>
-      <button data-tab="reglas" title="Reglas"><span class="ico">📖</span><span class="lbl">Reglas</span></button>
+    <!-- El mapa es la vista principal; estos botones eligen qué se ve en el lateral derecho (uno cada vez) -->
+    <nav class="tabs" id="tabs" aria-label="Panel lateral">
+      <button data-side="dados" title="Dados (R tira)"><span class="ico">🎲</span><span class="lbl">Dados</span></button>
+      <button data-side="personajes" title="Personajes"><span class="ico">👥</span><span class="lbl">Personajes</span></button>
+      <button data-side="relojes" title="Relojes"><span class="ico">⏱️</span><span class="lbl">Relojes</span></button>
+      <button data-side="amenazas" title="Amenazas y PNJ"><span class="ico">💀</span><span class="lbl">Amenazas</span></button>
+      <button data-side="fichas" title="Fichas del tablero"><span class="ico">♟</span><span class="lbl">Fichas</span></button>
+      <button data-side="anadir" title="Añadir elementos al tablero"><span class="ico">➕</span><span class="lbl">Añadir</span></button>
+      <button data-side="escenario" title="Mapa: fondo, tamaño, escala, niebla, exportar"><span class="ico">🗺️</span><span class="lbl">Mapa</span></button>
+      <button data-side="ia" title="Narrador IA"><span class="ico">🎭</span><span class="lbl">Narrador</span></button>
     </nav>
     <div class="top-actions">
+      <button class="btn ghost" data-win="escenas" title="Escenas y planos de ejemplo (ventana)">🧭 <span class="lbl">Escenas</span></button>
+      <button class="btn ghost" data-win="reglas" title="Hoja rápida y manual (ventana)">📖 <span class="lbl">Reglas</span></button>
       <div class="pop-wrap">
         <button class="btn ghost" id="btn-skin" title="Ambientación y estilo visual">🎨 <span class="lbl">Estilo</span> ▾</button>
         <div class="popover" id="skin-pop" hidden></div>
       </div>
       <button class="icon-btn" id="btn-options" title="Opciones: narrador IA">⚙️</button>
-      <button class="icon-btn" id="btn-dice" title="Mostrar u ocultar el panel de dados">🎲</button>
+      <button class="icon-btn" id="btn-side" title="Mostrar u ocultar el lateral (el mapa se agranda)">⇥</button>
       <div class="pop-wrap">
         <button class="icon-btn" id="btn-menu" title="Partida: guardar, cargar, reiniciar">⋯</button>
         <div class="popover menu-list" id="menu-pop" hidden>
@@ -48,27 +53,50 @@
 
   <main class="layout" id="layout">
     <section class="view">
-      <div class="tab-panel" id="tab-mesa"></div>
-      <div class="tab-panel" id="tab-aventuras"></div>
-      <div class="tab-panel" id="tab-personajes"></div>
-      <div class="tab-panel" id="tab-relojes"></div>
-      <div class="tab-panel" id="tab-amenazas"></div>
-      <div class="tab-panel" id="tab-reglas"></div>
+      <div class="tab-panel active" id="tab-mesa"></div>
     </section>
-    <aside class="dice-panel" id="dice-panel" aria-label="Panel de dados">
-      <button class="icon-btn dice-close" id="dice-close" title="Cerrar el panel de dados">×</button>
-      <div id="roller"></div>
-      <div id="result"></div>
-      <div class="log-wrap">
-        <div class="log-head"><h3>Registro</h3><button class="btn tiny ghost" id="btn-clear-log">Limpiar</button></div>
-        <ol id="log"></ol>
+    <!-- Lateral derecho: un solo panel a la vez -->
+    <aside class="side" id="side" aria-label="Panel lateral">
+      <div class="side-head">
+        <h2 id="side-title"></h2>
+        <button class="icon-btn" id="side-close" title="Cerrar el lateral">×</button>
+      </div>
+      <div class="side-body">
+        <div class="side-panel" id="side-dados">
+          <div id="roller"></div>
+          <div id="result"></div>
+          <div class="log-wrap">
+            <div class="log-head"><h3>Registro</h3><button class="btn tiny ghost" id="btn-clear-log">Limpiar</button></div>
+            <ol id="log"></ol>
+          </div>
+        </div>
+        <div class="side-panel" id="tab-personajes"></div>
+        <div class="side-panel" id="tab-relojes"></div>
+        <div class="side-panel" id="tab-amenazas"></div>
+        <div class="side-panel mesa-side" id="side-fichas"></div>
+        <div class="side-panel mesa-side" id="side-anadir"></div>
+        <div class="side-panel mesa-side" id="side-escenario"></div>
+        <div class="side-panel mesa-side" id="side-ia"></div>
       </div>
     </aside>
   </main>
 
+  <!-- Ventanas sobre el mapa: Escenas y Reglas -->
+  <div class="win-backdrop" id="win-backdrop" hidden>
+    <section class="win" id="win" role="dialog" aria-modal="true" aria-labelledby="win-title">
+      <header class="win-head">
+        <h2 id="win-title"></h2>
+        <button class="icon-btn" id="win-close" title="Cerrar (Esc)">×</button>
+      </header>
+      <div class="win-body">
+        <div class="tab-panel" id="tab-escenas"></div>
+        <div class="tab-panel" id="tab-reglas"></div>
+      </div>
+    </section>
+  </div>
+
   <dialog id="char-dialog" class="dialog"></dialog>
   <dialog id="advance-dialog" class="dialog"></dialog>
-  <dialog id="pregen-dialog" class="dialog wide"></dialog>
   <dialog id="scene-dialog" class="dialog wide"></dialog>
   <dialog id="options-dialog" class="dialog"></dialog>
   <dialog id="choice-dialog" class="dialog small">
@@ -77,17 +105,16 @@
       <div class="choice-btns" id="choice-btns"></div>
     </form>
   </dialog>
-  <div class="dice-backdrop" id="dice-backdrop"></div>
-  <button class="fab-dice" id="fab-dice" title="Abrir el panel de dados (R)">🎲 <span>Tirar</span></button>
+  <div class="side-backdrop" id="side-backdrop"></div>
   <div id="toasts"></div>
 
-  <script src="js/data.js?v=39"></script>
-  <script src="js/portraits.js?v=39"></script>
-  <script src="js/layouts.js?v=39"></script>
-  <script src="js/pieces.js?v=39"></script>
-  <script src="js/manual.js?v=39"></script>
-  <script src="js/prompt.js?v=39"></script>
-  <script src="js/narrador.js?v=39"></script>
-  <script src="js/app.js?v=39"></script>
+  <script src="js/data.js?v=41"></script>
+  <script src="js/portraits.js?v=41"></script>
+  <script src="js/layouts.js?v=41"></script>
+  <script src="js/pieces.js?v=41"></script>
+  <script src="js/manual.js?v=41"></script>
+  <script src="js/prompt.js?v=41"></script>
+  <script src="js/narrador.js?v=41"></script>
+  <script src="js/app.js?v=41"></script>
 </body>
 </html>

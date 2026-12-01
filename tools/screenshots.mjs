@@ -4,9 +4,9 @@
    Uso:  node tools/screenshots.mjs
          (Node 22+ y Chromium o Chrome; CHROME=/ruta si no se llama «chromium»)
    Abre la web en Chromium sin ventana, prepara una partida de
-   ejemplo (la aventura de fantasía y una mazmorra generada con
-   azar de semilla fija, así salen siempre igual) y guarda las
-   capturas en docs/img/*.webp.
+   ejemplo (una partida de fantasía con el plano de las catacumbas
+   y una mazmorra generada con azar de semilla fija, así salen
+   siempre igual) y guarda las capturas en docs/img/*.webp.
    Habla con el navegador por el protocolo de depuración de
    Chrome (WebSocket), sin dependencias. Cada orden tiene un
    límite de 30 s para no quedarse colgado.
@@ -90,23 +90,32 @@ try {
   const D = await connect(tabs.find(x => x.type === 'page').webSocketDebuggerUrl);
   await D.viewport(1440, 900);
   await D.send('Page.navigate', { url });
-  for (let i = 0; i < 50 && (await D.ev('typeof startAdventure').catch(() => '')) !== 'function'; i++) await sleep(200);
+  for (let i = 0; i < 50 && (await D.ev('typeof openSide').catch(() => '')) !== 'function'; i++) await sleep(200);
   await sleep(500);
   // Avisos fuera de las capturas y azar con semilla fija (mismos mapas en cada ejecución)
   await D.ev(`(()=>{const s=document.createElement('style'); s.textContent='#toasts{display:none!important}'; document.head.append(s);
     let a=20251128; Math.random=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};})()`);
 
-  /* Partida de ejemplo: la aventura de fantasía */
-  await D.ev(`startAdventure('eco-catacumbas')`);
-  await sleep(500);
-  await D.ev(`state.tab='mesa'; commit()`);
-  await sleep(500);
+  /* Partida de ejemplo: fantasía, plano de las catacumbas y cuatro personajes */
+  await D.ev(`(()=>{
+    state.tono='fantasia'; state.skin=TONOS.fantasia.skin;
+    const b=applyLayout(newBoard('Catacumbas'),'catacumbas');
+    state.boards=[b]; state.activeBoard=b.id;
+    for(let i=0;i<4;i++){ const c=randomCharacter('fantasia'); addCharacter(c); addCharToBoard(c,b); }
+    const cl=newClock('El ritual avanza', 6, 'amenaza', 'Al completarse, el sello se rompe.');
+    state.clocks.push(cl);
+    state.threats.push({ id:uid(), name:'Sacerdote de ceniza', trait:'Canta el ritual desde el altar', clockId:cl.id, coste:'', fallo:'', full:'', portrait:null, color:'#b07ad6' });
+    const th=state.threats[0];
+    b.tokens.push(threatToken(th,b,{x:11,y:7}));
+    state.tab='mesa'; pendingFit=true; openSide('fichas'); commit();
+  })()`);
+  await sleep(700);
   await D.shot('ui-general');
 
   /* Mapa generado con el grupo en la sala de entrada */
   await D.ev(`(()=>{const b=newBoard('Cripta'); b.cols=24; b.rows=16; state.boards.push(b); state.activeBoard=b.id; GEN.mazmorra(b, genMats());
     const s=b.tokens.find(t=>t.piece==='inicio'); state.characters.forEach((c,i)=>{addCharToBoard(c,b); const t=b.tokens[b.tokens.length-1]; if(s){t.x=s.x+(i%2); t.y=s.y+Math.floor(i/2);} clampToBoard(b,t);});
-    clearSel(); pendingFit=true; state.ui.drawer='anadir'; commit();})()`);
+    clearSel(); pendingFit=true; openSide('anadir'); commit();})()`);
   await sleep(600);
   const mesa = await D.rect('#tab-mesa', 4);
   await D.shot('mapa-pantalla');
@@ -130,7 +139,7 @@ try {
 
   // Biblioteca con favoritos y recientes
   await D.ev(`state.ui.favs=['antorcha','cofre','barril','set:taberna'].filter(id=>findEl(id)); state.ui.recent=['cofre','mesa','set:campamento','emoji:🐉','barril']; renderMesa()`);
-  await D.shot('mapa-biblioteca', await D.rect('#drawer', 2));
+  await D.shot('mapa-biblioteca', await D.rect('#side-anadir', 2));
 
   // Menú contextual sobre una pieza
   const prop = await D.ev(`(()=>{const t=activeBoard().tokens.find(t=>t.piece && !t.charId && !t.hidden && !['puerta','compuerta','inicio'].includes(t.piece)); return [t.x+(t.size||1)/2, t.y+(t.size||1)/2]})()`);
@@ -175,8 +184,8 @@ try {
   await sleep(500);
 
   // Panel Mapa: generador, escala, jugadores y exportar
-  await D.ev(`state.ui.drawer='escenario'; renderMesa()`);
-  await D.shot('mapa-panel', await D.rect('#drawer', 2));
+  await D.ev(`openSide('escenario')`);
+  await D.shot('mapa-panel', await D.rect('#side-escenario', 2));
 
   // Mapa propio de fondo con la rejilla ajustada
   await D.ev(`(()=>{const c=document.createElement('canvas'); c.width=1280; c.height=896; const g=c.getContext('2d');
@@ -187,7 +196,7 @@ try {
     g.fillStyle='#5a4128'; g.font='bold 30px serif'; g.fillText('Mapa dibujado, con su propia cuadrícula', m+15, 896-n-18);
     // 20×14 casillas de 60 px con márgenes de 40 y 28 px: la rejilla casa con escala 1280/1200 y el desplazamiento de los márgenes
     const b=newBoard('Mapa propio'); Object.assign(b,{bg:c.toDataURL('image/jpeg',.85),bgW:1280,bgH:896,cols:20,rows:14,bgS:1280/1200,bgX:-40/60,bgY:-28/60,showGrid:true});
-    state.boards.push(b); state.activeBoard=b.id; pendingFit=true; state.ui.drawer='escenario'; commit();})()`);
+    state.boards.push(b); state.activeBoard=b.id; pendingFit=true; openSide('escenario'); commit();})()`);
   await sleep(500);
   await D.ev(`document.querySelector('.bg-fit').scrollIntoView({block:'center'})`);
   await D.shot('mapa-fondo', mesa);
@@ -205,15 +214,21 @@ try {
 
   /* Resto de secciones (escritorio) */
   await D.viewport(1440, 900);
-  await D.ev(`state.activeBoard=state.boards[0].id; pendingFit=true; state.roller={...state.roller, charId: state.characters[0].id, attr:'agi', aspect:'', estados:[]}; commit(); doRoll()`);
+  await D.ev(`window.scrollTo(0,0); state.activeBoard=state.boards[0].id; pendingFit=true; state.roller={...state.roller, charId: state.characters[0].id, attr:'agi', aspect:'', estados:[]}; commit(); doRoll()`);
   await sleep(1500);
-  await D.shot('ui-dados', await D.rect('#dice-panel', 0));
+  await D.shot('ui-dados', await D.rect('#side', 0));
   await D.ev(`document.querySelector('#result').scrollIntoView({block:'start'})`);
   await D.shot('ui-resultado', await D.rect('#result', 4));
-  for (const tab of ['aventuras', 'personajes', 'relojes', 'amenazas', 'reglas']) {
-    await D.ev(`state.tab='${tab}'; commit(); window.scrollTo(0,0)`);
+  for (const win of ['escenas', 'reglas']) {
+    await D.ev(`openWindow('${win}'); window.scrollTo(0,0)`);
     await sleep(500);
-    await D.shot('ui-' + tab, { x: 0, y: 0, width: 1440, height: 900 });
+    await D.shot('ui-' + win, { x: 0, y: 0, width: 1440, height: 900 });
+  }
+  await D.ev(`openWindow('mesa')`);
+  for (const side of ['personajes', 'relojes', 'amenazas']) {
+    await D.ev(`openSide('${side}'); window.scrollTo(0,0)`);
+    await sleep(500);
+    await D.shot('ui-' + side, { x: 0, y: 0, width: 1440, height: 900 });
   }
 
   /* Narrador IA: respuestas de la API simuladas (no se llama a Claude ni hace falta clave real) */
@@ -227,11 +242,11 @@ try {
       {type:'message_delta', delta:{stop_reason:stop}, usage:{output_tokens:80}}, {type:'message_stop'}]);
     window.fetch = async () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(window.__queue.shift() || __reply([{text:'…'}], 'end_turn'))); c.close(); } }), { status: 200 });
     localStorage.setItem('sd2d6-ia-clave', 'sk-ant-ejemplo');
-    state.aiCfg = { mode: 'dj', players: 'grupo' }; state.ai = null; state.tab = 'mesa'; state.ui.ai = true; state.ui.aiFull = false;
+    state.aiCfg = { mode: 'dj', players: 'grupo' }; state.ai = null; state.tab = 'mesa'; state.ui.aiFull = false;
     // En la cripta generada, con el grupo en la entrada y una amenaza cerca
     const b = state.boards.find(x => x.name === 'Cripta'), s = b.tokens.find(t => t.charId);
     if (!b.tokens.some(t => t.label === state.threats[0].name)) b.tokens.push(threatToken(state.threats[0], b, { x: s.x + 4, y: s.y + 2 }));
-    state.activeBoard = b.id; pendingFit = true; current = null; state.ui.dice = false; commit();
+    state.activeBoard = b.id; pendingFit = true; current = null; openSide('ia'); commit();
   })()`);
   const who = await D.ev(`state.characters[1].name`), npc = await D.ev(`state.threats[0].name`);
   const mesaIA = await D.rect('#tab-mesa', 4);
@@ -242,11 +257,11 @@ try {
   await D.ev(`aiSend('Intento rodearlo sin que me vea', { who: '${who}' })`);
   await sleep(400);
   await D.shot('narrador-mesa', mesaIA);
-  await D.ev(`state.ui.aiFull = true; renderMesa()`);
+  await D.ev(`state.ui.aiFull = true; renderMesaSide()`);
   await D.shot('narrador-franja', await D.rect('#ai-dock', 2));
   // Modo asistente: propuestas en el mapa
   const sp = await D.ev(`(()=>{const t=activeBoard().tokens.find(t=>t.charId); return [t.x, t.y]})()`);
-  await D.ev(`state.ui.aiFull = false; state.ai.roll = null; state.aiCfg = { ...state.aiCfg, mode: 'asistente' }; commit();
+  await D.ev(`state.ui.aiFull = false; state.ai.roll = null; state.aiCfg = { ...state.aiCfg, mode: 'asistente' }; openSide('ia'); commit();
     __queue.push(__reply([{text:'Para un 7–9: el guardia da la alarma y aparece un segundo centinela.'}, {id:'p1', name:'colocar', input:{elemento:'orco', x:${sp[0] + 6}, y:${sp[1] + 3}}}, {id:'p2', name:'mover', input:{ficha:'${npc}', x:${sp[0] + 3}, y:${sp[1]}}}], 'tool_use'),
       __reply([{text:'Acéptalas en el mapa o aquí.'}], 'end_turn'))`);
   await D.ev(`aiSend('Dame una complicación para un 7–9.', { who: 'DJ' })`);
@@ -257,7 +272,7 @@ try {
   await D.ev(`pendingFit=true; render()`);
   await sleep(600);
   await D.shot('narrador-movil', { x: 0, y: 0, width: 390, height: 844 }, 0.75);
-  await D.ev(`state.ui.aiFull = true; render()`);
+  await D.ev(`state.ui.aiFull = true; renderMesaSide()`);
   await sleep(300);
   await D.shot('narrador-movil-desplegado', { x: 0, y: 0, width: 390, height: 844 }, 0.75);
   D.ws.close();
