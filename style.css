@@ -1424,7 +1424,7 @@ body.ai-on #tab-mesa .scene-bar { display: flex; }
   body.sheet-open .side { transform: none; visibility: visible; }
   body.sheet-open .side-backdrop { display: block; }
   .layout.no-side .side { display: flex; }
-  .top-actions [data-win] .lbl { display: none; }
+  .top-actions [data-win] .lbl, .top-actions [data-open-rules] .lbl { display: none; }
   .win-backdrop { padding: 0; }
   .win { width: 100vw; height: calc(100dvh - var(--nav-h)); border-radius: 0; align-self: start; }
 }
@@ -1453,3 +1453,16 @@ body.player-view .side, body.player-view .win-backdrop, body.player-view .top-ac
 .win .tab-panel > .toolbar > h2, .win .tab-panel > .toolbar > .h2 { display: none; }
 .win .tab-panel > .toolbar { justify-content: flex-end; }
 @media (max-width: 1100px) and (min-width: 901px) { .tabs button .lbl { display: none; } .tabs button .ico { font-size: 1.3em; } }
+
+/* ---------- Reglas y manual en su propia pestaña (?solo=1) ---------- */
+/* La página entera es la ventana de Reglas: sin barra, sin mapa y con la lectura a todo el ancho. */
+html.solo body[data-tab="mesa"] { overflow: auto; }
+html.solo .topbar, html.solo .layout, html.solo #side-backdrop { display: none; }
+html.solo .win-backdrop { position: static; display: block; padding: 0; background: none; }
+html.solo .win-backdrop[hidden] { display: none; }
+html.solo .win { width: 100%; height: auto; max-height: none; min-height: 100dvh; border-radius: 0; box-shadow: none; }
+html.solo .win-head { position: sticky; top: 0; z-index: 3; }
+html.solo .win-body { overflow: visible; padding: 1.2em clamp(1em, 4vw, 2.5em) 3em; }
+html.solo #win-close { display: none; }
+.solo-only { display: none; }
+html.solo .solo-only { display: inline-flex; }

@@ -18,15 +18,17 @@
      por zona (bind) decide qué hacer.
    - ?vista=jugadores (PLAYER): la misma web en modo solo mapa,
      sincronizada con la del DJ por el evento «storage».
+   - ?solo=1 (SOLO): la misma web en modo lectura para las Reglas y
+     el manual, sin mesa y sin tocar la partida guardada.
 
    Orden de los bloques (comentarios «---------- Nombre ----------»):
      Estado · Utilidades de interfaz · Probabilidades · Relojes ·
-     Personajes · Tableros · Aventuras y escenas · Escenas a medida ·
+     Personajes · Tableros · Partida y escenarios · Escenas a medida ·
      Render · Inicio · Tirador · Mesa · Vista de jugadores ·
      Niebla de guerra · Mapa (puntero, zoom, regla, colocación) ·
      Selección múltiple y conjuntos · Construir · Generador de planos ·
      Exportar e importar un mapa · Menú contextual · Atajos ·
-     Deshacer · vistas de Personajes, Relojes, Amenazas, Reglas y
+     Deshacer · paneles de Personajes, Relojes y Amenazas · Reglas y
      Manual · Direcciones navegables (#mapa, #dados…) · Eventos · arranque.
    El narrador IA va aparte, en js/narrador.js.
    Documentación ampliada: js/README.md.
@@ -48,6 +50,8 @@ const ASSET_V = new URL(document.currentScript.src).searchParams.get('v') || '';
 const OLD_STORAGE_KEY = 'sd2d6-state-v1';
 // Segunda ventana para la mesa de los jugadores: solo el mapa, sin lo oculto y con la niebla opaca
 const PLAYER = new URLSearchParams(location.search).get('vista') === 'jugadores';
+// Reglas y manual se leen en su propia pestaña: la página es la ventana, sin mesa ni guardado
+const SOLO = new URLSearchParams(location.search).has('solo');
 const CELL = 48;
 const DEFAULT_SCALE = 1.5;  // metros por casilla
 
@@ -148,7 +152,8 @@ let panHintShown = false;
 
 /* El mapa es la vista principal. A la derecha, un lateral muestra UN panel cada vez: dados,
    personajes, relojes, amenazas, fichas, añadir, mapa o narrador. En pantallas estrechas el
-   lateral se abre por encima, como hoja. Escenas y Reglas son ventanas sobre el mapa. */
+   lateral se abre por encima, como hoja. Escenas es una ventana sobre el mapa; Reglas y el
+   manual se abren en su propia pestaña (?solo=1). */
 const SIDE = [['dados', '🎲', 'Dados'], ['personajes', '👥', 'Personajes'], ['relojes', '⏱️', 'Relojes'], ['amenazas', '💀', 'Amenazas y PNJ'],
   ['fichas', '♟', 'Fichas'], ['anadir', '➕', 'Añadir'], ['escenario', '🗺️', 'Mapa'], ['ia', '🎭', 'Narrador']];
 const SIDE_IDS = { dados: 'side-dados', personajes: 'tab-personajes', relojes: 'tab-relojes', amenazas: 'tab-amenazas',
@@ -158,6 +163,7 @@ const isCompact = () => matchMedia('(max-width: 1100px)').matches;
 const sideKey = () => (SIDE_IDS[state.ui.drawer] ? state.ui.drawer : 'dados');
 const sideVisible = () => (isCompact() ? sheetOpen : state.ui.sideOpen !== false);
 function setSheet(v, tab) {
+  if (SOLO) return;   // la pestaña de reglas no tiene lateral
   if (tab) state.ui.drawer = tab;
   if (isCompact()) sheetOpen = v; else state.ui.sideOpen = v;
   if (v && WINDOWS[state.tab]) state.tab = 'mesa';
@@ -169,6 +175,8 @@ function openSide(k, toggle = false) {
   setSheet(true, k);
 }
 function openWindow(k) {
+  if (SOLO) return;   // en modo lectura no hay ventanas: la página ya es Reglas
+  if (k === 'reglas') return openRulesTab();   // Reglas vive en su propia pestaña
   if (k === 'aventuras') k = 'escenas';   // enlaces antiguos
   state.tab = WINDOWS[k] ? k : 'mesa';
   if (isCompact()) sheetOpen = false;
@@ -176,10 +184,22 @@ function openWindow(k) {
   $('#win .win-body').scrollTop = 0;
 }
 
+/* Las reglas y el manual se abren en una pestaña nueva: la mesa sigue en la suya.
+   La misma página se pinta en modo lectura con ?solo=1 (sin barra, mapa ni guardado). */
+function rulesURL(id = '', manual = false) {
+  const base = location.pathname.replace(/[^/]*$/, '');
+  return `${base}index.html?solo=1#reglas${manual ? '/manual' + (id ? '/' + encodeURIComponent(id) : '') : ''}`;
+}
+function openRulesTab(id = '', manual = false) {
+  const url = rulesURL(id, manual);
+  if (!window.open(url, '_blank')) toast('El navegador ha bloqueado la pestaña: permite las ventanas emergentes.', true);
+}
+
 /* Alturas reales de la barra superior y de la inferior, para que las vistas encajen sin scroll. */
 function setChromeVars() {
   const root = document.documentElement.style;
-  root.setProperty('--topbar-h', $('.topbar').offsetHeight + 'px');
+  // En modo lectura la barra que manda es la cabecera de la ventana de Reglas
+  root.setProperty('--topbar-h', $(SOLO ? '.win-head' : '.topbar').offsetHeight + 'px');
   const nav = $('#tabs');
   root.setProperty('--nav-h', getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight + 'px' : '0px');
 }
@@ -187,6 +207,7 @@ function setChromeVars() {
 let saveTimer = null;
 function save() {
   if (PLAYER) return pvSave();
+  if (SOLO) return;   // la página de reglas no toca la partida guardada
   trackUndo();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -716,13 +737,16 @@ function onSceneDialog(e) {
 
 function render() {
   if (PLAYER) { renderChrome(); return renderMesa(); }
+  if (SOLO) state.tab = 'reglas';   // la pestaña de reglas siempre muestra reglas
   if (!WINDOWS[state.tab]) state.tab = 'mesa';
   renderChrome();
-  renderMesa();          // también pinta el panel lateral si es de la mesa (fichas, añadir, mapa, narrador)
-  renderSide();
-  renderRoller();
-  renderResult();
-  renderLog();
+  if (!SOLO) {
+    renderMesa();        // también pinta el panel lateral si es de la mesa (fichas, añadir, mapa, narrador)
+    renderSide();
+    renderRoller();
+    renderResult();
+    renderLog();
+  }
   if (state.tab === 'escenas') renderEscenas();
   else if (state.tab === 'reglas') renderReglas();
 }
@@ -752,6 +776,7 @@ function renderMesaSide() {
 }
 
 function renderChrome() {
+  document.title = SOLO ? 'Reglas · Mesa 2d6' : 'Mesa 2d6';
   document.body.dataset.tono = state.tono;
   document.body.dataset.skin = state.skin;
   // El mapa es siempre la base; la ventana abierta va en data-win y no cambia el alto ni el scroll
@@ -774,7 +799,7 @@ function renderChrome() {
   document.body.classList.toggle('sheet-open', compact && open);
   document.body.dataset.side = open ? k : '';
   $('#btn-side').classList.toggle('active', open);
-  // Ventanas sobre el mapa (Escenas, Reglas)
+  // Ventana sobre el mapa (Escenas); en modo lectura, la página entera (Reglas)
   const win = WINDOWS[state.tab];
   $('#win-backdrop').hidden = !win;
   if (win) $('#win-title').textContent = win;
@@ -3554,6 +3579,7 @@ function highlightManual() {
 }
 
 function openManual(id) {
+  if (!SOLO) return openRulesTab(id, true);
   state.tab = 'reglas';
   state.ui.rules = 'manual';
   if (id) state.ui.manual = id;
@@ -3716,8 +3742,8 @@ function quickRefHTML() {
    usar «atrás» y «adelante» del navegador.
      #mapa[/<escenario>]  la Mesa (alias #mesa)       #dados        panel de dados
      #narrador            la Mesa con el narrador IA abierto
-     #aventuras · #personajes[/<nombre>] · #relojes · #amenazas
-     #reglas (hoja rápida) · #reglas/manual[/<sección>]
+     #escenas (o #aventuras) · #personajes[/<nombre>] · #relojes · #amenazas
+     #reglas (hoja rápida) · #reglas/manual[/<sección>]  →  página de lectura
    La dirección se calcula del estado (routeOf) y se escribe al pintar (syncRoute);
    al abrir un enlace o ir atrás se aplica al estado (applyRoute). */
 // Cada panel del lateral y cada ventana tiene su dirección
@@ -3779,6 +3805,8 @@ function applyRoute(hash) {
     if (b && b.id !== state.activeBoard) { state.activeBoard = b.id; clearSel(); pendingFit = true; }
   } else if (head === 'escenas' || head === 'aventuras') state.tab = 'escenas';
   else if (head === 'reglas') {
+    // Reglas vive en su propia página: un enlace #reglas abre ahí mismo el modo lectura
+    if (!SOLO) { location.replace(rulesURL(rest[1] || '', rest[0] === 'manual')); return; }
     state.tab = 'reglas';
     state.ui.rules = rest[0] === 'manual' ? 'manual' : 'quick';
     if (rest[1] && MANUAL.some(m => m.id === rest[1])) state.ui.manual = rest[1];
@@ -3797,7 +3825,9 @@ function bindReglas() {
     if (!t) return;
     if (t.dataset.rules) { state.ui.rules = t.dataset.rules; commit(); }
     else if (t.dataset.man) {
+      if (!SOLO) return openRulesTab(t.dataset.man, true);
       state.ui.manual = t.dataset.man;
+      state.ui.rules = 'manual';   // «Leer más en el manual» salta de la hoja rápida al manual
       commit();
       $('#man-body')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -3839,6 +3869,7 @@ function bind() {
     if (b) openSide(b.dataset.side, true);
   });
   $$('[data-win]').forEach(b => b.addEventListener('click', () => openWindow(state.tab === b.dataset.win ? 'mesa' : b.dataset.win)));
+  $$('[data-open-rules]').forEach(b => b.addEventListener('click', () => openRulesTab()));
   $('#win-close').addEventListener('click', () => openWindow('mesa'));
   $('#win-backdrop').addEventListener('click', e => { if (e.target.id === 'win-backdrop') openWindow('mesa'); });
   $('#side-close').addEventListener('click', () => setSheet(false));
@@ -3920,7 +3951,7 @@ function bind() {
   });
   $('#btn-clear-log').addEventListener('click', () => { state.log = []; commit(); });
 
-  /* Clics globales: navegación, relojes, aventuras, cierre de menús */
+  /* Clics globales: navegación, relojes, escenas, cierre de menús */
   document.addEventListener('click', e => {
     if (!e.target.closest('.pop-wrap')) closePopovers();
     const seg = e.target.closest('.clock-svg path[data-seg]');
@@ -3942,7 +3973,10 @@ function bind() {
     else if (d.scroll) $('#' + d.scroll)?.scrollIntoView({ behavior: 'smooth' });
     else if (d.openLayout) openLayoutAsBoard(d.openLayout);
     else if (d.newScene !== undefined) openSceneDialog(d.newScene || undefined);
-    else if (d.manual !== undefined) openManual(d.manual);
+    else if (d.manual !== undefined) {
+      if (SOLO) openManual(d.manual);
+      else openRulesTab(d.manual || '', true);
+    }
   });
 
   /* Mesa */
@@ -4385,12 +4419,13 @@ function bind() {
   });
 
   /* Otra ventana (la vista de jugadores o la del DJ) ha guardado cambios */
-  addEventListener('storage', e => { if (e.key === STORAGE_KEY && e.newValue) applyExternal(e.newValue); });
+  addEventListener('storage', e => { if (!SOLO && e.key === STORAGE_KEY && e.newValue) applyExternal(e.newValue); });
 
   /* Atajo: «R» para tirar (si no se está escribiendo) */
   addEventListener('keyup', e => { if (e.key === ' ') spaceDown = false; });
   addEventListener('blur', () => (spaceDown = false));
   document.addEventListener('keydown', e => {
+    if (SOLO) return;
     if (e.key === ' ' && state.tab === 'mesa' && !e.target.closest('input, textarea, select, button, dialog')) { spaceDown = true; e.preventDefault(); return; }
     if (e.key === 'Escape') {
       closePopovers();

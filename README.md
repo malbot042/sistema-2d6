@@ -4,7 +4,7 @@ Web para dirigir y jugar partidas con el **Sistema Dinámico 2d6**, un juego de 
 
 🎲 **Jugar ahora:** [malbot042.github.io/sistema-2d6](https://malbot042.github.io/sistema-2d6/)
 
-📖 **Reglas, manual y aventuras completas:** dentro de la web, en **📖 Reglas → 📚 Manual y aventuras**, o aquí en [docs/manual.md](docs/manual.md).
+📖 **Reglas, manual y aventuras completas:** dentro de la web, en **📖 Reglas → 📚 Manual y aventuras** (se abre en una pestaña nueva), o aquí en [docs/manual.md](docs/manual.md).
 
 🗺 **Guía para crear mapas:** [docs/mapas.md](docs/mapas.md) · 🧭 **Cómo funciona la interfaz, sección a sección:** [docs/ui.md](docs/ui.md)
 
@@ -32,10 +32,10 @@ La partida se guarda sola en el navegador de quien la abre. Para pasarla a otro 
 - **Tirador de dados guiado**: quién actúa, con qué Atributo, Aspecto favorable y Estados; probabilidades en vivo, gasto de Impulso antes de fijar el resultado y aplicación del coste (Estado, Herida o Reloj).
 - **Personajes**: creación con comprobación del reparto de Atributos, Aspectos, Maniobras, Impulso, Heridas y avance al cerrar la sesión; editor de rostro (especie, pelo, ropa, rasgos) o foto propia.
 - **Relojes y amenazas** de 4, 6 u 8 segmentos.
-- **Reglas**: hoja rápida de una página y el manual completo con buscador (reglas, módulos 1–5, apéndices, aventuras y pregenerados).
+- **Reglas**: hoja rápida de una página y el manual completo con buscador (reglas, módulos 1–5, apéndices, aventuras y pregenerados), en una pestaña propia para consultarlos sin tapar la mesa.
 - **Seis estilos visuales** agrupados por ambientación: Expediente, Neón mutante, Puente holográfico, Terminal, Pergamino y Grimorio.
 
-**Organización**: el **mapa** es la vista principal y a la derecha un **lateral** muestra un panel cada vez (🎲 Dados, 👥 Personajes, ⏱️ Relojes, 💀 Amenazas, ♟ Fichas, ➕ Añadir, 🗺️ Mapa o 🎭 Narrador), sin vistas repetidas; **Escenas** y **Reglas** se abren en una ventana sobre el mapa.
+**Organización**: el **mapa** es la vista principal y a la derecha un **lateral** muestra un panel cada vez (🎲 Dados, 👥 Personajes, ⏱️ Relojes, 💀 Amenazas, ♟ Fichas, ➕ Añadir, 🗺️ Mapa o 🎭 Narrador), sin vistas repetidas; **Escenas** se abre en una ventana sobre el mapa y **📖 Reglas** (con el manual) en una pestaña nueva, así la partida sigue en la suya.
 
 Cada pantalla tiene su dirección (`#mapa`, `#mapa/<escenario>`, `#dados`, `#personajes`, `#relojes`, `#amenazas`, `#narrador`, `#reglas/manual/<sección>`…), así que se puede enlazar y el botón **atrás** del navegador funciona; la lista completa está en [docs/ui.md](docs/ui.md#direcciones-de-cada-pantalla).
 

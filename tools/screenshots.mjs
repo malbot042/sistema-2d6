@@ -219,7 +219,7 @@ try {
   await D.shot('ui-dados', await D.rect('#side', 0));
   await D.ev(`document.querySelector('#result').scrollIntoView({block:'start'})`);
   await D.shot('ui-resultado', await D.rect('#result', 4));
-  for (const win of ['escenas', 'reglas']) {
+  for (const win of ['escenas']) {
     await D.ev(`openWindow('${win}'); window.scrollTo(0,0)`);
     await sleep(500);
     await D.shot('ui-' + win, { x: 0, y: 0, width: 1440, height: 900 });
@@ -275,6 +275,14 @@ try {
   await D.ev(`state.ui.aiFull = true; renderMesaSide()`);
   await sleep(300);
   await D.shot('narrador-movil-desplegado', { x: 0, y: 0, width: 390, height: 844 }, 0.75);
+
+  // Reglas y manual: su propia pestaña (?solo=1), sin mesa ni barra
+  await D.viewport(1440, 900);
+  await D.send('Page.navigate', { url: url + '?solo=1#reglas' });
+  for (let i = 0; i < 40 && !(await D.ev(`document.querySelector('#tab-reglas')?.innerHTML.length > 0`).catch(() => false)); i++) await sleep(200);
+  await sleep(500);
+  await D.ev('window.scrollTo(0,0)');
+  await D.shot('ui-reglas', { x: 0, y: 0, width: 1440, height: 900 });
   D.ws.close();
 } finally {
   chrome.kill();

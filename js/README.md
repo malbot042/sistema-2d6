@@ -168,10 +168,11 @@ La aplicación completa. Está ordenado por bloques, señalados con comentarios 
 | Tableros | Medidas de las fichas (`tW`, `tH`), capas (`LAYER_RANK`, `stackOrder`, `topZ`), huecos libres, `applyLayout` |
 | Escenas y planos | Cargar un plano de ejemplo como escenario |
 | Escenas a medida | El creador de escenas (kits, terreno, unidades por bando) |
-| Render | `render()` y la barra superior; los paneles del lateral (`renderSide`, `renderMesaSide`) y las ventanas (`renderEscenas`, `renderReglas`) |
+| Render | `render()` y la barra superior; los paneles del lateral (`renderSide`, `renderMesaSide`), la ventana de Escenas (`renderEscenas`) y la página de Reglas (`renderReglas`) |
 | Tirador | Panel de dados: construir la tirada, tirar, Impulso, fijar y aplicar costes |
 | **Mesa** | `renderMesa`, `boardHTML` (tablero, fichas, niebla, regla), `finishBoard` (zoom), franja del mapa, `tokenHTML`, lateral (Dados, Personajes, Relojes, Amenazas, Fichas, Añadir, Mapa y Narrador), biblioteca (`findEl`, favoritos, recientes, emoji) |
 | Vista de jugadores | `PLAYER`, `renderPlayer`, `pvSave` (solo posiciones de los personajes) y `applyExternal` (sincronía entre ventanas por el evento `storage`) |
+| Reglas en su pestaña | `SOLO` (`?solo=1`), `rulesURL` y `openRulesTab` (abren la pestaña), `renderReglas` y el manual con buscador |
 | Niebla de guerra | `fogSVG`, pincel y zonas |
 | Mapa: arrastre, zoom, regla… | Puntero unificado (ratón y táctil): `onBoardPointerDown/Move/Up`, pellizco, `setZoom`, `applyView`, colocación con vista previa, `setTool` |
 | Selección múltiple y conjuntos | `selectIds`, marco, mover y girar grupos, `makeSet`, `placeSet`, `multiAction` |
@@ -181,7 +182,7 @@ La aplicación completa. Está ordenado por bloques, señalados con comentarios 
 | Menú contextual | Botón derecho / mantener pulsado: una pieza, varias o una casilla |
 | Atajos de teclado | `mapKey` |
 | Deshacer y rehacer | Instantáneas del tablero activo (`trackUndo`, `undo`) |
-| Personajes, Relojes, Amenazas, Reglas, Manual (vistas) | Paneles del lateral y ventanas, y sus diálogos |
+| Personajes, Relojes, Amenazas, Reglas, Manual (vistas) | Paneles del lateral, la ventana de Escenas y la página de Reglas, y sus diálogos |
 | Direcciones navegables | `#mapa/<escenario>`, `#dados`, `#personajes/<nombre>`, `#escenas`, `#reglas/manual/<sección>`…: `routeOf` calcula la dirección del estado, `syncRoute` la escribe al pintar (añadiendo al historial) y `applyRoute` la aplica al abrir un enlace o ir atrás |
 | **Eventos** | `bind()`: un oyente por zona (delegación de eventos) que despacha por `data-*` |
 | Arranque (final) | Registro de `sw.js` y del manifiesto, `bind()`, primer `render()` |

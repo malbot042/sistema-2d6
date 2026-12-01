@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mesa 2d6</title>
+  <!-- Reglas y manual se abren en su propia pestaña (?solo=1): la clase evita el parpadeo de la mesa -->
+  <script>if (new URLSearchParams(location.search).has('solo')) document.documentElement.classList.add('solo');</script>
   <meta name="theme-color" content="#1d1b18">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="fonts/fonts.css?v=41">
-  <link rel="stylesheet" href="style.css?v=41">
-  <link rel="stylesheet" href="themes/expediente.css?v=41" id="skin-css">
+  <link rel="stylesheet" href="fonts/fonts.css?v=42">
+  <link rel="stylesheet" href="style.css?v=42">
+  <link rel="stylesheet" href="themes/expediente.css?v=42" id="skin-css">
 </head>
 <body>
   <header class="topbar">
@@ -33,7 +35,7 @@
     </nav>
     <div class="top-actions">
       <button class="btn ghost" data-win="escenas" title="Escenas y planos de ejemplo (ventana)">🧭 <span class="lbl">Escenas</span></button>
-      <button class="btn ghost" data-win="reglas" title="Hoja rápida y manual (ventana)">📖 <span class="lbl">Reglas</span></button>
+      <button class="btn ghost" data-open-rules title="Hoja rápida y manual (pestaña nueva)">📖 <span class="lbl">Reglas</span></button>
       <div class="pop-wrap">
         <button class="btn ghost" id="btn-skin" title="Ambientación y estilo visual">🎨 <span class="lbl">Estilo</span> ▾</button>
         <div class="popover" id="skin-pop" hidden></div>
@@ -81,11 +83,12 @@
     </aside>
   </main>
 
-  <!-- Ventanas sobre el mapa: Escenas y Reglas -->
+  <!-- Ventana sobre el mapa: Escenas (Reglas y manual se abren en su propia pestaña) -->
   <div class="win-backdrop" id="win-backdrop" hidden>
     <section class="win" id="win" role="dialog" aria-modal="true" aria-labelledby="win-title">
       <header class="win-head">
         <h2 id="win-title"></h2>
+        <a class="btn ghost solo-only" href="index.html" title="Abrir la mesa en esta pestaña">🗺 Mesa</a>
         <button class="icon-btn" id="win-close" title="Cerrar (Esc)">×</button>
       </header>
       <div class="win-body">
@@ -108,13 +111,13 @@
   <div class="side-backdrop" id="side-backdrop"></div>
   <div id="toasts"></div>
 
-  <script src="js/data.js?v=41"></script>
-  <script src="js/portraits.js?v=41"></script>
-  <script src="js/layouts.js?v=41"></script>
-  <script src="js/pieces.js?v=41"></script>
-  <script src="js/manual.js?v=41"></script>
-  <script src="js/prompt.js?v=41"></script>
-  <script src="js/narrador.js?v=41"></script>
-  <script src="js/app.js?v=41"></script>
+  <script src="js/data.js?v=42"></script>
+  <script src="js/portraits.js?v=42"></script>
+  <script src="js/layouts.js?v=42"></script>
+  <script src="js/pieces.js?v=42"></script>
+  <script src="js/manual.js?v=42"></script>
+  <script src="js/prompt.js?v=42"></script>
+  <script src="js/narrador.js?v=42"></script>
+  <script src="js/app.js?v=42"></script>
 </body>
 </html>

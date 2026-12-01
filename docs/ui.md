@@ -26,7 +26,7 @@ Recorrido por la web, sección a sección. Las reglas del juego están en [manua
 
 - El **mapa** es la vista principal: siempre está a la vista.
 - A la derecha, un **lateral** muestra **un panel cada vez**: Dados, Personajes, Relojes, Amenazas, Fichas, Añadir, Mapa o Narrador. Se elige con los botones de la barra superior; pulsar el que ya está abierto (o **×**) lo cierra y el mapa se agranda.
-- **Escenas** y **Reglas** se abren en una **ventana** sobre el mapa, que se cierra con **×**, **Esc** o tocando fuera.
+- **Escenas** se abre en una **ventana** sobre el mapa, que se cierra con **×**, **Esc** o tocando fuera. **📖 Reglas** (hoja rápida y manual) se abre en una **pestaña nueva** del navegador: la mesa sigue en la suya.
 - En el móvil y la tableta el lateral se abre por encima del mapa (ver [Móvil y tableta](#móvil-y-tableta)).
 - La web abre la **Mesa**, con tu partida en curso o limpia si es la primera vez.
 
@@ -38,7 +38,8 @@ Recorrido por la web, sección a sección. Las reglas del juego están en [manua
 |---|---|
 | Logotipo | Vuelve a la Mesa |
 | 🎲 👥 ⏱️ 💀 ♟ ➕ 🗺️ 🎭 | Eligen el panel del lateral derecho: Dados, Personajes, Relojes, Amenazas, Fichas, Añadir, Mapa y Narrador (uno cada vez). En el móvil van abajo |
-| **🧭 Escenas** · **📖 Reglas** | Abren su ventana sobre el mapa |
+| **🧭 Escenas** | Abre su ventana sobre el mapa |
+| **📖 Reglas** | Abre la hoja rápida y el manual en una pestaña nueva del navegador (la mesa sigue en la suya) |
 | **⚙️ Opciones** | Configuración del narrador IA: clave, modo de juego y voz (ver [Opciones](#opciones)) |
 | **🎨 Estilo** | Elige uno de los seis estilos visuales: Expediente, Neón mutante, Puente holográfico, Terminal, Pergamino y Grimorio. Cada estilo pertenece a una **ambientación** (urbano-noir, ciencia ficción o fantasía), que fija los nombres de los Estados, los rostros generados y el género por defecto de la biblioteca |
 | **⇥** | Muestra u oculta el lateral derecho |
@@ -188,11 +189,13 @@ Las amenazas son PNJ sin hoja: concepto, un Reloj y dos o tres consecuencias.
 
 ## Reglas
 
-![Reglas: hoja rápida y manual](img/ui-reglas.webp)
+![Reglas: hoja rápida y manual, en su propia pestaña](img/ui-reglas.webp)
+
+**📖 Reglas** abre las reglas en una **pestaña nueva** del navegador: la mesa se queda en su pestaña, con el mapa y el lateral como estaban. La página es solo de lectura, no toca la partida guardada y lleva su enlace **🗺 Mesa** para volver.
 
 - **⚡ Hoja rápida**: todo el sistema en una página (tirada, bandas, Impulso, Estados, Heridas, Relojes).
 - **📚 Manual y aventuras**: el manual completo con **buscador** (reglas, módulos 1–5, apéndices, aventuras y pregenerados) y un índice lateral.
-- **📖 Guía del DJ**.
+- **📚 Manual** (en la ventana 🧭 Escenas) abre directamente el manual en esa misma pestaña.
 
 ---
 
@@ -285,7 +288,7 @@ Una sesión normal debería costar céntimos. La conversación se guarda con la 
 **Distribución**
 - Los botones del lateral pasan a una barra inferior.
 - El panel elegido se abre por encima del mapa: en la tableta, desde la derecha; en el móvil, como una hoja que sube. Se cierra con ×, tocando fuera o pulsando otra vez su botón.
-- Escenas y Reglas ocupan toda la pantalla.
+- Escenas ocupa toda la pantalla. Reglas se abre en una pestaña nueva, así que al cerrarla vuelves a la mesa tal cual.
 - La franja del mapa ocupa dos filas: herramientas y zoom arriba, y la selección debajo. Las herramientas se desplazan de lado si no caben.
 - El menú contextual sale como una hoja desde abajo.
 
@@ -329,9 +332,9 @@ Cada pantalla tiene su propia dirección: se puede **enlazar**, **guardar en fav
 | `…/#relojes` · `#amenazas` · `#fichas` · `#anadir` · `#escenario` | La Mesa con ese panel (Relojes, Amenazas, Fichas, Añadir o Mapa) |
 | `…/#narrador` | La Mesa con el panel del narrador IA |
 | `…/#escenas` (o `#aventuras`) | La ventana de Escenas |
-| `…/#reglas` | La ventana de Reglas: hoja rápida |
-| `…/#reglas/manual` | El manual, en la sección abierta |
-| `…/#reglas/manual/<sección>` | Una sección concreta del manual |
+| `…/#reglas` | La página de Reglas: hoja rápida (modo lectura, `?solo=1`) |
+| `…/#reglas/manual` | El manual, en la sección abierta (modo lectura) |
+| `…/#reglas/manual/<sección>` | Una sección concreta del manual (modo lectura) |
 | `…/?vista=jugadores` | La vista de jugadores (solo el mapa) |
 
 `…` es la dirección de la web, por ejemplo `https://malbot042.github.io/sistema-2d6/#relojes`.
