@@ -535,6 +535,24 @@ function isBlankBoard(b) {
   return !b.tokens.length && !b.bg;
 }
 
+/* Borra una escena tras confirmarlo. Si era la única, queda un tablero vacío en su lugar. */
+function deleteBoard(b) {
+  if (!b) return;
+  const n = b.tokens.length;
+  confirmBox(`¿Borrar la escena «${b.name}»${n ? ` y sus ${n} ${n === 1 ? 'ficha' : 'fichas'}` : ''}?`).then(ok => {
+    if (!ok) return;
+    const i = state.boards.indexOf(b);
+    state.boards = state.boards.filter(x => x !== b);
+    if (!state.boards.length) state.boards.push(newBoard('Escenario 1'));
+    if (!boardById(state.activeBoard)) state.activeBoard = state.boards[Math.max(0, Math.min(i, state.boards.length) - 1)].id;
+    clearSel();
+    pendingFit = true;
+    addLog(`Escena «${b.name}» borrada`);
+    toast(`Escena «${b.name}» borrada.`);
+    commit();
+  });
+}
+
 /* ---------- Partida y escenarios ---------- */
 
 function hasGame() {
@@ -835,13 +853,21 @@ function renderEscenas() {
       <button class="btn ghost" data-new-scene="">🎬 Crear escena</button>
       <button class="btn ghost" data-manual="">📚 Manual</button>
     </div>
-    <p class="muted">Crea una escena a medida o abre un plano de ejemplo como escenario nuevo. Los personajes, Relojes y amenazas se gestionan en el lateral.</p>
+    <p class="muted">Crea una escena a medida o abre un plano (de ejemplo o al azar) como escena nueva. Los personajes, Relojes y amenazas se gestionan en el lateral.</p>
     ${hasGame() ? (() => {
       const nc = state.characters.length, nb = nBoards, nk = state.clocks.length;
       return `<div class="card continue">
       <span class="grow">Partida en curso: <b>${nc}</b> ${nc === 1 ? 'personaje' : 'personajes'} · <b>${nb}</b> ${nb === 1 ? 'escenario' : 'escenarios'} · <b>${nk}</b> ${nk === 1 ? 'reloj' : 'relojes'}</span>
       <button class="btn" data-goto="mesa">Volver a la mesa →</button></div>`;
     })() : ''}
+
+    ${nBoards ? `<div class="section-head"><h2>Tus escenas</h2><small>Toca una para abrirla; 🗑 la borra</small></div>
+    <div class="map-gallery my-scenes">${state.boards.filter(b => !isBlankBoard(b)).map(b => `
+      <div class="my-scene">
+        <button class="map-thumb ${b.id === state.activeBoard ? 'active' : ''}" data-open-board="${b.id}" title="Abrir «${esc(b.name)}»"><img src="${boardThumb(b)}" alt=""><span>${esc(b.name)} · ${b.tokens.length} ${b.tokens.length === 1 ? 'ficha' : 'fichas'}</span></button>
+        <button class="icon-btn danger del-scene" data-del-board="${b.id}" title="Borrar «${esc(b.name)}»" aria-label="Borrar «${esc(b.name)}»">🗑</button>
+      </div>`).join('')}
+    </div>` : ''}
 
     <div class="section-head"><h2>Crea tu escena</h2><small>Elige ambiente, tamaño N×M y qué hay en el tablero</small></div>
     <div class="kit-grid">
@@ -854,10 +880,14 @@ function renderEscenas() {
         </button>`).join('')}
     </div>
 
-    <div class="section-head"><h2>Planos de ejemplo</h2><small>Hechos con elementos: todo se puede mover, estirar o quitar</small></div>
+    <div class="section-head" id="planos"><h2>Planos</h2><small>Cada uno se abre como escena nueva: lo que ya tienes no se toca</small></div>
+    <div class="sec-title">🎲 Al azar <small>uno distinto cada vez, según el género</small></div>
+    <div class="gen-row">${GENERATORS.map(([k, ico, n]) => `<button class="btn ghost" data-gen="${k}" title="Escena nueva con un plano de ${n.toLowerCase()} al azar">${ico} ${n}</button>`).join('')}</div>
+    <div class="sec-title">De ejemplo <small>siempre el mismo plano</small></div>
     <div class="map-gallery">${Object.entries(LAYOUTS).map(([id, L]) => `
-      <button class="map-thumb" data-open-layout="${id}" title="Abrir como escenario nuevo"><img src="${layoutThumb(id)}" alt=""><span>${esc(L.name)}</span></button>`).join('')}
-    </div>`;
+      <button class="map-thumb" data-open-layout="${id}" title="Escena nueva con el plano «${esc(L.name)}»"><img src="${layoutThumb(id)}" alt=""><span>${esc(L.name)}</span></button>`).join('')}
+    </div>
+    <small class="muted">Todo se puede mover, estirar o quitar. Para un plano a medida usa 🔨 Construir sobre el mapa.</small>`;
 }
 
 /* ---------- Tirador ---------- */
@@ -1103,6 +1133,7 @@ function renderMesa(opts = {}) {
       ${state.boards.map(x => `<button class="scene-tab ${x.id === b.id ? 'active' : ''}" data-board="${x.id}" title="${x.tokens.length} fichas">
         <img src="${boardThumb(x)}" alt="">${esc(x.name)}</button>`).join('')}
       <select id="b-switch" aria-label="Escenario">${state.boards.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>🗺 ${esc(x.name)}</option>`).join('')}</select>
+      <button class="btn ghost tiny danger" id="b-del-bar" title="Borrar la escena «${esc(b.name)}»" aria-label="Borrar esta escena">🗑</button>
       <button class="btn ghost tiny" id="b-new" title="Crear una escena con terreno, tamaño y fichas">+ Escena</button>
       <button class="btn ghost tiny" data-player-view title="Abre otra ventana solo con el mapa para los jugadores (tele, proyector, segunda pantalla)">📺 <span class="lbl">Vista de </span>jugadores</button>
       <button class="btn ghost tiny" id="b-blank" title="Añadir un tablero vacío">+ <span class="lbl">Tablero </span>vacío</button>
@@ -1514,9 +1545,6 @@ function freeCellCenter(b, s = 1) {
   return freeCell(b, null, s);
 }
 
-const EMOJIS = [...'🐉🐺🐍🕷️🦇🐀🐗🐴🦅🐙🦈👻💀🧟🧛🧙🧝🤖👽👾🕯️🔥💧❄️⚡☠️💣🧨🗝️🔑💎💰👑🗡️⚔️🏹🛡️🪓🔫🧪📜📖🗺️🧭⚓🚪🪜🪤⛓️🪦⚰️🏺🍄🌲🌵🪨🌋⛺🏰🛸🚀🚗🚓🚑🛶📦🎁🧰💻📡🎯⭐❗❓✖️✔️➡️⬆️🔴🟢🔵🟡']
-  .reduce((a, ch) => (/\uFE0F/.test(ch) && a.length ? (a[a.length - 1] += ch) : a.push(ch), a), []);
-
 /* Elemento de la biblioteca por su id: los normales, y también emoji, conjuntos e imágenes propias. */
 function findEl(id) {
   if (!id) return null;
@@ -1548,6 +1576,11 @@ function drawerAnadir() {
   const items = ELEMENTS.filter(match);
   const sets = allSets().filter(st => !st.builtin || match(st)).filter(st => !q || norm(st.name).includes(norm(q))).map(st => findEl('set:' + st.id));
   const imgs = (state.assets || []).filter(a => !q || norm(a.name).includes(norm(q))).map(a => findEl('img:' + a.id));
+  // Emojis: por tipo (chips) o, al buscar, por palabra clave o nombre del tipo en todos
+  const emoCat = EMOJI_CATS.find(c => c.id === state.ui.emoCat);
+  const emoGroups = (q
+    ? EMOJI_CATS.map(c => ({ ...c, items: norm(c.name).includes(norm(q)) ? c.items : c.items.filter(it => norm(it.kw).split(/\s+/).some(w => w.startsWith(norm(q))) || it.ch === q) }))
+    : emoCat ? [emoCat] : EMOJI_CATS).filter(c => c.items.length);
   return `<div class="card stack lib">
     <div class="lib-genres" role="group" aria-label="Género">
       <button class="chip ${g === '' ? 'on good' : ''}" data-lib-genre="" aria-pressed="${g === ''}">Todos</button>
@@ -1555,7 +1588,7 @@ function drawerAnadir() {
     </div>
     <small class="muted">${addAt ? `Elige un elemento para la casilla <b>${cellName(addAt.x, addAt.y)}</b>.` : 'Elige un elemento y pulsa en el tablero para colocarlo (puedes poner varios). En suelos, ríos y muros, arrastra para dibujar el tramo.'}</small>
     ${q ? '<small class="muted">Buscando en todos los géneros.</small>' : ''}
-    <input type="search" id="lib-q" placeholder="🔍 Buscar: puerta, orco, terminal…" value="${esc(libQuery)}" aria-label="Buscar elemento">
+    <input type="search" id="lib-q" placeholder="🔍 Buscar: puerta, orco, dragón, fuego…" value="${esc(libQuery)}" aria-label="Buscar elemento">
     <div class="lib-side" role="group" aria-label="Bando de personajes y vehículos">
       <span class="muted">Bando:</span>
       ${Object.entries(SIDES).map(([k, [name, c]]) => `<button class="chip ${side === k ? 'on good' : ''}" data-lib-side="${k}" aria-pressed="${side === k}"><span class="dot" style="background:${c}"></span>${name}</button>`).join('')}
@@ -1570,11 +1603,16 @@ function drawerAnadir() {
       <small class="muted">También puedes arrastrar una imagen desde tu ordenador al mapa.</small>
     </section>
     ${ELEMENT_CATS.map(([cat, catName]) => libSection(catName, items.filter(e => e.cat === cat), side)).join('')}
-    ${!q || items.length + sets.length + imgs.length ? '' : '<p class="muted">Nada coincide con la búsqueda.</p>'}
+    ${!q || items.length + sets.length + imgs.length + emoGroups.length ? '' : '<p class="muted">Nada coincide con la búsqueda.</p>'}
     <section class="lib-cat" aria-label="Emoji">
-      <div class="sec-title">😀 Emoji y símbolos</div>
-      <div class="row"><input id="emoji-in" class="grow" placeholder="Escribe o pega un emoji: 🐉" aria-label="Emoji"><button class="btn tiny" id="emoji-add">Colocar</button></div>
-      <div class="emoji-grid">${EMOJIS.map(ch => `<button class="emo-btn ${placing === 'emoji:' + ch ? 'on' : ''}" data-el="emoji:${ch}">${ch}</button>`).join('')}</div>
+      <div class="sec-title">😀 Emoji y símbolos <small>${q ? emoGroups.reduce((n, c) => n + c.items.length, 0) + ' encontrados' : EMOJI_CATS.reduce((n, c) => n + c.items.length, 0)}</small></div>
+      ${q ? '' : `<div class="emo-cats" role="group" aria-label="Tipo de emoji">
+        <button class="chip ${!emoCat ? 'on good' : ''}" data-emo-cat="" aria-pressed="${!emoCat}">Todos</button>
+        ${EMOJI_CATS.map(c => `<button class="chip ${emoCat === c ? 'on good' : ''}" data-emo-cat="${c.id}" aria-pressed="${emoCat === c}">${c.icon} ${esc(c.name)}</button>`).join('')}
+      </div>`}
+      ${emoGroups.map(c => `${emoCat && !q ? '' : `<div class="emo-cat-name">${c.icon} ${esc(c.name)}</div>`}
+        <div class="emoji-grid">${c.items.map(it => `<button class="emo-btn ${placing === 'emoji:' + it.ch ? 'on' : ''}" data-el="emoji:${it.ch}" title="${esc(it.kw)}" aria-label="${esc(it.kw || it.ch)}">${it.ch}</button>`).join('')}</div>`).join('')}
+      <div class="row"><input id="emoji-in" class="grow" placeholder="¿Otro? Escribe o pega un emoji: 🐉" aria-label="Emoji"><button class="btn tiny" id="emoji-add">Colocar</button></div>
     </section>
   </div>
   <details class="card stack">
@@ -1679,12 +1717,7 @@ function drawerEscenario(b) {
         </div>
         <label class="inline">Escala <input type="range" id="b-bgs" min="50" max="200" step="1" value="${Math.round((b.bgS || 1) * 100)}"> <output id="b-bgs-v">${Math.round((b.bgS || 1) * 100)} %</output></label>
       </div>` : ''}
-      <div class="sec-title">Planos de ejemplo <small>se añaden al tablero</small></div>
-      <div class="map-gallery small">
-        ${Object.entries(LAYOUTS).map(([id, L]) => `<button class="map-thumb" data-apply-layout="${id}" title="Añadir: ${esc(L.name)}"><img src="${layoutThumb(id)}" alt=""><span>${esc(L.name)}</span></button>`).join('')}
-      </div>
-      <div class="sec-title">Generar plano <small>al azar, según el género</small></div>
-      <div class="gen-row">${GENERATORS.map(([k, ico, n]) => `<button class="btn ghost tiny" data-gen="${k}" title="Crea un mapa base de ${n.toLowerCase()} para retocar">${ico} ${n}</button>`).join('')}</div>
+      <button class="btn ghost tiny" data-goto="escenas" title="Planos de ejemplo y al azar: cada uno se abre como escena nueva">🗺 Planos (de ejemplo y al azar)…</button>
       <small class="muted">Ríos, caminos, muros y suelos están en <button class="linklike" data-drawer="anadir">➕ Añadir</button>; salas y paredes, con 🔨.</small>
       ${b.tokens.length ? `<button class="btn ghost danger tiny" id="b-clear-items">Vaciar el tablero</button>` : ''}
     </div>
@@ -1727,7 +1760,7 @@ function drawerEscenario(b) {
         <li>Teclas: Supr quita · Ctrl+D duplica · Ctrl+C/V copia y pega · Ctrl+A todo · Ctrl+Z deshace · Q/E giran · [ ] cambian el orden · flechas mueven · + − 0 zoom · M regla · B construir · N niebla · H ocultar.</li>
       </ul>
     </div>
-    ${state.boards.length > 1 ? `<button class="btn ghost danger tiny" id="b-del">Borrar este escenario</button>` : ''}`;
+    <button class="btn ghost danger tiny" id="b-del">🗑 Borrar esta escena</button>`;
 }
 
 
@@ -2667,22 +2700,18 @@ const GEN = {
   },
 };
 
-async function generateMap(kind) {
-  const b = activeBoard(), name = GENERATORS.find(([k]) => k === kind)[2];
-  if (b.tokens.some(t => !t.charId) || Object.keys(b.paint || {}).length) {
-    const v = await choiceBox(`«${b.name}» ya tiene cosas. ¿Qué hago con el plano nuevo?`, [['replace', 'Sustituir lo que hay', 'danger'], ['add', 'Añadirlo encima']]);
-    if (!v) return;
-    if (v === 'replace') Object.assign(b, { tokens: b.tokens.filter(t => t.charId), paint: {}, fog: { on: false, open: {} }, bg: '' });
-  }
-  b.cols = Math.max(b.cols, 20);
-  b.rows = Math.max(b.rows, 14);
-  b.paint ||= {};
+/* Plano al azar: siempre en una escena nueva, sin tocar las que ya hay. */
+function generateMap(kind) {
+  const name = GENERATORS.find(([k]) => k === kind)[2];
+  const b = newBoard(name);
   GEN[kind](b, genMats());
+  state.boards = state.boards.filter(x => !isBlankBoard(x)).concat(b);
+  state.activeBoard = b.id;
   clearSel();
   pendingFit = true;
-  if (/^(Escen|Tablero)/.test(b.name) || GENERATORS.some(([, , n]) => n === b.name)) b.name = name;
-  toast(`${name} generada. Todo se puede mover, cambiar o borrar; vuelve a pulsar para otra distinta. Lo marcado con 🙈 solo lo ves tú.`);
-  commit();
+  addLog(`Escena creada: ${name} al azar`);
+  toast(`${name}: escena nueva. Todo se puede mover, cambiar o borrar; lo marcado con 🙈 solo lo ves tú.`);
+  openWindow('mesa');
 }
 
 /* ---------- Exportar e importar un mapa, e imagen PNG ---------- */
@@ -3962,7 +3991,7 @@ function bind() {
       setClock(id, c.filled === v ? v - 1 : v);
       return commit();
     }
-    const t = e.target.closest('[data-clock-step],[data-goto],[data-scroll],[data-open-layout],[data-new-scene],[data-manual]');
+    const t = e.target.closest('[data-clock-step],[data-goto],[data-scroll],[data-open-layout],[data-gen],[data-open-board],[data-del-board],[data-new-scene],[data-manual]');
     if (!t) return;
     const d = t.dataset;
     if (d.clockStep) { advanceClock(d.id, Number(d.clockStep)); commit(); }
@@ -3972,6 +4001,9 @@ function bind() {
     }
     else if (d.scroll) $('#' + d.scroll)?.scrollIntoView({ behavior: 'smooth' });
     else if (d.openLayout) openLayoutAsBoard(d.openLayout);
+    else if (d.gen) generateMap(d.gen);
+    else if (d.openBoard) { state.activeBoard = d.openBoard; clearSel(); pendingFit = true; openWindow('mesa'); }
+    else if (d.delBoard) deleteBoard(boardById(d.delBoard));
     else if (d.newScene !== undefined) openSceneDialog(d.newScene || undefined);
     else if (d.manual !== undefined) {
       if (SOLO) openManual(d.manual);
@@ -4051,7 +4083,6 @@ function bind() {
     else if (d.tool) return setTool(d.tool);
     else if (d.build) { state.ui.build = d.build; toast(BUILD_HINTS[d.build]); }
     else if (d.fogMode) state.ui.fogMode = d.fogMode;
-    else if (d.gen) return generateMap(d.gen);
     else if (t.id === 'b-export') return exportBoard(b);
     else if (t.id === 'b-png') {
       choiceBox('¿Qué versión del mapa?', [['dj', 'Completa (DJ)'], ['pj', 'Como la ven los jugadores']]).then(v => {
@@ -4103,16 +4134,13 @@ function bind() {
       return openCtx(r.right + 6, r.top, tok.id, { x: tok.x, y: tok.y });
     }
     else if (t.id === 'b-new') return openSceneDialog();
+    else if (t.id === 'b-del-bar') return deleteBoard(b);
     else if (t.id === 'b-blank') {
       const nb = newBoard(`Escenario ${state.boards.length + 1}`);
       state.boards.push(nb); state.activeBoard = nb.id; pendingFit = true;
       openSide('escenario');
     } else if (d.setTint) { b.tint = d.setTint; b.bg = ''; }
-    else if (d.applyLayout) {
-      applyLayout(b, d.applyLayout);
-      if (/^Escen/.test(b.name)) b.name = LAYOUTS[d.applyLayout].name;
-      toast(`Plano añadido: ${LAYOUTS[d.applyLayout].name}. Todo se puede mover, estirar o quitar.`);
-    } else if (t.id === 'b-clear-items') {
+    else if (t.id === 'b-clear-items') {
       confirmBox(`¿Quitar todos los elementos y fichas de «${b.name}»?`).then(ok => {
         if (!ok) return;
         b.tokens = [];
@@ -4138,15 +4166,8 @@ function bind() {
       });
       return;
     }
-    else if (t.id === 'b-del') {
-      confirmBox(`¿Borrar el escenario «${b.name}» y sus fichas?`).then(ok => {
-        if (!ok) return;
-        state.boards = state.boards.filter(x => x.id !== b.id);
-        state.activeBoard = state.boards[0].id;
-        commit();
-      });
-      return;
-    } else if (d.addChar) addCharToBoard(charById(d.addChar), b);
+    else if (t.id === 'b-del') return deleteBoard(b);
+    else if (d.addChar) addCharToBoard(charById(d.addChar), b);
     else if (t.id === 'tk-bring') {
       state.characters.forEach(ch => { if (!b.tokens.some(x => x.charId === ch.id)) addCharToBoard(ch, b); });
       toast(`El grupo está ahora en «${b.name}».`);
@@ -4176,6 +4197,7 @@ function bind() {
       }
     } else if (d.libGenre !== undefined) state.ui.libGenre = d.libGenre;
     else if (d.libSide) state.ui.side = d.libSide;
+    else if (d.emoCat !== undefined) state.ui.emoCat = d.emoCat;
     else if (d.addUnit || d.addProp) {
       const kit = KITS[state.ui.kit] || KITS[kitForTono(state.tono)];
       const side = state.ui.side === 'a' ? 'a' : 'b';

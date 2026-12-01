@@ -55,6 +55,7 @@ Es la pantalla de juego y siempre está a la vista. De arriba abajo:
 
 1. **Barra de escenarios**
    - Una pestaña por mapa.
+   - **🗑** borra la escena abierta, tras confirmarlo. Si era la única, queda un tablero vacío.
    - **+ Escena** abre el creador de escenas: ambiente, tamaño, terreno y unidades por bando.
    - **📺 Vista de jugadores** abre el mapa para la tele o el proyector.
    - **+ Tablero vacío** crea un mapa en blanco.
@@ -72,8 +73,8 @@ Muestra **un panel cada vez**; cada uno es la única vista de lo suyo (no hay vi
 | **⏱️ Relojes** | Crear y llevar los Relojes (ver [Relojes](#relojes)) |
 | **💀 Amenazas** | Amenazas y PNJ (ver [Amenazas](#amenazas)) |
 | **♟ Fichas** | Detalles de la ficha seleccionada. En un personaje: Impulso, Heridas, Estados, 🎲 Tirar. En un PNJ o un objeto: nombre, color, rostro, tamaño y pasarlo a otro escenario. Además: rostros de personajes y amenazas para colocarlos, y la lista de quién está en el mapa |
-| **➕ Añadir** | Biblioteca: favoritos, recientes, conjuntos, mis imágenes, 212 elementos por categoría, emoji y ficha personalizada |
-| **🗺️ Mapa** | Nombre, fondo e imagen propia (con ajuste de rejilla), planos de ejemplo, generador de planos, tamaño N×M, rejilla, coordenadas, escala en metros, vista de jugadores, exportar/importar/PNG y ayuda de manejo |
+| **➕ Añadir** | Biblioteca: favoritos, recientes, conjuntos, mis imágenes, 212 elementos por categoría, más de 470 emoji en 13 tipos (criaturas, monstruos, personas, armas, tesoros, magia, naturaleza, lugares, vehículos, comida, tecnología, peligros, símbolos), filtrables por tipo y con buscador por palabra («dragón», «barco»…), y ficha personalizada |
+| **🗺️ Mapa** | Nombre, fondo e imagen propia (con ajuste de rejilla), acceso a 🗺 Planos (abre Escenas), tamaño N×M, rejilla, coordenadas, escala en metros, vista de jugadores, exportar/importar/PNG y ayuda de manejo |
 | **🎭 Narrador** | La conversación con el narrador IA (ver [Narrador IA](#narrador-ia)) |
 
 Seleccionar una ficha no cambia el panel que tengas abierto: sus detalles están en **♟ Fichas** (o en **Detalles**, en la franja del mapa).
@@ -122,8 +123,9 @@ El **Registro** guarda las tiradas y los cambios importantes. **Limpiar** lo vac
 
 ![Escenas y planos disponibles](img/ui-escenas.webp)
 
+- **Tus escenas**: miniaturas de las escenas de la partida. Tocar una la abre en la mesa; su **🗑** la borra, tras confirmarlo.
 - **🎬 Crear escena** abre el creador de escenas a medida: ambiente, terreno, tamaño y unidades.
-- **Planos de ejemplo**: **Abrir como escenario nuevo** añade ese mapa a la partida.
+- **Planos**: **🎲 Al azar** (mazmorra, taberna, cueva, calle, nave, bosque; uno distinto cada vez) y **De ejemplo** (siempre el mismo plano). Cada uno se abre como **escena nueva**: nunca sustituye ni borra lo que ya hay.
 - **📖 Guía del DJ** y **📚 Manual** llevan a las secciones correspondientes de Reglas.
 
 Cuando hay una partida en curso aparece un resumen («Partida en curso: N personajes · N escenarios · N relojes») con un botón para volver a la Mesa.

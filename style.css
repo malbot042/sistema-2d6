@@ -1466,3 +1466,11 @@ html.solo .win-body { overflow: visible; padding: 1.2em clamp(1em, 4vw, 2.5em) 3
 html.solo #win-close { display: none; }
 .solo-only { display: none; }
 html.solo .solo-only { display: inline-flex; }
+/* Tus escenas (ventana Escenas): miniatura con botón de borrar en la esquina */
+.my-scene { position: relative; }
+.my-scene .map-thumb { width: 100%; }
+.my-scene .del-scene { position: absolute; top: .3em; right: .3em; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.my-scene .del-scene:hover { border-color: var(--fail); }
+/* Emojis por tipo en ➕ Añadir */
+.emo-cats { display: flex; flex-wrap: wrap; gap: .3em; }
+.emo-cat-name { font-size: .8em; color: var(--muted, inherit); margin-top: .5em; }
